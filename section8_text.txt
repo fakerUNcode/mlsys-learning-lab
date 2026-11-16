@@ -1,0 +1,424 @@
+8. Bank Conflict 消除
+8.1 什么是 Bank Conflict
+Shared Memory 被划分为 32 个 bank，每个 bank 宽度 4 字节。地址映射规则：第 iii 字节属于 bank ⌊i/4⌋mod  32\lfloor i/4 \rfloor \mod 32⌊i/4⌋mod32。
+为什么是 32 个 bank？ 这不是巧合——32 恰好等于一个 warp 中的线程数。硬件设计的意图是：在理想情况下，warp 的 32 个线程各访问不同的 bank，一个时钟周期内全部完成，达到峰值带宽。可以把每个 bank 想象成一条单车道：每个时钟周期只能通过一辆车（一次 4 字节访问）。32 条车道并行，恰好服务一个 warp 的 32 个线程。
+当同一个 warp 内的多个线程同时访问同一个 bank 的不同地址时，这些访问必须串行化，形成 N-way Bank Conflict——相当于多辆车挤同一条车道排队通过，吞吐量降为 1/N1/N1/N。
+反之，如果多个线程访问同一 bank 的同一地址，硬件会进行广播（Broadcast）：只需一次读取，结果分发给所有请求线程，不产生冲突。
+⚠️ 注意：Bank conflict 只在 warp 内部定义。不同 warp 之间访问同一 bank 不存在 bank conflict——它们在时间上本就是分时调度的。
+以 LDS.32（每线程取 1 个 float）为例的几种典型场景：
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+📊 场景✅ 是否冲突📝 原因32 个线程各访问不同 bank无冲突理想状态，1 次 transaction线程 0~31 访问不同 layer 的不同 bank无冲突bank 不同即可，layer 不影响多线程访问同一 bank 的同一地址无冲突触发广播机制2 个线程访问同一 bank 的不同地址2-way 冲突需串行 2 次 transaction
+8.2 float4 访存下的 Memory Transaction 机制
+理解 float4 下的 bank conflict 需要先理解 Memory Transaction 拆分机制：
+
+float 访存（32 bit/线程）：一个 warp 访问 128 bytes，恰好一个 memory transaction
+float2 访存（64 bit/线程）：一个 warp 访问 256 bytes，拆分为 2 个 memory transaction，每组 16 个线程（half-warp）
+float4 访存（128 bit/线程）：一个 warp 访问 512 bytes，拆分为 4 个 memory transaction，每组 8 个线程（quarter-warp）
+
+Bank conflict 是在单个 memory transaction 内部判定的，因此使用 float4 时只需关注 8 个线程（quarter-warp）之间的冲突。
+广播（Broadcast）触发条件（float4 下）：
+当以下任一条件满足时，两个 quarter-warp 可以合并为一个 memory transaction：
+
+条件 A：warp 内第 iii 号线程与第 (i⊕1i \oplus 1i⊕1) 号线程访问相同地址（或其中一个不活跃）
+条件 B：warp 内第 iii 号线程与第 (i⊕2i \oplus 2i⊕2) 号线程访问相同地址（或其中一个不活跃）
+
+8.3 Warp 形状对 Bank Conflict 的影响
+不同的 warp 形状（线程在 M×N 方向上的排布）直接决定了从 Shared Memory 读取时是否会产生 bank conflict。我们以 2×162 \times 162×16 的 warp 形状为反面教材来分析。
+2×162 \times 162×16 warp 读取 tileB 的冲突分析：
+tileB 的形状为 (BK,BN)=(8,128)(BK, BN) = (8, 128)(BK,BN)=(8,128)，按行存储时每 32 个 float 填满一层 bank。每个线程需要读取 TN=8TN=8TN=8 个连续 float（使用 LDS.128 分两次读取 float4）。
+在 2×162 \times 162×16 排布下，第一个 quarter-warp（线程 0~7）中：
+
+线程 0 读 bank 0~3 的 layer 0（B 的第 0~3 个元素）
+线程 4 读 bank 0~3 的 layer 1（B 的第 32~35 个元素，偏移 4×TN=324 \times TN = 324×TN=32 个元素 = 1 个 bank layer）
+
+线程 0 和线程 4 访问了相同 bank 的不同地址 → 2-way bank conflict！原本一个 quarter-warp 只需 1 次 transaction，现在变成了 2 次。
+2×162 \times 162×16 warp 读取 tileA 的冲突分析：
+若 tileA 未转置，形状为 As[BM][BK] = (128,8)(128, 8)(128,8)，每行 8 个元素，4 行填满一层 bank（4×8=324 \times 8 = 324×8=32 个元素）。线程需沿 M 方向读取 TM=8TM=8TM=8 个值，这些值在内存中间隔 BK=8BK=8BK=8 个 float（跨行），不连续，只能用 LDS.32 逐个取值。此时 bank conflict 在整个 warp 范围内判定。
+线程 0（M 方向第 0 行）读 As[row][k]，线程 16（M 方向第 1 行）读 As[row+8][k]。由于行间距为 8 个 float，8 行恰好跨越 2 层 bank（8×8=648 \times 8 = 648×8=64 个元素 = 2 层），两线程落在同一 bank 的不同 layer → 2-way bank conflict。
+📌 关键点：2×162 \times 162×16 排布在 A 和 B 方向都存在 bank conflict，是最糟糕的情况之一。解决 A 方向冲突最直接的办法是转置存储（As[BK][BM]），让 M 方向的读取变为连续地址，可以使用 LDS.128 并在 quarter-warp 内触发广播。
+4×84 \times 84×8 排布配合 A 转置存储，在两个方向都能避免冲突。
+8.4 float4 下 warp(4x8) 的 Transaction 分析
+warp 形状为 4×84 \times 84×8 ，使用 float4 访问时，bank conflict 在 quarter-warp（8 个线程）内部判定。quarter-warp 在 N 方向被铺满，形状为 1×81 \times 81×8。下面分别分析两种 tile 的访问模式。
+
+读取 tileA（转置存储 As[k][thread_row..thread_row+7]）：
+每个 lane 的起始 M 坐标为 lane_row * TM = lane_row * 8。quarter-warp 内 8 个 lane 的 lane_row 相同（都为 0）→ 8 个 lane 访问完全相同的 float4 地址。
+quarter-warp 内有 1 个 unique float4，触发 8 路广播 → quarter-warp 内只需 1 个 transaction。
+再检查跨 quarter-warp 的 uniform-access 合并条件（参见 §8.2）：
+
+条件 A：lane i 与 lane i⊕1 —— xor 1 只翻转 bit 0，落在 lane_col 上，lane_row 不变 → 两者读取相同的 A 地址 → 全局满足条件 A ✅
+
+→ LDS.128 触发 register packing，请求数从 4 降至 2 → 整个 warp 共 2 个 transactions。
+
+📎 这与 NVIDIA 官方论坛的硬件描述一致：在 CC 7.0+ 上，uniform 访问可以让 LDS.128 的 requests/instruction 从 4 降至 2 (Greg @NV, 2018)。
+
+读取 tileB（Bs[k][thread_col..thread_col+7]）：
+每个 lane 的起始 N 坐标为 lane_col * TN = lane_col * 8。quarter-warp 内 8 个 lane 的 lane_col = 0..7 各不相同：
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+lane起始 N 坐标读取的 B 元素占用 banks00B[0:4]0~3 (layer 0)18B[8:12]8~11 (layer 0)216B[16:20]16~19 (layer 0)324B[24:28]24~27 (layer 0)432B[32:36]0~3 (layer 1)540B[40:44]8~11 (layer 1)648B[48:52]16~19 (layer 1)756B[56:60]24~27 (layer 1)
+quarter-warp 内有 8 个 unique float4，无广播。更糟的是，相邻 lane 之间 N 坐标相差 8 个 float（32 字节 = 8 个 bank），lane 0 起始于 bank 0，lane 4 起始于 bank 0 的下一层（4×8=324 \times 8 = 324×8=32 floats = 1 bank layer）→ 2-way bank conflict。
+→ 每个 quarter-warp 因 bank conflict 拆为 2 个 transactions → 整个 warp 共 8 个 transactions。
+汇总：
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+tilequarter-warp 内 unique float4 数广播 / 冲突warp 内 transaction 数tileA18 路广播 + condition A halving2tileB82-way bank conflict，无 halving8合计10
+📌 观察：行主序排布下，tileA 受益于完美广播 + uniform-access halving（仅 2 个 transactions），但 tileB 在 N 方向跨度 = TN=8TN=8TN=8 引发 2-way bank conflict 且不满足 halving 条件，整体（10）仍劣于列主序（6 transactions）。这种一边过强、一边过弱的不对称正是 §8.5 方案三（Z-order 线程映射）要消除的——通过 2×42 \times 42×4 形状的 quarter-warp，让 xor 1 / xor 2 的 lane 对同时在 tileA 上 row 相同、在 tileB 上 col 相同，两边都能合并 transaction 而不引入冲突。
+8.5 解决方案
+方案一：Padding（tileA转置存储）
+在 Shared Memory 声明时额外加一列：
+__shared__ float As[BK][BM + 4];  // 错开 bank 映射
+
+缺点：破坏 float4 对齐，可能导致无法使用向量化读取。
+方案二：XOR Swizzle（tileA转置存储）
+通过异或运算打乱存储地址，使原本会冲突的访问分散到不同 bank：
+// 写入时 swizzle
+As[k][row ^ (k * 4)] = value;
+
+// 读取时用相同规则反算地址
+float val = As[k][target_row ^ (k * 4)];
+
+优势：不增加额外空间，保持 float4 对齐。
+方案三：8×88 \times 88×8 计算区域拆分为 4×44 \times 44×4 子块
+另一种思路不改变 warp 形状，而是改变每个线程负责的计算区域布局。原本每个线程计算连续的 8×88 \times 88×8 区域，改为拆分成 4 个 4×44 \times 44×4 子块（分散在 tileC 中）。
+
+核心原理：当每个线程读取 float4 时，同一 quarter-warp 内的 8 个线程恰好覆盖一整层 bank（连续 32 个 float = 8 × float4），不会出现跨 layer 的冲突。拆分的关键是让 quarter-warp 内的线程读取地址连续铺满一层 bank，而不是跳跃到不同层。
+这种方法的优势是不需要修改线程-warp 映射逻辑，只需调整 C 矩阵的局部布局。代价是写回 Global Memory 时地址不连续，需要 scatter write。
+QW 内 8 个 lane 共享同一行（lane_row=0），在 N 方向铺满 8 列。
+读取 tileA（转置存储 As[k][row*4 .. row*4+3]）：
+每个 lane 读取起始 M 坐标为 lane_row * 4。QW 内 8 个 lane 的 lane_row 相同（都为 0）→ 8 个 lane 访问完全相同的 float4 地址，触发 8 路广播。
+再检查跨 QW 的合并条件：
+
+条件 A：lane i 与 lane i⊕1（xor 1 翻转 bit 0，仅改变 lane_col，lane_row 不变）→ 两者读相同 A 地址 → 满足条件 A ✅
+
+→ 4 个 QW 请求合并为 2 → 整个 warp 的 tileA 读取：2 个 transactions。
+读取 tileB（Bs[k][col*4 .. col*4+3]）：
+每个 lane 读取起始 N 坐标为 lane_col * 4（而非基线的 lane_col * 8）。QW 内 8 个 lane 的起始地址与 bank 占用：
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+lane起始 N 偏移读取元素占用 banks00B[0:4]0~3 (layer 0)14B[4:8]4~7 (layer 0)28B[8:12]8~11 (layer 0)312B[12:16]12~15 (layer 0)416B[16:20]16~19 (layer 0)520B[20:24]20~23 (layer 0)624B[24:28]24~27 (layer 0)728B[28:32]28~31 (layer 0)
+8 个 lane 的 float4 地址连续铺满 bank 0~31 的 layer 0，各 lane 占用不同 bank，无 bank conflict。
+与基线（lane_col * 8 间距）的关键区别：基线中 lane 0 和 lane 4 的起始偏移差为 32 float = 1 个 bank layer，落入相同 bank 的不同地址导致 2-way 冲突。而方案四将间距从 8 缩小为 4，使 QW 内 8 个 lane 恰好铺满一整层 bank 而不溢出到下一层。
+但检查跨 QW 的合并条件：
+
+条件 A：lane i 与 lane i⊕1（lane_col 差 1）→ B 起始偏移差 4 → 不同地址 → 不满足 ❌
+条件 B：lane i 与 lane i⊕2（lane_col 差 2）→ B 起始偏移差 8 → 不同地址 → 不满足 ❌
+
+无法触发跨 QW 合并 → 每个 QW 独立 1 个 transaction → 整个 warp 的 tileB 读取：4 个 transactions。
+每个子块一次 p-Loop 的 transaction 汇总：
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+tileQW 内冲突跨 QW 合并warp 内 transaction 数tileA无（8 路广播）条件 A 合并2tileB无（铺满一层 bank）不满足合并条件4合计6
+方案四：Z-order 线程映射
+在方案三的基础上将 quarter-warp 的形状从默认的 1×81 \times 81×8（行主序）调整为 Z-order 排布，可以让 tileA 和 tileB 的读取都触发广播机制，将 memory transaction 从 10 个降至 4 个。
+int lane_id = threadIdx.x % 32;
+int lane_row = lane_id % 2 + (lane_id / 16) * 2;    // 4 行
+int lane_col = (lane_id % 16) / 2;                  // 8 列
+
+按上面的映射展开，warp 内 32 个 lane 在 4×84 \times 84×8 网格上的位置如下：
+
+每个 quarter-warp 形状为 2 行 × 4 列。核心原理：QW 内 8 个 lane 仅覆盖 2 个不同的 lane_row 与 4 个不同的 lane_col，使 tileA 和 tileB 的读取都能在 QW 内触发广播；同时 xor 1 与 xor 2 分别保留 lane_col 与 lane_row 不变，正好对应跨 QW 合并的条件 A 与条件 B。
+读取 tileA（转置存储 As[k][row*4 .. row*4+3]）：
+QW 内仅 2 个独立 A 地址，每个地址被 4 个 lane 共享（4 路广播），两地址落入不同 bank（0~3 vs 4~7），无 bank conflict。
+再检查跨 QW 的合并条件：
+
+条件 B：lane i 与 lane i⊕2（xor 2 翻转 bit 1，仅改变 lane_col，lane_row 不变）→ 两者读相同 A 地址 → 满足条件 B ✅
+
+→ 4 个 QW 请求合并为 2 → 整个 warp 的 tileA 读取：2 个 transactions。
+读取 tileB（Bs[k][col*4 .. col*4+3]）：
+每个 lane 读取起始 N 坐标为 lane_col * 4。QW0 内 8 个 lane 的起始地址与 bank 占用：
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+lane(row, col)起始 N 偏移占用 banks0(0, 0)00~3 (layer 0)1(1, 0)00~3 (layer 0)2(0, 1)44~7 (layer 0)3(1, 1)44~7 (layer 0)4(0, 2)88~11 (layer 0)5(1, 2)88~11 (layer 0)6(0, 3)1212~15 (layer 0)7(1, 3)1212~15 (layer 0)
+QW 内仅 4 个独立 B 地址，每个地址被 2 个 lane 共享（2 路广播），4 组地址铺满 bank 0~15 的 layer 0，无 bank conflict。
+再检查跨 QW 的合并条件：
+
+条件 A：lane i 与 lane i⊕1（xor 1 翻转 bit 0，仅改变 lane_row，lane_col 不变）→ 两者读相同 B 地址 → 满足条件 A ✅
+
+→ 4 个 QW 请求合并为 2 → 整个 warp 的 tileB 读取：2 个 transactions。
+每个子块一次 p-Loop 的 transaction 汇总：
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+tileQW 内冲突跨 QW 合并warp 内 transaction 数tileA无（4 路广播）条件 B 合并2tileB无（2 路广播）条件 A 合并2合计4
+相比默认 1×81 \times 81×8 排布（tileA 2 个 + tileB 8 个 = 10 个 transactions），Z-order 排布（各 2 个 = 4 个 transactions）减少了 60% 的 memory transactions。
+

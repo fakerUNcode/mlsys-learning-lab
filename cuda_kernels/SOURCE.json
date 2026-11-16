@@ -1,0 +1,44 @@
+{
+  "repository": "https://github.com/caomaolufei/AIInfraGuide",
+  "revision": "c09d316f677a3f0111d5a218da6f120bf527c40e",
+  "checked_on": "2026-11-01",
+  "implementation": "Independently authored CUDA C++ teaching implementations; not copied article code; no upstream performance numbers reused.",
+  "sources": [
+    {
+      "section": "3.1",
+      "path": "docs/guides/模块二-CUDA编程与算子优化/3.1-CUDA Reduce算子优化.md",
+      "url": "https://github.com/caomaolufei/AIInfraGuide/blob/c09d316f677a3f0111d5a218da6f120bf527c40e/docs/guides/%E6%A8%A1%E5%9D%97%E4%BA%8C-CUDA%E7%BC%96%E7%A8%8B%E4%B8%8E%E7%AE%97%E5%AD%90%E4%BC%98%E5%8C%96/3.1-CUDA%20Reduce%E7%AE%97%E5%AD%90%E4%BC%98%E5%8C%96.md",
+      "sha256": "00224537917cd0659b1ca39b3e07b3ef48cf214a1ca30a3d63fcb2cf64b402d7"
+    },
+    {
+      "section": "4.1",
+      "path": "docs/guides/模块二-CUDA编程与算子优化/4.1-CUDA GEMM算子性能优化.md",
+      "url": "https://github.com/caomaolufei/AIInfraGuide/blob/c09d316f677a3f0111d5a218da6f120bf527c40e/docs/guides/%E6%A8%A1%E5%9D%97%E4%BA%8C-CUDA%E7%BC%96%E7%A8%8B%E4%B8%8E%E7%AE%97%E5%AD%90%E4%BC%98%E5%8C%96/4.1-CUDA%20GEMM%E7%AE%97%E5%AD%90%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96.md",
+      "sha256": "7f2534ceca433e4726c16a0100cdd7ffead1a4bbe776c0f3ef1b892beac23bfb"
+    },
+    {
+      "section": "5.1",
+      "path": "docs/guides/模块二-CUDA编程与算子优化/5.1-CUDA Softmax朴素实现优化.md",
+      "url": "https://github.com/caomaolufei/AIInfraGuide/blob/c09d316f677a3f0111d5a218da6f120bf527c40e/docs/guides/%E6%A8%A1%E5%9D%97%E4%BA%8C-CUDA%E7%BC%96%E7%A8%8B%E4%B8%8E%E7%AE%97%E5%AD%90%E4%BC%98%E5%8C%96/5.1-CUDA%20Softmax%E6%9C%B4%E7%B4%A0%E5%AE%9E%E7%8E%B0%E4%BC%98%E5%8C%96.md",
+      "sha256": "5f34330309ed2efbceb065ffad621a8cb092cdbc6885b1b4abad4b4e4984f237"
+    },
+    {
+      "section": "5.2",
+      "path": "docs/guides/模块二-CUDA编程与算子优化/5.2-CUDA Online Softmax实现.md",
+      "url": "https://github.com/caomaolufei/AIInfraGuide/blob/c09d316f677a3f0111d5a218da6f120bf527c40e/docs/guides/%E6%A8%A1%E5%9D%97%E4%BA%8C-CUDA%E7%BC%96%E7%A8%8B%E4%B8%8E%E7%AE%97%E5%AD%90%E4%BC%98%E5%8C%96/5.2-CUDA%20Online%20Softmax%E5%AE%9E%E7%8E%B0.md",
+      "sha256": "6a89de1d330a501db506faac1116970b205bfb0ee6740a82acb08a6b6300e095"
+    },
+    {
+      "section": "6.1",
+      "path": "docs/guides/模块二-CUDA编程与算子优化/6.1-FlashAttention V1详解.md",
+      "url": "https://github.com/caomaolufei/AIInfraGuide/blob/c09d316f677a3f0111d5a218da6f120bf527c40e/docs/guides/%E6%A8%A1%E5%9D%97%E4%BA%8C-CUDA%E7%BC%96%E7%A8%8B%E4%B8%8E%E7%AE%97%E5%AD%90%E4%BC%98%E5%8C%96/6.1-FlashAttention%20V1%E8%AF%A6%E8%A7%A3.md",
+      "sha256": "c737aa2d9bf78b6437e129a646ffd38ad6cc7da9f51998157ee5f27cdde87979"
+    },
+    {
+      "section": "6.2",
+      "path": "docs/guides/模块二-CUDA编程与算子优化/6.2-FlashAttention V2详解.md",
+      "url": "https://github.com/caomaolufei/AIInfraGuide/blob/c09d316f677a3f0111d5a218da6f120bf527c40e/docs/guides/%E6%A8%A1%E5%9D%97%E4%BA%8C-CUDA%E7%BC%96%E7%A8%8B%E4%B8%8E%E7%AE%97%E5%AD%90%E4%BC%98%E5%8C%96/6.2-FlashAttention%20V2%E8%AF%A6%E8%A7%A3.md",
+      "sha256": "2ac95b458336fd61373bd50ce9c05bf7cd39a981529045ef837a11c8b7e1723c"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "status": "passed",
+  "renderer": "KaTeX",
+  "version": "0.19.0",
+  "formulas": 37,
+  "strict": "error",
+  "throwOnError": true
+}

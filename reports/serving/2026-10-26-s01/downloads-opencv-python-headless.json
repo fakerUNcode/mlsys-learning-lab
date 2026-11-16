@@ -1,0 +1,13 @@
+{
+  "official_urls_and_hashes_checked_against_lock": true,
+  "wheels": [
+    {
+      "name": "opencv-python-headless",
+      "version": "5.0.0.93",
+      "url": "https://files.pythonhosted.org/packages/2b/97/8170e9819764c47e436c130d3ff6cfb73b58f923eae9d3a03d8982b04aec/opencv_python_headless-5.0.0.93-cp37-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "sha256": "09a872a157c1376ab922a69bbf22f9a95bcc7b658a9d8b436a60212b02b2eeb4",
+      "filename": "opencv_python_headless-5.0.0.93-cp37-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "bytes": 56563598
+    }
+  ]
+}

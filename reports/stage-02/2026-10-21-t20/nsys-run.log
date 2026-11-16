@@ -1,0 +1,8 @@
+Loading weights:   0%|          | 0/398 [00:00<?, ?it/s]Loading weights: 100%|██████████| 398/398 [00:00<00:00, 6687.47it/s]
+generated 8 tokens, stop=max_new_tokens
+Collecting data...
+Generating '/tmp/nsys-report-e669.qdstrm'
+[1/1] [0%                          ] t20_nsys.nsys-rep[1/1] [0%                          ] t20_nsys.nsys-rep[1/1] [0%                          ] t20_nsys.nsys-rep[1/1] [==20%                       ] t20_nsys.nsys-rep[1/1] [=16%                        ] t20_nsys.nsys-rep[1/1] [12%                         ] t20_nsys.nsys-rep[1/1] [9%                          ] t20_nsys.nsys-rep[1/1] [8%                          ] t20_nsys.nsys-rep[1/1] [9%                          ] t20_nsys.nsys-rep[1/1] [12%                         ] t20_nsys.nsys-rep[1/1] [=16%                        ] t20_nsys.nsys-rep[1/1] [==21%                       ] t20_nsys.nsys-rep[1/1] [===23%                      ] t20_nsys.nsys-rep[1/1] [====25%                     ] t20_nsys.nsys-rep[1/1] [====27%                     ] t20_nsys.nsys-rep[1/1] [=====32%                    ] t20_nsys.nsys-rep[1/1] [======33%                   ] t20_nsys.nsys-rep[1/1] [======35%                   ] t20_nsys.nsys-rep[1/1] [========42%                 ] t20_nsys.nsys-rep[1/1] [===========52%              ] t20_nsys.nsys-rep[1/1] [=============59%            ] t20_nsys.nsys-rep[1/1] [========================100%] t20_nsys.nsys-rep[1/1] [========================100%] t20_nsys.nsys-rep
+Generated:
+    /tmp/t20_nsys.nsys-rep
+nsys_exit=0

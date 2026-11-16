@@ -1,0 +1,16 @@
+download set [('nvidia-cutlass-dsl', 58), ('pyarrow', 54), ('scipy', 35), ('transformers', 12), ('llguidance', 15), ('xgrammar', 8), ('numpy', 17), ('modelscope', 6), ('cuda-bindings', 11), ('torchao', 6), ('lxml', 5), ('pycountry', 8)]
+received MB 71 seconds 34
+received MB 135 seconds 53
+received MB 205 seconds 67
+verified nvidia-cutlass-dsl 61064d5bde184f334857da585a7258ee279b2780450e5ec89ebc6d2e3c6e7f84
+verified pyarrow 6a628922ba20705fa964ca73e4ef959c2fb2f14b9bbec5589a6a1e68e6257c85
+verified scipy f55fa87b6c612ecd6b058f167c53231b1d14e412efe361d3d6e38b3631c73218
+verified transformers 1697af6addfb6ddbce9618b763f4b52d5a756f6da4899ffd1b4febf58b779248
+verified llguidance 9edc409b9decd6cffba5f5bf3b4fbd7541f95daa8cbc9510cbf96c6ab1ffc153
+verified xgrammar 7c1539af4b3b1eac7b64e61842cfdfe62cde9fec1ba6d7c3b3c6572df0376ba1
+verified numpy fd83c01228a688733f1ded5201c678f0c53ecc1006ffbc404db9f7a899ac6249
+verified modelscope ea03e0ec4a73398a488d3d240cda4f0c5b62390377a134756d4074a3036cb909
+verified cuda-bindings e0e6a889c87238e6cd55e9b25ce4fd1d90fe2d4169982860fed5f0bc3230795e
+verified torchao bc708910301a9f98344d43f3fe2aa6d5e1fab706d772b6df47ff05087d664145
+verified lxml 379f8a75cf6eb7eef0af074b55f49ab73b868388a98de14646abcdfa4564bb11
+verified pycountry 115c4baf7cceaa30f59a4694d79483c9167dbce7a9de4d3d571c5f3ea77c305a

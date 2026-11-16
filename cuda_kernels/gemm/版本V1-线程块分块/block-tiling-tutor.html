@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Thread Block 分块 · 零基础交互学习</title>
+<style>
+:root{
+  --bg:#faf9f6; --fg:#2b2a27; --muted:#7a756c; --card:#ffffff; --line:#e5e1d8;
+  --a:#2f6fed; --a-soft:#e8f0fe; --b:#d97706; --b-soft:#fdf1df; --c:#0d9463; --c-soft:#e2f5ec;
+  --sm:#7c3aed; --sm-soft:#f1e9fd; --warn:#dc2626; --warn-soft:#fdeaea;
+  --code-bg:#f4f2ec; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#191817; --fg:#e8e5de; --muted:#9b958a; --card:#211f1d; --line:#3a3730;
+    --a:#7ba4f5; --a-soft:#1d2c4a; --b:#e8a13d; --b-soft:#3d2e14; --c:#3dba8b; --c-soft:#14332a;
+    --sm:#a78bfa; --sm-soft:#2b2350; --warn:#ef6a6a; --warn-soft:#43191c;
+    --code-bg:#141311;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  line-height:1.75;font-size:16px}
+nav{position:sticky;top:0;z-index:50;background:var(--bg);border-bottom:1px solid var(--line);
+  display:flex;gap:2px;overflow-x:auto;padding:0 12px}
+nav a{white-space:nowrap;padding:10px 12px;color:var(--muted);text-decoration:none;font-size:14px;border-bottom:2px solid transparent}
+nav a:hover{color:var(--fg)}
+nav a.act{color:var(--fg);border-bottom-color:var(--a)}
+main{max-width:1060px;margin:0 auto;padding:24px 20px 80px}
+section{margin-top:56px}
+h1{font-size:26px;margin:8px 0 4px}
+h2{font-size:21px;border-left:4px solid var(--a);padding-left:10px;margin:0 0 14px}
+h3{font-size:17px;margin:22px 0 8px}
+p{margin:10px 0}
+.sub{color:var(--muted);font-size:14px;margin-top:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:14px 0;overflow-x:auto}
+.tip{border-left:4px solid var(--c);background:var(--c-soft);border-radius:0 10px 10px 0;padding:10px 14px;margin:14px 0;font-size:15px}
+.warn{border-left:4px solid var(--warn);background:var(--warn-soft);border-radius:0 10px 10px 0;padding:10px 14px;margin:14px 0;font-size:15px}
+code{font-family:var(--mono);background:var(--code-bg);padding:1px 6px;border-radius:5px;font-size:13.5px}
+pre{font-family:var(--mono);background:var(--code-bg);border:1px solid var(--line);border-radius:10px;
+  padding:14px;overflow-x:auto;font-size:13px;line-height:1.6}
+pre b{color:var(--a);font-weight:600}
+table{border-collapse:collapse;margin:12px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:6px 12px;text-align:center}
+th{background:var(--code-bg)}
+.btn{background:var(--card);border:1.5px solid var(--line);border-radius:8px;padding:7px 16px;
+  font-size:14px;cursor:pointer;color:var(--fg)}
+.btn:hover{border-color:var(--a);color:var(--a)}
+.btn.pri{background:var(--a);border-color:var(--a);color:#fff}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+/* 矩阵渲染 */
+.mwrap{display:flex;flex-wrap:wrap;gap:26px;align-items:flex-start}
+.mblock{text-align:center}
+.mlabel{font-size:14px;margin-bottom:6px;color:var(--fg)}
+.mlabel small{color:var(--muted)}
+.mgrid{display:grid;gap:2px}
+.cell{width:40px;height:34px;background:var(--card);border:1px solid var(--line);border-radius:5px;
+  display:flex;align-items:center;justify-content:center;font-size:12.5px;font-family:var(--mono);
+  transition:background .25s,border-color .25s,color .25s;cursor:default;position:relative}
+.cell.on-a{background:var(--a-soft);border-color:var(--a);color:var(--a);font-weight:700}
+.cell.on-b{background:var(--b-soft);border-color:var(--b);color:var(--b);font-weight:700}
+.cell.on-c{background:var(--c-soft);border-color:var(--c);color:var(--c);font-weight:700}
+.cell.sel{outline:2.5px solid var(--fg);outline-offset:1px;z-index:2}
+.cell.dim{opacity:.34}
+.cell.hd{background:var(--sm-soft);border-color:var(--sm);color:var(--sm)}
+.rowtag,.coltag{font-size:11px;color:var(--muted);font-family:var(--mono)}
+/* 步进器 */
+.stepper{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0}
+.stepper .cnt{font-size:13px;color:var(--muted);min-width:120px}
+.stage-desc{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px;
+  min-height:58px;margin-top:10px;font-size:15px}
+.stage-desc b{color:var(--a)}
+.coLink{font-family:var(--mono);font-size:12px;color:var(--sm);background:var(--sm-soft);
+  border-radius:5px;padding:2px 8px;display:inline-block;margin-top:6px}
+/* 货架 */
+.shelf{display:flex;gap:22px;flex-wrap:wrap;justify-content:center}
+.shelfbox{border:2px dashed var(--sm);border-radius:10px;padding:10px 12px 6px;background:var(--sm-soft)}
+.shelfbox .mlabel{color:var(--sm)}
+/* 寄存器账本卡 */
+.ledger{display:grid;grid-template-columns:repeat(2,minmax(150px,186px));gap:8px;justify-content:center}
+.lcard{border:1.5px solid var(--line);border-radius:10px;padding:6px 8px;background:var(--card)}
+.lcard .lhead{font-size:11.5px;color:var(--muted);font-family:var(--mono);text-align:center;margin-bottom:5px}
+.lgrid2{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.lcell{border:1px solid var(--line);border-radius:7px;padding:3px 4px;text-align:center;cursor:pointer;transition:background .2s,border-color .2s}
+.lcell:hover{border-color:var(--sm)}
+.lcell .cmap{font-size:10.5px;color:var(--muted);font-family:var(--mono);white-space:nowrap}
+.lcell .cval{font-size:15px;font-weight:700;font-family:var(--mono)}
+.lcell.tracked{outline:2px solid var(--fg);outline-offset:1px}
+.lcell.hot{background:var(--sm-soft);border-color:var(--sm)}
+/* 追踪面板 */
+.tracebox .tdef{font-size:14px;background:var(--code-bg);border-radius:8px;padding:8px 12px;margin:8px 0;font-family:var(--mono)}
+.tracebox .trow{display:grid;grid-template-columns:88px 1fr 150px;gap:8px;align-items:baseline;font-family:var(--mono);font-size:13px;padding:4px 0;border-bottom:1px dashed var(--line)}
+.tracebox .trow:last-of-type{border-bottom:none}
+.tracebox .ok{color:var(--c);font-weight:700}
+.tracebox .now{color:var(--sm);font-weight:700}
+.tracebox .wait{color:var(--muted)}
+.tracebox .tprog{font-size:14px;margin-top:8px}
+@media (max-width:640px){
+  .tracebox .trow{grid-template-columns:76px 1fr;gap:6px}
+  .tracebox .trow span:last-child{grid-column:1 / -1;padding-left:84px}
+}
+/* 线程小方块 */
+.tgrid{display:grid;gap:3px}
+.tcell{width:30px;height:26px;border-radius:5px;border:1px solid var(--line);background:var(--card);
+  display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:11px}
+.tcell.hot{background:var(--sm);border-color:var(--sm);color:#fff;font-weight:700}
+/* 代码逐段 */
+.codewalk .seg{margin:18px 0}
+.codewalk summary{cursor:pointer;font-weight:600;padding:8px 12px;background:var(--code-bg);
+  border:1px solid var(--line);border-radius:8px;list-style:none;display:flex;gap:8px;align-items:center}
+.codewalk summary::before{content:"▸";color:var(--muted);transition:transform .2s}
+.codewalk details[open] summary::before{transform:rotate(90deg)}
+.codewalk details[open] summary{border-bottom-left-radius:0;border-bottom-right-radius:0}
+.expl{border:1px solid var(--line);border-top:none;border-radius:0 0 8px 8px;padding:12px 16px;font-size:14.5px}
+.expl p{margin:6px 0}
+/* 强度计算器 */
+.meter{height:14px;background:var(--code-bg);border-radius:7px;position:relative;overflow:hidden;margin:10px 0}
+.meter .fill{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,var(--a),var(--c));
+  border-radius:7px;transition:width .3s}
+.meter .tick{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--fg)}
+input[type=range]{width:100%;accent-color:var(--a)}
+.readout{font-family:var(--mono);font-size:22px;font-weight:700}
+.reflist{font-size:13.5px;color:var(--muted)}
+.perfbar{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+.prow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.prow .lab{width:210px;font-size:14px}
+.prow .bar{height:24px;border-radius:6px;transition:width .4s}
+.prow .val{font-size:13px;color:var(--muted);font-family:var(--mono)}
+details.qa{margin:12px 0;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+details.qa summary{cursor:pointer;padding:10px 14px;background:var(--card);font-weight:600;list-style:none}
+details.qa summary::before{content:"Q ";color:var(--a);font-weight:700}
+details.qa .ans{padding:10px 16px;border-top:1px solid var(--line);font-size:14.5px;background:var(--bg)}
+.footer-note{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+@media (max-width:640px){
+  .cell{width:32px;height:28px;font-size:11px}
+  .prow .lab{width:130px}
+  main{padding:16px 12px 60px}
+}
+</style>
+</head>
+<body>
+<nav id="nav">
+  <a href="#s0">问题</a><a href="#s1">矩阵乘法</a><a href="#s2">朴素版</a><a href="#s3">核心思想</a>
+  <a href="#s4">分块动画</a><a href="#s5">线程排布</a><a href="#s6">逐段代码</a><a href="#s7">为什么快</a><a href="#s8">自检</a>
+</nav>
+<main>
+
+<h1>Thread Block 分块 · 零基础交互学习</h1>
+<p class="sub">学习材料对应 AIInfraGuide 模块二 4.1「CUDA GEMM 算子性能优化」第 4 节 · 本页所有代码与数据示例取自原文 · 可运行对照实现在本仓库 <code>cuda_kernels/gemm/版本V1-线程块分块/</code></p>
+
+<!-- ============ 0 问题 ============ -->
+<section id="s0">
+<h2>0 · 你要解决什么问题</h2>
+<p>AI 模型的每一次前向计算，底层大部分时间都在做同一件事：<b>矩阵乘法</b>（两个大表格的数字按规则相乘相加）。做大模型推理时，经常要算两个几千乘几千的矩阵相乘——上百亿次乘加。</p>
+<p>GPU 算这类乘加本身极快。真正的瓶颈往往不是「算」，而是「<b>取数</b>」：乘法要用的数字放在显存（GPU 自带的大内存）里，显存每秒能吐出的数据量是有限的。打个比方：</p>
+<div class="tip">
+  <b>总仓与车间货架。</b>显存（Global Memory，全局内存）像工厂的<b>总仓</b>：容量大（几十 GB），但离车间远，每趟取料都慢。GPU 芯片内部还有一层<b>共享内存</b>（Shared Memory），像<b>车间旁的小货架</b>：容量很小（每车间只有几十 KB），但伸手就能拿到，速度比去总仓快一个数量级以上。这一节要学的 <b>Thread Block 分块（Tiling）</b>优化，本质就一句话：<b>别让每个工人各自跑总仓，全组合伙搬一次货上货架，大家共用。</b>
+</div>
+<p>学完这一页你应该能回答：朴素写法为什么慢（§2）、分块怎么把重复取料消掉（§3–§4）、原文代码里三套线程排布各在干什么（§5–§6）、以及为什么「128×128 的分块」能带来 128 倍的访存缩减（§7）。</p>
+</section>
+
+<!-- ============ 1 矩阵乘法 ============ -->
+<section id="s1">
+<h2>1 · 先弄懂矩阵乘法本身</h2>
+<p>矩阵就是排成行列的数字表格。矩阵乘法 C = A × B 的规则只有一条：<b>C 的第 r 行第 c 列 = A 的第 r 行 与 B 的第 c 列 对应相乘再求和</b>（这种「对应相乘再求和」叫<b>点积</b>，Dot Product）。</p>
+<p>下面是一个 3×4 乘 4×3 的真实数字例子。<b>点击 C 区域的任意单元格</b>，看它是怎么算出来的：</p>
+<div class="card">
+  <div class="mwrap" id="mmDemo"></div>
+  <div id="mmFormula" class="stage-desc" aria-live="polite">点击右边 C 的一个格子看看。</div>
+</div>
+<ul>
+  <li>A 是 <b>M 行 K 列</b>，B 是 <b>K 行 N 列</b>，乘出来 C 是 <b>M 行 N 列</b>。</li>
+  <li>中间的 K（相加的项数）必须匹配：A 的列数 = B 的行数。</li>
+  <li>每个 C 元素要做 <b>K 次乘法和 K-1 次加法</b>。整个 C 一共 M×N 个元素，所以总计算量约 <b>2·M·N·K 次浮点运算</b>（FLOP，Floating-point Operation，浮点运算次数）。大模型里 M、N、K 常是几千：一次乘法就是几十亿 FLOP。</li>
+</ul>
+</section>
+
+<!-- ============ 2 朴素版 ============ -->
+<section id="s2">
+<h2>2 · 最直白的 GPU 写法，以及它为什么慢</h2>
+<h3>2.1 一分钟 GPU 执行模型</h3>
+<p>GPU 上运行程序的单位叫<b>线程</b>（Thread）：成千上万个线程执行<b>同一份代码</b>，靠各自的编号（<code>threadIdx</code>、<code>blockIdx</code>）区分「我处理哪一块」。线程被编组为<b>线程块</b>（Thread Block，本节的块大小是 16×16 = 256 线程），块再排成<b>网格</b>（Grid）盖住整个任务。每个线程块运行在一小块硬件（SM，Streaming Multiprocessor，流式多处理器）上，块内线程<b>共享</b>那块 SM 上的共享内存——这正是「Thread Block 分块」名字的由来：分块是按线程块的规模切的。</p>
+<h3>2.2 朴素写法</h3>
+<p>最直觉的分工：<b>一个线程负责 C 的一个元素</b>。它自己去显存读 A 的第 r 行（K 个数）、B 的第 c 列（K 个数），算点积，写回。代码非常短，结果也对——但它有个致命浪费。<b>把鼠标移到下面 C 的格子上</b>，看每个线程各自读了什么：</p>
+<div class="card">
+  <div class="mwrap" id="naiveDemo"></div>
+  <div id="naiveStat" class="stage-desc" aria-live="polite">鼠标悬停或点按 C 的格子（手机点按）。</div>
+</div>
+<p>你看到了：算 C[0][0] 的线程读了 A 的第 0 行，算 C[0][1] 的线程<b>又读了一遍同一行</b>。相邻的 N 个线程把<b>同一行 A 各自重复读了 N 遍</b>，同一列 B 被重复读了 M 遍。上面 6×6 的小例子（K=4）里，全局内存读取总共 2×6×6×4 = 288 次；放大到 4096×4096×4096，就是 <b>2×4096³ ≈ 1374 亿次读取</b>，而其中 4096/64 ……绝大部分是重复搬运。</p>
+<p>量化一下「取数和计算的比例」——<b>算术强度</b>（Arithmetic Intensity，每读 1 字节数据换来多少次浮点运算）：</p>
+<div class="card">
+  <p style="margin-top:0">朴素版每个线程：算 1 个 C 元素 = 2K 次 FLOP；读 A 行 + B 列 = 2K 个 4 字节 float = 8K 字节。</p>
+  <p class="readout" style="margin:4px 0">算术强度 = 2K FLOP ÷ 8K Byte = <span style="color:var(--b)">0.25 FLOPs/Byte</span></p>
+  <p style="margin-bottom:0" class="sub">原文数据：V100 GPU 的「平衡点」约为 17.4 FLOPs/Byte（15.7 TFLOPS 算力 ÷ 900 GB/s 带宽）。0.25 远低于 17.4，意味着计算单元大部分时间在等数据——<b>原文实测朴素版只跑到理论峰值的 6%～11%</b>。</p>
+</div>
+</section>
+
+<!-- ============ 3 核心思想 ============ -->
+<section id="s3">
+<h2>3 · 核心思想：合伙搬运，货架复用</h2>
+<p>分块（Tiling）的思路分两步：</p>
+<ol>
+  <li><b>把 C 切成大块</b>：比如 128 行 × 128 列（记 BM=128、BN=128）为一块，一个线程块负责一块。块内 256 个线程要算的 128×128 个输出，需要的「原料」只有两份：<b>A 的 128×K 竖条</b>和 <b>B 的 K×128 横条</b>。</li>
+  <li><b>沿 K 分批进货</b>：K 常是几千到上万，两根条整个搬上货架放不下（共享内存每块只有 48～228 KB）。所以每次只搬 A 的 128×BK 片和 B 的 BK×128 片（BK=8），算完这片再搬下一片。原文称<b>「沿 K 切分」是分块优化的黄金法则</b>。</li>
+</ol>
+<div class="tip">
+  <b>复用账（关键！）</b>：A 的片被搬上货架后，块内<b>每一列</b>的线程都要用它（BN=128 个线程共享同一行 A）；B 的片同样被 BM=128 个线程共享。于是<b>每 1 次全局读取，换来 128 次使用</b>。上一节「同一行被读 N 遍」的浪费，正好被消掉 BN 倍和 BM 倍。
+</div>
+<p>搬运总量对比（以 A、B、C 全为 4096² 规模、BM=BN=128 为例）：A 的每个元素原本被读 N=4096 次，现在只读 N/BN=32 次；B 同理。全局读取从 2MNK 次降到 <b>MNK×(1/BM + 1/BN) = 2MNK/128</b>——<b>缩减 128 倍</b>。这就是后文算术强度从 0.25 涨到 32 的来源（128 倍 = 32 ÷ 0.25）。</p>
+<p>但天下没有免费的午餐，分块引入两件新麻烦，也是原文代码里最值得读懂的部分：</p>
+<ul>
+  <li><b>同步</b>：货没搬齐谁也不能开工；算完谁也不许立刻覆盖货架（别人可能还没拿完）。这就是代码里<b>两次 <code>__syncthreads()</code></b> 的来历（§4 动画里会亲眼看到少了它会错在哪）。</li>
+  <li><b>线程排布</b>：256 个线程怎么分工搬 128×8 的片、怎么分工算 128×128 的块，是三套不同的队形（§5）。</li>
+</ul>
+</section>
+
+<!-- ============ 4 分块动画 ============ -->
+<section id="s4">
+<h2>4 · 亲手走一遍：分块算法动画</h2>
+<p>原文参数是 BM=BN=128、BK=8、256 线程，画不下一屏。下面把规模缩小到<b>可以在屏幕上看清每个数字</b>的版本——<b>BM=BN=4、BK=2、2×2=4 线程</b>，每个数字都真实可手算，循环结构与原文逐字相同（装载→同步→累加→同步→下一片）。动画聚焦左上角那一个输出块；其余块的线程块在做一模一样的事。</p>
+<div class="card">
+  <div class="stepper">
+    <button class="btn" id="btnPrev">← 上一步</button>
+    <button class="btn pri" id="btnNext">下一步 →</button>
+    <button class="btn" id="btnPlay">自动播放</button>
+    <span class="cnt" id="stepCnt"></span>
+  </div>
+  <div class="mwrap" id="tileDemo"></div>
+  <div class="shelf" id="shelfDemo"></div>
+  <div id="traceDemo"></div>
+  <div class="stage-desc" id="tileDesc" aria-live="polite"></div>
+</div>
+<p class="sub">慢放说明：A 用 6 行 4 列（M=6, K=4），B 用 4 行 6 列（K=4, N=6），块盖住 C 左上 4×4；K 循环跑两轮（k=0、k=2 各进一片货）。四个视图各司其职：<b>三个矩阵</b>看原料与成品；<b>两个货架</b>看共享内存里的当前片；<b>四本账本</b>看每个线程的 Ct 如何逐项凑齐——每格右上角标着它最终要写入的 C 坐标；<b>追踪面板</b>把一个格子的「数学应然值」与「账本实然值」并排对账，步进到最后一步两值合一，就是写回时刻。对应原文 256 线程各管 8×8 输出，公式同构。</p>
+
+<h3>这些数是怎么定下来的</h3>
+<p>BM、BN、BK、线程数不是各选各的，它们被一组<b>整除约束</b>互相锁定：只要下表成立，「人数 × 人均任务 = 总任务」在每一维都严丝合缝。教学版和原文是<b>同一组方程按同一结构缩放的两组解</b>——把教学版每个数同乘 4，就得到原文版。</p>
+<div class="card">
+<table>
+  <tr><th>量</th><th>教学版</th><th>原文</th><th>由谁锁定 / 不满足会怎样</th></tr>
+  <tr><td>计算队形 CY×CX</td><td>2×2</td><td>16×16</td><td>自选方阵；2 的幂（线程束=32、向量对齐都吃 2 的幂）</td></tr>
+  <tr><td>线程数 BLOCK_SIZE</td><td>4</td><td>256</td><td>＝ CY×CX；原文 256=8 个线程束，每 SM 可住 2 块</td></tr>
+  <tr><td>BM、BN</td><td>4、4</td><td>128、128</td><td>＝ CY×Tm、CX×Tn；取大值换算术强度（§7：128×128→32），同时每片 ≤ 货架容量</td></tr>
+  <tr><td>每人输出 Tm×Tn</td><td>2×2＝4</td><td>8×8＝64</td><td>＝ BM×BN ÷ BLOCK_SIZE，<b>必须整除</b>；除不尽则漏算或重算</td></tr>
+  <tr><td>BK</td><td>2</td><td>8</td><td>BLOCK_SIZE 必须整除 BK（装载队形每列 BK 人）；列宽 = 合并访问的连续地址数</td></tr>
+  <tr><td>每人每轮搬运</td><td>4 个</td><td>8 个</td><td>＝ (BM×BK＋BK×BN) ÷ BLOCK_SIZE，队形跨步循环逐趟盖满</td></tr>
+  <tr><td>K 循环轮数</td><td>2</td><td>512（K=4096）</td><td>＝ K ÷ BK；<b>唯一不要求整除</b>——末轮补 0（0 乘任何数不污染和）</td></tr>
+</table>
+<p style="margin-bottom:0"><b>消化验证</b>——教学版：4 线程 × 4 输出 ＝ 16 ＝ 4×4 ✓；每轮 16 个装载 ＝ 4 人 × 4 个 ✓。原文：256 × 64 ＝ <b>16384 ＝ 128×128</b> ✓；每轮 2048 个装载 ＝ 256 人 × 8 个 ✓。以 tid=37 为例的原文全程：64 个输出（行 2,18,…,114 × 列 5,21,…,117，跨步 16）、每轮搬 8 个数、做 512 次乘加，512 轮共 262144 次乘加 ＝ 64 输出 × K=4096 项点积 ✓。</p>
+</div>
+
+<h3>为什么写回 C 的一定是正确答案</h3>
+<p>动画走完后你可能仍有疑问：账本里的数凭什么就是答案？把动画还原成数学。矩阵乘法（§1）要求每个输出是 <b>K 项之和</b>：</p>
+<div class="card">
+<p style="margin-top:0;font-family:var(--mono);background:var(--code-bg);padding:10px 14px;border-radius:8px">C[r][c] ＝ Σ<sub>k=0..K−1</sub> A[r][k]·B[k][c]<br>　　　　＝ (k=0,1 两项) ＋ (k=2,3 两项)　←— 沿 K 轴切片，逐片累加进同一个 Ct</p>
+<p>正确性三问三答：</p>
+<ul>
+<li><b>会不会漏项？</b>不会——片沿 K 轴首尾相接（本例 k=0–1、k=2–3），恰好铺满 0..K−1；每片内部 p=0..BK−1 又逐项枚举，没有缝。</li>
+<li><b>会不会重项？</b>不会——片互不重叠，同一个 k 只在一个片里出现一次，账本从不重复吃进同一项。</li>
+<li><b>加法顺序变了吗？</b>没有——外层片号递增、片内 p 递增，累加顺序恰是 k=0,1,2,3，与朴素版逐项相加完全一致。本例全用整数，连浮点舍入差异都不存在；一般情形下即使重排顺序，也只产生微小舍入差异（这正是本仓库验证用容差而非逐位相等的原因）。</li>
+</ul>
+<p style="margin-bottom:0">三项保证之下，走完最后一轮 K 循环时，<b>Ct[i][j] 与数学定义恒等</b>；最后一句 <code>C[r*N+c] = Ct[i][j]</code> 只把这个已经正确的数从寄存器搬进显存——<b>写回不产生答案，只是运送答案</b>。坐标对应关系（谁的钱进谁的口袋）由分工公式唯一确定：线程(ty,tx) 的 Ct[i][j] 专属输出 C[ty+i·2][tx+j·2]（原文跨步 16，公式同构），16 个格子一一对应、互不重叠。</p>
+</div>
+
+<h3>4.1 如果少了第二次同步会怎样</h3>
+<p>第一次同步（货齐才开工）直觉上好懂。第二次同步（<b>算完片后、覆盖货架前</b>再等一次）常被初学者觉得多余。看这个错误模拟：</p>
+<div class="card">
+  <div class="stepper">
+    <button class="btn pri" id="btnRace">演示：跳过第二次 __syncthreads()</button>
+  </div>
+  <div class="stage-desc" id="raceDesc" aria-live="polite">
+    线程 (0,0) 手快，k=0 片刚算完就冲回货架开始写 k=1 片的 As[0][0]、As[0][1]……而线程 (1,1) 还在拿 k=0 片的旧值 As[1][0] 做「最后一乘」。<b>点上面按钮</b>看会发生什么。
+  </div>
+</div>
+</section>
+
+<!-- ============ 5 线程排布 ============ -->
+<section id="s5">
+<h2>5 · 三套队形：同一批 256 人，三种排法</h2>
+<p>原文代码最精妙（也最劝退）的一段是三组 <code>tid % X / tid / X</code>。它其实在回答一个问题：<b>256 个线程，在三个阶段各站什么队形？</b>切换下面的队形看每种排法（示意缩小为 4×4=16 人，映射公式与原文 256 人完全同构）：</p>
+<div class="card">
+  <div class="stepper" role="tablist">
+    <button class="btn pri" data-lay="loadA">队形一：搬 A 片</button>
+    <button class="btn" data-lay="loadB">队形二：搬 B 片</button>
+    <button class="btn" data-lay="calc">队形三：计算</button>
+  </div>
+  <div style="display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start;margin-top:10px">
+    <div class="tgrid" id="layGrid" style="grid-template-columns:repeat(4,30px)"></div>
+    <div style="flex:1;min-width:160px">
+      <div id="layDesc" class="stage-desc" aria-live="polite" style="margin-top:0"></div>
+    </div>
+  </div>
+</div>
+<div class="card">
+<h3 style="margin-top:0">原文三种排布的换算（BLOCK_SIZE=256，BK=8）</h3>
+<table>
+  <tr><th>阶段</th><th>队形</th><th>tid=37 号线程落在</th><th>为什么这么排</th></tr>
+  <tr><td>搬 A 片</td><td>32 行 × 8 列<br>(A_BLOCK_Y=32, X=8)</td><td>x=5, y=4<br>搬 As[4][5]、As[36][5]、As[68][5]、As[100][5]</td>
+      <td>片是 BM×BK=128×8：8 列正好是 A 在全局内存中<b>连续的 8 个数</b>，同一排 8 线程合力搬一段连续内存（合并访问，coalesced access——一次总线事务喂饱 8 个线程）</td></tr>
+  <tr><td>搬 B 片</td><td>8 行 × 32 列<br>(B_BLOCK_Y=8, X=32)</td><td>x=5, y=1<br>搬 Bs[1][5]、Bs[1][37]、Bs[1][69]、Bs[1][101]</td>
+      <td>片是 BK×BN=8×128：这次沿<b>行</b>连续，一排 32 线程搬 B 的连续 32 个数，理由同上</td></tr>
+  <tr><td>计算</td><td>16 行 × 16 列<br>(C_BLOCK_Y=16, X=16)</td><td>c_x=5, c_y=2<br>管 8×8=64 个输出，位于第 2,18,34,… 行与第 5,21,37,… 列</td>
+      <td>256 线程管 128×128=16384 个输出，每人 64 个。注意每人的 64 个输出<b>跨步 16 分布</b>（不是连续方块）——这样相邻 16 个线程共享同一行 As，取货架数据时同样能合并</td></tr>
+</table>
+<p class="sub" style="margin-bottom:0">映射公式：x = tid % 宽，y = tid / 宽（整数除法）。同一批人，三次换队形，靠的就是这三行除法/取余。</p>
+</div>
+</section>
+
+<!-- ============ 6 逐段代码 ============ -->
+<section id="s6">
+<h2>6 · 原文代码逐段讲</h2>
+<p>下面是原文第 4 节给出的完整 kernel（逐字引用）。点开每一段的标题，看这段<b>做什么、为什么、去掉会怎样</b>：</p>
+<div class="codewalk" id="codewalk"></div>
+</section>
+
+<!-- ============ 7 为什么快 ============ -->
+<section id="s7">
+<h2>7 · 为什么快：算术强度账本</h2>
+<p>分块省的不是计算（乘加次数一个不多不少），而是<b>每个字节搬运换来的计算量</b>。一轮 K 循环：搬 BM×BK + BK×BN 个 float 上货架，换 BM×BN×BK 次乘加：</p>
+<div class="card">
+  <p style="margin-top:0">算术强度 = 2·BM·BN·BK FLOP ÷ [4·BK·(BM+BN) Byte] = <b>BM·BN ÷ [2·(BM+BN)] FLOPs/Byte</b>（BK 恰好消掉——分多少批进货不改变强度，只影响货架够不够放）。</p>
+  <p>拖动滑块，看分块大小怎么决定「每字节换多少计算」：</p>
+  <label style="font-size:14px">BM = BN = <span id="bmVal" class="readout" style="font-size:16px">128</span>（原文取 128）</label>
+  <input type="range" id="bmSlider" min="8" max="256" step="8" value="128" aria-label="BM 等于 BN 滑块">
+  <div class="meter" id="aiMeter" aria-hidden="true"><div class="fill" id="aiFill"></div></div>
+  <div class="readout" id="aiVal" aria-live="polite"></div>
+  <div class="reflist" id="aiRefs"></div>
+</div>
+<h3>7.1 原文性能数据</h3>
+<div class="card perfbar">
+  <div class="prow"><div class="lab">朴素版（§2）</div><div class="bar" id="barN" style="width:11%;background:var(--b)"></div><div class="val">理论峰值的 6%～11%</div></div>
+  <div class="prow"><div class="lab">Block Tiling（本节）</div><div class="bar" id="barT" style="width:40%;background:var(--c)"></div><div class="val">cuBLAS 的 25%～40%</div></div>
+  <div class="prow"><div class="lab">cuBLAS（NVIDIA 官方库）</div><div class="bar" style="width:100%;background:var(--a)"></div><div class="val">对照基准 100%</div></div>
+  <p class="sub" style="margin-bottom:0">注意比例尺：第三行 cuBLAS=100%，前两行的百分比是<b>不同基准</b>（朴素版对理论峰值、tiling 对 cuBLAS），原文如此标注；它们说明的是「量级改善」，不是精确排名。这一版离官方库还差 2.5～4 倍——差距来自后续小节才解决的向量化、双缓冲等问题，不是本节的分块思路不行。</p>
+</div>
+<div class="warn"><b>为什么 BM=BN=128？</b>把 32 FLOPs/Byte 与 V100 的平衡点 17.4 对比：32 &gt; 17.4，说明取料速度已不是瓶颈，计算单元能吃饱。再大（比如 256）强度继续升，但 256×BK 的片会挤爆共享内存、且每线程管太多输出导致寄存器不够（寄存器溢出到内存反而更慢）。128 是「吃得饱又放得下」的平衡点——这是原文的选择，不是物理定律。</div>
+</section>
+
+<!-- ============ 8 自检 ============ -->
+<section id="s8">
+<h2>8 · 学到哪了：自测四问</h2>
+<details class="qa"><summary>为什么必须「沿 K 切片」进货，而不是一次把 A、B 全搬上货架？</summary><div class="ans">共享内存每线程块只有 48～228 KB，而 K 在真实模型里常是几千到上万：128×4096 的条一片就 2 MB，放不下。沿 K 按 BK=8 分批，每片只占 4 KB+4 KB，还能让每一批货被全块线程复用完毕再换下一批。</div></details>
+<details class="qa"><summary>两次 __syncthreads() 各自在防什么？少一次会怎样？</summary><div class="ans">第一次防「货没搬齐就开工」——有线程还在写 As，别的线程已经读到旧值/空值。第二次防「有人还没拿完货，快线程就覆盖货架写下一片」（§4.1 的错误演示）。少第一次：读到未初始化数据；少第二次：k+1 片的数据污染 k 片还没用完的数据——两种都会算出<b>悄悄错误</b>的结果，不是报错。</div></details>
+<details class="qa"><summary>装载循环里的 <code>(r &lt; M && c &lt; K) ? A[r*K+c] : 0.0f</code> 三目在干什么？</summary><div class="ans">矩阵尺寸不是分块大小整数倍时，块会探出矩阵边界（比如 M=100，128 行的块最后一块有 28 行是空的）。探出部分<b>补 0</b> 而不是去读不存在的地址。补 0 安全的原因：0 乘任何数 = 0，加 0 不改变累加和——边界块的结果仍然正确。</div></details>
+<details class="qa"><summary>每个线程的 64 个输出为什么要「跨步 16」分布，而不是抱成一个 8×8 的小方块？</summary><div class="ans">跨步分布让<b>相邻 16 个线程在同一轮取同一行 As</b>（只差列号），货架读取能合并成少数几次事务；如果每人抱一块小方块，相邻线程各行其是，读共享内存的模式就碎了。这是把「合并访问」思想从全局内存一路贯彻到共享内存。</div></details>
+<h3>接着学什么</h3>
+<ul>
+  <li>本仓库可运行对照：<code>cuda_kernels/gemm/版本V1-线程块分块/kernel.cu</code>（16×16 简化版，逐行中文注释；README 有可执行命令与本机数据）。</li>
+  <li>原文下一节（§5–§6 线程级/线程束级分块）解决「每个线程只算 1 个输出、取数复用率还不够高」——对应本仓库 <code>gemm/版本V2</code>、<code>版本V3</code>。</li>
+  <li>向量化访存、共享内存补齐、双缓冲、异步拷贝：对应 V4～V7，每版笔记都从上一版留下的具体麻烦讲起。</li>
+</ul>
+</section>
+
+<div class="footer-note">
+数据来源：AIInfraGuide 模块二 4.1 第 4 节（性能百分比、参数表、平衡点 17.4 均为原文数据，非本机实测；本机实测记录见 <code>cuda_kernels/reports/README.md</code>）。本页为静态自包含文件，无外部依赖，离线可用；动画使用教学缩小参数，映射公式与原文 256 线程版完全同构。
+</div>
+</main>
+
+<script>
+"use strict";
+/* ---------- 通用：渲染矩阵 ---------- */
+function grid(el, rows, cols, cls, labels){
+  el.innerHTML=""; el.style.gridTemplateColumns=`repeat(${cols},var(--cw,40px))`;
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+    const d=document.createElement("div");
+    d.className="cell"+(cls?" "+cls:""); d.dataset.r=r; d.dataset.c=c;
+    if(labels) d.textContent=labels(r,c);
+    el.appendChild(d);
+  }
+  return el.querySelectorAll(".cell");
+}
+const byRC=(el,r,c)=>el.querySelector(`.cell[data-r="${r}"][data-c="${c}"]`);
+const fmt=v=>Math.abs(v-Math.round(v))<1e-9?String(Math.round(v)):v.toFixed(1);
+
+/* ---------- §1 矩阵乘法演示 ---------- */
+(function(){
+  const A=[[1,2,0,1],[0,1,3,2],[2,1,0,1]];           // 3x4
+  const B=[[1,0,2],[2,1,0],[0,3,1],[1,2,2]];          // 4x3
+  const wrap=document.getElementById("mmDemo");
+  wrap.innerHTML=
+   `<div class="mblock"><div class="mlabel">A <small>（3 行 × 4 列，M=3 K=4）</small></div><div class="mgrid" id="mA"></div></div>
+    <div class="mblock"><div class="mlabel" style="font-size:22px">×</div></div>
+    <div class="mblock"><div class="mlabel">B <small>（4 行 × 3 列，K=4 N=3）</small></div><div class="mgrid" id="mB"></div></div>
+    <div class="mblock"><div class="mlabel" style="font-size:22px">=</div></div>
+    <div class="mblock"><div class="mlabel">C <small>（3 行 × 3 列，点我）</small></div><div class="mgrid" id="mC"></div></div>`;
+  const gA=grid(wrap.querySelector("#mA"),3,4,"",(r,c)=>A[r][c]);
+  const gB=grid(wrap.querySelector("#mB"),4,3,"",(r,c)=>B[r][c]);
+  const gC=grid(wrap.querySelector("#mC"),3,3,"",(r,c)=>{
+    let s=0;for(let k=0;k<4;k++)s+=A[r][k]*B[k][c];return fmt(s);
+  });
+  const desc=document.getElementById("mmFormula");
+  function pick(r,c){
+    gA.forEach(d=>{d.className="cell";});
+    gB.forEach(d=>{d.className="cell";});
+    gC.forEach(d=>d.classList.remove("sel","on-c"));
+    for(let k=0;k<4;k++){byRC(wrap.querySelector("#mA"),r,k).classList.add("on-a");
+                         byRC(wrap.querySelector("#mB"),k,c).classList.add("on-b");}
+    byRC(wrap.querySelector("#mC"),r,c).classList.add("sel","on-c");
+    const terms=A[r].map((v,k)=>`${v}×${B[k][c]}`).join(" + ");
+    const val=A[r].reduce((s,v,k)=>s+v*B[k][c],0);
+    desc.innerHTML=`C[${r}][${c}] ＝ A 第 ${r} 行 · B 第 ${c} 列的点积<br><b>${terms} ＝ <span style="color:var(--c)">${fmt(val)}</span></b><br>蓝色是 A 的第 ${r} 行（横向整行），橙色是 B 的第 ${c} 列（纵向整列）——它们对应相乘再相加。`;
+  }
+  gC.forEach(d=>d.addEventListener("click",()=>pick(+d.dataset.r,+d.dataset.c)));
+  pick(0,0);
+})();
+
+/* ---------- §2 朴素版演示 ---------- */
+(function(){
+  const M=6,N=6,K=4;
+  const A=r=>[ [3,1,4,1],[5,9,2,6],[5,3,5,8],[9,7,9,3],[2,3,8,4],[6,2,6,4] ][r];
+  const B=[[2,7,1,8,2,8],[1,8,1,8,4,5],[9,0,4,5,2,3],[5,3,6,0,5,6]]; // B[k][c]：4行6列 // B[k][c]
+  const wrap=document.getElementById("naiveDemo");
+  wrap.innerHTML=
+   `<div class="mblock"><div class="mlabel">A（6×4）</div><div class="mgrid" id="nA"></div></div>
+    <div class="mblock"><div class="mlabel">B（4×6）</div><div class="mgrid" id="nB"></div></div>
+    <div class="mblock"><div class="mlabel">C（6×6）<small> hover/点我</small></div><div class="mgrid" id="nC"></div></div>`;
+  const gA=grid(wrap.querySelector("#nA"),M,K,"",(r,c)=>A(r)[c]);
+  const gB=grid(wrap.querySelector("#nB"),K,N,"",(r,c)=>B[r][c]);
+  const gC=grid(wrap.querySelector("#nC"),M,N,"",(r,c)=>{
+    let s=0;for(let k=0;k<K;k++)s+=A(r)[k]*B[k][c];return fmt(s);
+  });
+  const desc=document.getElementById("naiveStat");
+  function show(r,c){
+    gA.forEach(d=>d.className="cell");
+    gB.forEach(d=>d.className="cell");
+    gC.forEach(d=>d.classList.remove("sel"));
+    for(let k=0;k<K;k++){byRC(wrap.querySelector("#nA"),r,k).classList.add("on-a");
+                         byRC(wrap.querySelector("#nB"),k,c).classList.add("on-b");}
+    byRC(wrap.querySelector("#nC"),r,c).classList.add("sel");
+    // 统计这一行/列被多少 C 线程重复读
+    desc.innerHTML=`线程(r=${r},c=${c}) 自己去显存读了 <b>A 的整行 ${K} 个数</b>＋<b>B 的整列 ${K} 个数</b>（蓝/橙）。<br>但 A 的第 ${r} 行同时被同一排另外 ${N-1} 个线程<b>各读了一遍</b>（算 C[${r}][0..5] 都要它）——这一行合计被读 <b>${N} 次</b>；B 的第 ${c} 列同理被读 <b>${M} 次</b>。`;
+  }
+  gC.forEach(d=>{["mouseenter","click"].forEach(ev=>d.addEventListener(ev,()=>show(+d.dataset.r,+d.dataset.c)));});
+  show(1,3);
+})();
+
+/* ---------- §4 分块动画（快照驱动：前进/后退/重放都幂等） ---------- */
+(function(){
+  // 数据与分工：M=6,K=4,N=6；本块负责 C 左上 4×4；BM=BN=4,BK=2；2×2 线程各管 2×2 输出。
+  // 核心映射：线程(ty,tx) 的 Ct[i][j] 专属输出 C[ty+i*2][tx+j*2]（跨步 2；原文 256 线程跨步 16，公式同构）。
+  const A=[[1,2,3,4],[5,6,7,8],[9,10,11,12],[13,14,15,16],[17,18,19,20],[21,22,23,24]];
+  const B=[[1,0,2,1,0,1],[0,1,1,0,2,0],[2,1,0,1,1,0],[1,1,1,2,0,2]];
+  const wrap=document.getElementById("tileDemo");
+  wrap.innerHTML=
+   `<div class="mblock"><div class="mlabel">A（6×4）<small> 片=行0–3×当前列对</small></div><div class="mgrid" id="tA"></div></div>
+    <div class="mblock"><div class="mlabel">C（6×6）<small> 绿色=本块 4×4，点格换追踪</small></div><div class="mgrid" id="tC"></div></div>
+    <div class="mblock"><div class="mlabel">B（4×6）<small> 片=当前行对×列0–3</small></div><div class="mgrid" id="tB"></div></div>`;
+  const gA=grid(wrap.querySelector("#tA"),6,4,"",(r,c)=>A[r][c]);
+  const gC=grid(wrap.querySelector("#tC"),6,6,"",(r,c)=>"");
+  const gB=grid(wrap.querySelector("#tB"),4,6,"",(r,c)=>B[r][c]);
+  const shelf=document.getElementById("shelfDemo");
+  shelf.innerHTML=
+   `<div class="shelfbox"><div class="mlabel">货架 As[4][2]（共享内存）</div><div class="mgrid" id="sA" style="--cw:38px"></div></div>
+    <div class="shelfbox"><div class="mlabel">货架 Bs[2][4]（共享内存）</div><div class="mgrid" id="sB" style="--cw:38px"></div></div>
+    <div class="shelfbox" style="flex:1;min-width:270px"><div class="mlabel">四本寄存器账本 Ct（点格子换追踪目标）</div><div class="ledger" id="ledger"></div></div>`;
+  const sA=grid(shelf.querySelector("#sA"),4,2,"",()=>"");
+  const sB=grid(shelf.querySelector("#sB"),2,4,"",()=>"");
+  // 账本卡：线程(ty,tx) 的 4 个 Ct 格，每格标注它对应的 C 坐标
+  const ledger=shelf.querySelector("#ledger");
+  for(let ty=0;ty<2;ty++)for(let tx=0;tx<2;tx++){
+    const card=document.createElement("div"); card.className="lcard";
+    let cellsHtml="";
+    for(let i=0;i<2;i++)for(let j=0;j<2;j++)
+      cellsHtml+=`<div class="lcell" data-ty="${ty}" data-tx="${tx}" data-i="${i}" data-j="${j}"><div class="cmap">Ct[${i}][${j}]→C[${ty+i*2}][${tx+j*2}]</div><div class="cval">0</div></div>`;
+    card.innerHTML=`<div class="lhead">线程(${ty},${tx}) 的账本</div><div class="lgrid2">${cellsHtml}</div>`;
+    ledger.appendChild(card);
+  }
+  const lcellOf=(ty,tx,i,j)=>ledger.querySelector(`.lcell[data-ty="${ty}"][data-tx="${tx}"][data-i="${i}"][data-j="${j}"]`);
+  // 14 步流程
+  const steps=[{t:"起点",kind:"start"}];
+  for(const k0 of [0,2]){
+    steps.push({t:`k=${k0} 装 As`,kind:"loadA",k0});
+    steps.push({t:`k=${k0} 装 Bs`,kind:"loadB",k0});
+    steps.push({t:`k=${k0} 同步 #1`,kind:"sync1",k0});
+    for(const p of [0,1]) steps.push({t:`k=${k0} 乘加 p=${p}`,kind:"fma",k0,p});
+    steps.push({t:`k=${k0} 同步 #2`,kind:"sync2",k0});
+  }
+  steps.push({t:"写回 C",kind:"write"});
+  // 预模拟：为每步缓存完整账本快照——渲染永远从快照恢复，绝不重复累加
+  // 快照 = 该步执行【之后】的状态（先应用本步乘加，再克隆）
+  const snaps=[];
+  {
+    let sums=Array.from({length:4},()=>[[0,0],[0,0]]);
+    const clone=s=>s.map(x=>x.map(r=>[...r]));
+    for(const st of steps){
+      let added=null;
+      if(st.kind==="fma"){
+        added=[];
+        for(let ty=0;ty<2;ty++)for(let tx=0;tx<2;tx++)for(let i=0;i<2;i++)for(let j=0;j<2;j++){
+          const row=ty+i*2,col=tx+j*2;
+          const prod=A[row][st.k0+st.p]*B[st.k0+st.p][col];
+          const oldV=sums[ty*2+tx][i][j];
+          sums[ty*2+tx][i][j]=oldV+prod;
+          added.push({ty,tx,i,j,row,col,prod,oldV,newV:oldV+prod});
+        }
+      }
+      snaps.push({sums:clone(sums),added});
+    }
+  }
+  // 追踪目标：默认盯 C[1][1]（线程(1,1) 的 Ct[0][0]）
+  let track={ty:1,tx:1,i:0,j:0};
+  const tRC=()=>({row:track.ty+track.i*2,col:track.tx+track.j*2});
+  // 点积第 k 项在动画中的入账步号：k=0→第5步, k=1→第6步, k=2→第11步, k=3→第12步
+  const stepOfK=k=>k<2?4+k:10+(k-2);
+  const desc=document.getElementById("tileDesc");
+  const cnt=document.getElementById("stepCnt");
+  const traceBox=document.getElementById("traceDemo");
+  const roundOf=st=>st<7?1:2;
+  // ---- 每步文案（围绕追踪格展开） ----
+  function describe(i){
+    const st=steps[i],snap=snaps[i];
+    const {row,col}=tRC();
+    if(st.kind==="start")
+      return `线程块领到任务：算 C 左上角 <b>4×4</b>（绿色区）。看下方四本账本——每格右上角标着<b>它最终要写入的 C 坐标</b>（如 Ct[0][0]→C[1][1]），全部从 0 起步。算法接下来做的事：让每格逐轮「吃进」对应点积的一项，直到凑齐 K=4 项。点「下一步」开始第一轮进货（k=0）。`;
+    if(st.kind==="loadA")
+      return `<b>协作装载 A 片</b>：A 行 0–3、列 ${st.k0}–${st.k0+1} 的 8 个数搬上货架 <code>As</code>。对追踪格 C[${row}][${col}]，它这轮要用的原料 <b>A[${row}][${st.k0}]=${A[row][st.k0]}、A[${row}][${st.k0+1}]=${A[row][st.k0+1]}</b> 就位（对照追踪面板前两行）。`;
+    if(st.kind==="loadB")
+      return `<b>装 B 片</b>：B 行 ${st.k0}–${st.k0+1}、列 0–3 上货架 <code>Bs</code>。追踪格的另一半原料 <b>B[${st.k0}][${col}]=${B[st.k0][col]}、B[${st.k0+1}][${col}]=${B[st.k0+1][col]}</b> 就位。装载先后无所谓，但必须<b>全部装完才能开工</b>（下一步屏障）。`;
+    if(st.kind==="sync1")
+      return `<b>第一次块屏障 <code>__syncthreads()</code></b>：全员等齐——有人还没把货写上货架就去读，会读到旧值/空值。屏障过后，两片货人人可见、可安全读取。`;
+    if(st.kind==="fma"){
+      const q=st.k0+st.p;
+      const it=snap.added.find(a=>a.row===row&&a.col===col);
+      return `<b>乘加 p=${st.p}：账本吃进点积第 ${q+1}/4 项（k=${q}）</b>。16 个 Ct 格各吃一项，全程不碰全局内存。追踪格这一口：<br><span style="font-family:var(--mono)">Ct[${track.i}][${track.j}] += As[${row}][${st.p}]×Bs[${st.p}][${col}] ＝ ${A[row][q]}×${B[q][col]} ＝ <b>${fmt(it.prod)}</b></span>，账本值 ${fmt(it.oldV)} → <b style="color:var(--sm)">${fmt(it.newV)}</b>（追踪面板该行变 ✓）。<br>同时看共享：货架上的 As[${row}][${st.p}] 还喂着线程(${track.ty},${1-track.tx})的同列格，Bs[${st.p}][${col}] 还喂着线程(${1-track.ty},${track.tx})的同行格——<b>1 次上架、多处使用</b>（原文一处 128 用）。`;
+    }
+    if(st.kind==="sync2")
+      return `<b>第二次块屏障</b>：确认本片货 16 格全部吃完，才允许下一轮装载覆盖货架（跳过它的后果见 §4.1 演示）。`;
+    // 写回
+    let map="";
+    for(let ty=0;ty<2;ty++)for(let tx=0;tx<2;tx++)
+      map+=`线程(${ty},${tx})→C[${ty}][${tx}],C[${ty}][${tx+2}],C[${ty+2}][${tx}],C[${ty+2}][${tx+2}]　`;
+    return `<b>写回＝纯搬家，不是再计算。</b>两轮 K 循环走完，每本账每格恰好吃进 4 项——k=0,1,2,3 各一次、不重不漏（追踪面板 4 行全 ✓，应然＝实然）。此刻 <b>Ct[i][j] 在数学上就等于 C[row][col] 的完整点积</b>，最后一句 <code>C[r*N+c]=Ct[i][j]</code> 只是把它搬进 C 对应格：row=ty+i·2，col=tx+j·2。<br>${map}<br>对账抽查：C[1][1]=21 ✓；C[3][3]=13×1+14×0+15×1+16×2=60 ✓（与 §1 点 C 的结果一致）。鼠标悬停 C 格可看它来自哪本账。`;
+  }
+  // ---- 追踪面板：应然（数学定义）vs 实然（账本现值） ----
+  function drawTrace(i){
+    const {row,col}=tRC();
+    const full=[0,1,2,3].reduce((s,k)=>s+A[row][k]*B[k][col],0);
+    const terms=[0,1,2,3].map(k=>`${A[row][k]}×${B[k][col]}`).join("+");
+    const cur=snaps[i].sums[track.ty*2+track.tx][track.i][track.j];
+    const doneN=[0,1,2,3].filter(k=>i>=stepOfK(k)).length;
+    const rows=[0,1,2,3].map(k=>{
+      const st=stepOfK(k);
+      const state=i>st?`<span class="ok">✓ 已入账</span>`:i===st?`<span class="now">✚ 本步入账</span>`:`<span class="wait">· 等待</span>`;
+      return `<div class="trow"><span>${state}</span><span>A[${row}][${k}]×B[${k}][${col}] ＝ ${A[row][k]}×${B[k][col]} ＝ ${A[row][k]*B[k][col]}</span><span class="sub">第${roundOf(st)}轮·p=${k%2}（第${st+1}步）</span></div>`;
+    }).join("");
+    const verdict=i<steps.length-1
+      ?`实然（账本现值）：Ct[${track.i}][${track.j}] ＝ <b style="color:var(--sm)">${fmt(cur)}</b> · 已入账 ${doneN}/4 项${doneN<4?"——<b>还没凑齐，此刻写回就是错答案</b>，继续步进":""}`
+      :`实然（账本终值）：Ct[${track.i}][${track.j}] ＝ <b style="color:var(--sm)">${fmt(cur)}</b> · 4/4 项全部入账 <b style="color:var(--c)">＝ 应然答案，可以搬家了</b>`;
+    traceBox.innerHTML=`<div class="card tracebox">
+      <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;align-items:baseline">
+        <b>盯住一个格子：C[${row}][${col}] ＝ 线程(${track.ty},${track.tx}).Ct[${track.i}][${track.j}]</b>
+        <span class="sub">点 C 网格（左上 4×4）或任一账本格换目标</span>
+      </div>
+      <div class="tdef">应然（数学定义）：C[${row}][${col}] ＝ ${terms} ＝ <b>${fmt(full)}</b>——账本要凑齐的就是它</div>
+      ${rows}
+      <div class="tprog">${verdict}</div>
+    </div>`;
+  }
+  // ---- 主绘制：一切从快照恢复 ----
+  function draw(i){
+    const st=steps[i],snap=snaps[i];
+    gA.forEach(d=>d.className="cell"); gB.forEach(d=>d.className="cell");
+    gC.forEach(d=>{d.className="cell";d.textContent="";d.removeAttribute("title");});
+    sA.forEach(d=>{d.className="cell";d.textContent="";});
+    sB.forEach(d=>{d.className="cell";d.textContent="";});
+    if(st.kind==="start"||st.kind==="write"){
+      if(st.kind==="write"){
+        for(let ty=0;ty<2;ty++)for(let tx=0;tx<2;tx++)for(let ii=0;ii<2;ii++)for(let jj=0;jj<2;jj++){
+          const r=ty+ii*2,c=tx+jj*2,d=byRC(wrap.querySelector("#tC"),r,c);
+          d.textContent=fmt(snap.sums[ty*2+tx][ii][jj]);
+          d.title=`值来自 线程(${ty},${tx}) 的 Ct[${ii}][${jj}]（写回＝搬家）`;
+        }
+      }
+    } else {
+      for(let r=0;r<4;r++)for(let j=0;j<2;j++)byRC(wrap.querySelector("#tA"),r,st.k0+j).classList.add("on-a");
+      for(let r=0;r<2;r++)for(let c=0;c<4;c++)byRC(wrap.querySelector("#tB"),st.k0+r,c).classList.add("on-a");
+      for(let r=0;r<4;r++)for(let j=0;j<2;j++){const d=byRC(shelf.querySelector("#sA"),r,j);d.textContent=A[r][st.k0+j];d.classList.add("hd");}
+      for(let r=0;r<2;r++)for(let c=0;c<4;c++){const d=byRC(shelf.querySelector("#sB"),r,c);d.textContent=B[st.k0+r][c];d.classList.add("hd");}
+      if(st.kind==="fma"){
+        const {row,col}=tRC();
+        byRC(shelf.querySelector("#sA"),row,st.p).classList.add("sel");
+        byRC(shelf.querySelector("#sB"),st.p,col).classList.add("sel");
+      }
+    }
+    gC.forEach(d=>{const r=+d.dataset.r,c=+d.dataset.c;
+      if(r<4&&c<4){d.classList.add("on-c");d.style.cursor="pointer";
+        if(r===tRC().row&&c===tRC().col)d.classList.add("sel");}});
+    for(let ty=0;ty<2;ty++)for(let tx=0;tx<2;tx++)for(let ii=0;ii<2;ii++)for(let jj=0;jj<2;jj++){
+      const cell=lcellOf(ty,tx,ii,jj);
+      cell.querySelector(".cval").textContent=fmt(snap.sums[ty*2+tx][ii][jj]);
+      const mine=ty===track.ty&&tx===track.tx&&ii===track.i&&jj===track.j;
+      cell.classList.toggle("tracked",mine);
+      cell.classList.toggle("hot",mine&&st.kind==="fma");
+    }
+    drawTrace(i);
+  }
+  // ---- 交互 ----
+  function setTrack(ty,tx,i,j){track={ty,tx,i,j};render();}
+  gC.forEach(d=>d.addEventListener("click",()=>{
+    const r=+d.dataset.r,c=+d.dataset.c;
+    if(r<4&&c<4)setTrack(r%2,c%2,Math.floor(r/2),Math.floor(c/2));
+  }));
+  ledger.querySelectorAll(".lcell").forEach(cell=>cell.addEventListener("click",()=>{
+    setTrack(+cell.dataset.ty,+cell.dataset.tx,+cell.dataset.i,+cell.dataset.j);
+  }));
+  let idx=0;
+  function render(){
+    cnt.textContent=`第 ${idx+1} / ${steps.length} 步 · ${steps[idx].t}`;
+    draw(idx);
+    desc.innerHTML=describe(idx);
+    document.getElementById("btnPrev").disabled=idx===0;
+    document.getElementById("btnNext").disabled=idx===steps.length-1;
+  }
+  document.getElementById("btnPrev").onclick=()=>{stopPlay();if(idx>0){idx--;render();}};
+  document.getElementById("btnNext").onclick=()=>{stopPlay();if(idx<steps.length-1){idx++;render();}};
+  let timer=null;
+  function stopPlay(){ if(timer){clearInterval(timer);timer=null;document.getElementById("btnPlay").textContent="自动播放";} }
+  document.getElementById("btnPlay").onclick=()=>{
+    if(timer){stopPlay();return;}
+    document.getElementById("btnPlay").textContent="暂停";
+    if(idx>=steps.length-1){idx=0;render();}
+    timer=setInterval(()=>{ if(idx>=steps.length-1){stopPlay();return;} idx++;render(); },1800);
+  };
+  render();
+})();
+
+/* ---------- §4.1 少同步演示 ---------- */
+(function(){
+  const btn=document.getElementById("btnRace"), desc=document.getElementById("raceDesc");
+  const frames=[
+    `时刻 0：k=0 片刚算完。货架 As[0][0]=1（k=0 的 A[0][0]），线程 (1,1) 正在做它<b>最后一乘</b>：Ct += As[1][0]×Bs[0][3]……`,
+    `时刻 1：线程 (0,0) 手快，<b>没有等第二次 __syncthreads</b>，直接开始装 k=1 片：把 A[0][2]=3 写进 As[0][0]、A[0][3]=4 写进 As[0][1]……（货架上 k=0 的 1、2 被覆盖）`,
+    `时刻 2：线程 (1,1) 也进入装载，随后它回头取 As[1][0]——<b>已经变成 k=1 片的 A[1][2]=7</b>，而不是它还没用完的 k=0 片 A[1][0]=5。用错片的数据做乘加，<b>结果悄悄错掉，没有任何报错</b>。这类 bug 最难查：程序看起来一切正常。`,
+    `正确写法（原文代码）：计算之后、下一轮装载之前，插一道 <code>__syncthreads()</code>——<b>全员都用完本轮货架，才允许任何人覆盖它</b>。这就是 K 循环里两道屏障各司其职的原因。`
+  ];
+  let i=0;
+  btn.onclick=()=>{
+    desc.innerHTML=frames[i];
+    btn.textContent = i<frames.length-1 ? "下一步 →" : "重播";
+    i=(i+1)%frames.length;
+  };
+})();
+
+/* ---------- §5 队形切换 ---------- */
+(function(){
+  const g=document.getElementById("layGrid"), desc=document.getElementById("layDesc");
+  const btns=[...document.querySelectorAll("[data-lay]")];
+  const N=16; // 4x4 示意
+  const layouts={
+    loadA:{w:2,h:8,name:"搬 A 片（32×8）",
+      d:`<b>队形一：窄长条（示意 8 行×2 列，原文 32×8）。</b>A 片只有 BK=8 列宽，一排 8 个线程正好搬 A 里<b>连续的 8 个数</b>（同一行、相邻地址）——GPU 访问连续地址时能把 8 次小读取合并成 1 次大读取（合并访问）。_tid=5（原文 tid=37）落在 (x=5,y=4)，随后整列向下跨步 32 再搬：As[4][5] → As[36][5] → As[68][5] → As[100][5]，4 趟正好盖满 128 行。`},
+    loadB:{w:8,h:2,name:"搬 B 片（8×32）",
+      d:`<b>队形二：扁宽条（示意 2 行×8 列，原文 8×32）。</b>B 片是 8 行×128 列，这次<b>行</b>方向长：一排 32 个线程搬 B 同一行的连续 32 个数。tid=5 落在 (x=5,y=1)，搬 Bs[1][5]、Bs[1][37]、Bs[1][69]、Bs[1][101]。同一个 <code>tid</code>，除数一换（%8/8 → %32/32），站位就完全重排——这是代码里两组常量的全部含义。`},
+    calc:{w:4,h:4,name:"计算（16×16）",
+      d:`<b>队形三：方阵（16×16，示意 4×4）。</b>256 线程盖 128×128 个输出，每线程 Tm×Tn=8×8=64 个。看站位 (x=5,y=2)：它管的输出是<b>行 2,18,34,50,66,82,98,114 × 列 5,21,37,53,69,85,101,117</b>——跨步 16 的撒网式分布（示意里跨步 4）。为什么撒网不抱团？让相邻 16 个线程永远共用同一行 As、同一批连续列 Bs，取货也能合并。`}};
+  function draw(key){
+    const L=layouts[key];
+    g.style.gridTemplateColumns=`repeat(${L.w},30px)`;
+    g.innerHTML="";
+    for(let i=0;i<N;i++){
+      const x=i%L.w, y=Math.floor(i/L.w);
+      const d=document.createElement("div"); d.className="tcell"; d.textContent=i;
+      d.addEventListener("click",()=>showTid(i,x,y,key));
+      g.appendChild(d);
+    }
+    desc.innerHTML=L.d+`<br><span class="sub">点任意线程块，看这个 tid 三阶段的完整换算。</span>`;
+  }
+  function showTid(tid,x,y,key){
+    [...g.children].forEach((c,i)=>c.classList.toggle("hot",i===tid));
+    const ax=tid%8, ay=Math.floor(tid/8), bx=tid%32, by=Math.floor(tid/32),
+          cx=tid%16, cy=Math.floor(tid/16);
+    desc.innerHTML=`<b>tid=${tid} 的三套坐标：</b><br>搬 A：x=${ax}, y=${ay}（tid%8 / tid÷8）→ 负责 As[${ay}][${ax}] 及向下跨 32 的各处<br>搬 B：x=${bx}, y=${by}（tid%32 / tid÷32）→ 负责 Bs[${by}][${bx}] 及向右跨 32 的各处<br>计算：c_x=${cx}, c_y=${cy}（tid%16 / tid÷16）→ 管 8×8=64 个输出：行 ${cy}+16i × 列 ${cx}+16j（i,j=0..7）<br><span class="sub">同一个编号，三个阶段三种身份——「换队形」就是换个除数取余而已。</span>`;
+  }
+  btns.forEach(b=>b.onclick=()=>{
+    btns.forEach(x=>x.classList.remove("pri")); b.classList.add("pri"); draw(b.dataset.lay);
+  });
+  draw("loadA");
+})();
+
+/* ---------- §6 逐段代码 ---------- */
+(function(){
+  const segs=[
+    {t:"函数头与模板参数",code:`template <int BM, int BN, int BK, int BLOCK_SIZE>
+__global__ void sgemm_block_tiling(float* A, float* B, float* C,
+                                   int M, int K, int N) {`,
+     e:`<p><b>做什么</b>：声明一个设备端函数（<code>__global__</code> 表示由主机调用、在 GPU 上执行），BM/BN/BK/BLOCK_SIZE 是<b>编译期常量</b>（模板参数）——128、128、8、256 在编译时就写死，编译器才能安心展开循环、安排寄存器。</p><p><b>为什么不写成运行时变量</b>：块大小一变，共享内存大小、循环次数、寄存器用量全跟着变；固定下来才有机会生成最优指令。要换块大小就再实例化一份（这也是后面各版本用不同模板参数的原因）。</p>`},
+    {t:"共享内存货架",code:`    __shared__ float As[BM][BK];
+    __shared__ float Bs[BK][BN];`,
+     e:`<p><b>做什么</b>：在<b>线程块的共享内存</b>里申请两个数组——A 货架 128×8、B 货架 8×128，各 4 KB。<code>__shared__</code> 的含义：同一线程块的所有线程看到<b>同一份</b>数据（对比：普通局部变量每个线程各一份）。</p><p><b>去掉会怎样</b>：没有货架，每个线程只能各自回全局内存取数——退化回 §2 的朴素版，128 倍复用消失。</p>`},
+    {t:"本块的锚点与总编号",code:`    int r0 = blockIdx.y * BM;
+    int c0 = blockIdx.x * BN;
+    int tid = threadIdx.x;`,
+     e:`<p><b>做什么</b>：<code>blockIdx</code> 是「我是第几个块」——本块负责 C 的哪个 128×128：左上角锚点 (r0, c0)。网格排布是 (N/BN)×(M/BM) 个块盖住整个 C。<code>tid</code> 是块内一维编号 0~255，后面三套队形都由它换算。</p>`},
+    {t:"三套线程队形（§5 的三行除法）",code:`    constexpr int A_BLOCK_X = BK;                     // = 8
+    constexpr int A_BLOCK_Y = BLOCK_SIZE / A_BLOCK_X; // = 32
+    int a_thread_x = tid % A_BLOCK_X;
+    int a_thread_y = tid / A_BLOCK_X;
+
+    constexpr int B_BLOCK_X = 32;
+    constexpr int B_BLOCK_Y = BLOCK_SIZE / B_BLOCK_X; // = 8
+    int b_thread_x = tid % B_BLOCK_X;
+    int b_thread_y = tid / B_BLOCK_X;
+
+    constexpr int C_BLOCK_X = 16;
+    constexpr int C_BLOCK_Y = BLOCK_SIZE / C_BLOCK_X; // = 16
+    int c_thread_x = tid % C_BLOCK_X;
+    int c_thread_y = tid / C_BLOCK_X;`,
+     e:`<p><b>做什么</b>：同一个 tid 算出三套 (x, y)：搬 A 用 32×8、搬 B 用 8×32、计算用 16×16（§5 有可视化）。</p><p><b>为什么折腾</b>：全是为了让「同一排线程访问连续地址」，两头（全局内存读、共享内存读）都能合并访问。若随便排（比如搬 A 也用 16×16），一半的读取不再连续，带宽利用率直接打折。</p>`},
+    {t:"每线程的私有累加器",code:`    constexpr int Tm = BM / C_BLOCK_Y;  // = 8
+    constexpr int Tn = BN / C_BLOCK_X;  // = 8
+    float Ct[Tm][Tn] = {0.0f};`,
+     e:`<p><b>做什么</b>：每个线程在自己<b>专属的寄存器</b>里放 8×8=64 个 float 小计（寄存器是线程私有的，无竞争）。这就是后面版本说的「线程级分块」雏形：块 128×128 ÷ 256 线程 = 每人 64 个输出。</p><p><b>为什么放寄存器</b>：64 个数 K 轮里反复累加，放寄存器里加一次几乎免费；若放共享内存，每次累加都要过一道内存。</p>`},
+    {t:"K 循环：协作装载（含补 0）",code:`    for (int k = 0; k < K; k += BK) {
+        #pragma unroll
+        for (int i = a_thread_y; i < BM; i += A_BLOCK_Y) {
+            int r = r0 + i, c = k + a_thread_x;
+            As[i][a_thread_x] = (r < M && c < K) ? A[r * K + c] : 0.0f;
+        }
+        #pragma unroll
+        for (int j = b_thread_x; j < BN; j += B_BLOCK_X) {
+            int r = k + b_thread_y, c = c0 + j;
+            Bs[b_thread_y][j] = (r < K && c < N) ? B[r * N + c] : 0.0f;
+        }`,
+     e:`<p><b>做什么</b>：每轮搬 128×8 + 8×128 = 2048 个数，256 线程每人 8 个（两个循环各 4 个，跨步 32/32）。<code>r*K + c</code> 是行主序（一行接一行存）的下标换算。三目条件：块探出矩阵边界的位置<b>写 0</b>（§8 自检有「为什么补 0 安全」）。<code>#pragma unroll</code> 提示编译器展开循环（次数是编译期常量，展开后省掉循环开销）。</p><p><b>为什么线程不能在这里提前 return</b>：后面有块屏障，全员必须到场；没有数据的线程「搬 0」也算尽了一份力。</p>`},
+    {t:"两道块屏障与外积累加",code:`        __syncthreads();
+        #pragma unroll
+        for (int p = 0; p < BK; p++) {
+            for (int i = 0; i < Tm; i++) {
+                int row = c_thread_y + i * C_BLOCK_Y;
+                for (int j = 0; j < Tn; j++) {
+                    int col = c_thread_x + j * C_BLOCK_X;
+                    Ct[i][j] += As[row][p] * Bs[p][col];
+                }
+            }
+        }
+        __syncthreads();
+    }`,
+     e:`<p><b>做什么</b>：第一道屏障等货齐 → 每线程对 64 个小计各做 8 次乘加（只读货架，不碰全局内存）→ 第二道屏障等所有人把这片货用完，才允许下一轮装载覆盖货架。§4 动画逐步演示了这一段，§4.1 演示了跳过第二道屏障的后果。</p><p><b>为什么不直接算 As×Bs 的一片临时乘积</b>：64 个小计驻留寄存器，K 循环每轮只是「往里加」——这就是外积累加（outer product accumulation），避免为中间结果分配任何额外内存。</p>`},
+    {t:"写回 C",code:`    for (int i = 0; i < Tm; i++) {
+        int r = r0 + c_thread_y + i * C_BLOCK_Y;
+        for (int j = 0; j < Tn; j++) {
+            int c = c0 + c_thread_x + j * C_BLOCK_X;
+            if (r < M && c < N) C[r * N + c] = Ct[i][j];
+        }
+    }
+}`,
+     e:`<p><b>做什么</b>：K 循环走完后，64 个小计就是最终答案，按同样的跨步映射写回全局内存的 C；<code>if (r&lt;M && c&lt;N)</code> 挡住探出矩阵边界的输出（这些位置不存在，写了就是越界写坏别人内存）。</p><p><b>注意</b>：本仓库对照版 V1 在这里还乘 alpha、加 beta·C0（完整 <code>Y=αAB+βC</code> 语义），原文教学版省略了这两个系数——对照阅读时别以为两边不一致。</p>`}
+  ];
+  const box=document.getElementById("codewalk");
+  segs.forEach((s,i)=>{
+    const det=document.createElement("details"); det.className="seg";
+    det.innerHTML=`<summary>第 ${i+1} 段 · ${s.t}</summary>
+      <div class="expl"><pre>${s.code.replace(/&/g,"&amp;").replace(/</g,"&lt;")}</pre>${s.e}</div>`;
+    box.appendChild(det);
+  });
+})();
+
+/* ---------- §7 强度计算器 ---------- */
+(function(){
+  const slider=document.getElementById("bmSlider"), val=document.getElementById("bmVal"),
+        ai=document.getElementById("aiVal"), fill=document.getElementById("aiFill"),
+        refs=document.getElementById("aiRefs");
+  const MAXAI=40;
+  function tick(pct,label){return `<div class="tick" style="left:${pct}%"></div>`;}
+  function upd(){
+    const bm=+slider.value; val.textContent=bm;
+    const aiV=bm*bm/(2*2*bm);
+    ai.innerHTML=`算术强度 ＝ ${bm}×${bm} ÷ [2×(${bm}+${bm})] ＝ <b style="color:var(--c)">${aiV.toFixed(1)} FLOPs/Byte</b>`;
+    fill.style.width=Math.min(100,aiV/MAXAI*100)+"%";
+    refs.innerHTML=
+      `<div class="tick" style="left:${0.25/MAXAI*100}%;background:var(--b)"></div>
+       <div class="tick" style="left:${17.4/MAXAI*100}%;background:var(--fg)"></div>
+       <div class="tick" style="left:${32/MAXAI*100}%;background:var(--c)"></div>
+       ▏橙线 0.25 = 朴素版　▏黑线 17.4 = V100 平衡点（低于它=取料瓶颈）　▏绿线 32 = 原文 128×128 的选择<br>
+       当前 ${aiV<17.4?"<b style='color:var(--b)'>低于平衡点：还在为取料所困，继续加大分块</b>":aiV<32?"已过平衡点：计算单元开始吃得饱":"超过 32：更强，但货架（共享内存 "+(2*bm*8*4/1024).toFixed(0)+" KB/片×BK=8）与寄存器（每线程 "+(bm/16)*(bm/16)*4+"B）压力陡增，原文选 128 收手"}`;
+  }
+  slider.addEventListener("input",upd); upd();
+})();
+
+/* ---------- 导航高亮 ---------- */
+(function(){
+  const links=[...document.querySelectorAll("nav a")];
+  const obs=new IntersectionObserver(es=>{
+    es.forEach(e=>{ if(e.isIntersecting){
+      links.forEach(l=>l.classList.toggle("act",l.getAttribute("href")==="#"+e.target.id));
+    }});
+  },{rootMargin:"-40% 0px -55% 0px"});
+  document.querySelectorAll("section").forEach(s=>obs.observe(s));
+})();
+</script>
+</body>
+</html>

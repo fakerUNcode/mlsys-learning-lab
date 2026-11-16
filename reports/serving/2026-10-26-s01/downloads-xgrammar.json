@@ -1,0 +1,13 @@
+{
+  "official_urls_and_hashes_checked_against_lock": true,
+  "wheels": [
+    {
+      "name": "xgrammar",
+      "version": "0.1.23",
+      "url": "https://files.pythonhosted.org/packages/a1/13/53d950b93a361ef73e5930050916fa36c23fade80ee05cfb0339c044e951/xgrammar-0.1.23-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "sha256": "e0ff9c0a1d46c95d82345a5bf026956ef6d98f1aac7115b57ce88d1d93c4a374",
+      "filename": "xgrammar-0.1.23-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "bytes": 7858258
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "scope": "CPU idle gap bracketed by synchronized CUDA events; not model throughput",
+  "clocks": {
+    "perf_counter": {
+      "implementation": "clock_gettime(CLOCK_MONOTONIC)",
+      "monotonic": true,
+      "adjustable": false,
+      "resolution": 1e-09
+    },
+    "monotonic": {
+      "implementation": "clock_gettime(CLOCK_MONOTONIC)",
+      "monotonic": true,
+      "adjustable": false,
+      "resolution": 1e-09
+    },
+    "time": {
+      "implementation": "clock_gettime(CLOCK_REALTIME)",
+      "monotonic": false,
+      "adjustable": true,
+      "resolution": 1e-09
+    }
+  },
+  "samples": [
+    {
+      "perf_ms": 251.767424,
+      "raw_ms": 266.456445,
+      "realtime_ms": 251.768037,
+      "event_ms": 265.07781982421875
+    },
+    {
+      "perf_ms": 250.410102,
+      "raw_ms": 265.022243,
+      "realtime_ms": 250.415116,
+      "event_ms": 264.9776916503906
+    },
+    {
+      "perf_ms": 250.432585,
+      "raw_ms": 265.0457,
+      "realtime_ms": 250.436994,
+      "event_ms": 264.98297119140625
+    }
+  ]
+}

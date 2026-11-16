@@ -1,0 +1,106 @@
+{
+  "scope": "CPU synthetic regression of repaired generate; no model/GPU run in this script",
+  "torch": "2.11.0+cu128",
+  "unit_checks": [
+    {
+      "name": "A1 transform == HF warper pipeline",
+      "passed": true,
+      "details": {
+        "max_abs_diff": 0.0,
+        "cases": 200
+      }
+    },
+    {
+      "name": "A2 order is not commutative",
+      "passed": true,
+      "details": {
+        "kept_contract_order": 18,
+        "kept_topp_first": 20,
+        "differing_token_ids": [
+          18,
+          19
+        ],
+        "note": "top-p 先行在完整词表上算累计概率，第 21 名挤进候选集；契约顺序中 top-k 已把它截掉"
+      }
+    },
+    {
+      "name": "A3 greedy ignores sampling params",
+      "passed": true,
+      "details": {
+        "argmax": 778,
+        "variants": [
+          778,
+          778
+        ]
+      }
+    },
+    {
+      "name": "A4 any-of EOS list",
+      "passed": true,
+      "details": {
+        "im_end(151645)": true,
+        "endoftext(151643)": true,
+        "normal(9707)": false
+      }
+    },
+    {
+      "name": "A5 invalid configs rejected with field name",
+      "passed": true,
+      "details": {
+        "temperature=0": "拒绝（含字段名=True）",
+        "top_k=0": "拒绝（含字段名=True）",
+        "top_p=1.5": "拒绝（含字段名=True）",
+        "mode=typo": "拒绝（含字段名=True）",
+        "max_new_tokens=0": "拒绝（含字段名=True）",
+        "eos 空": "拒绝（含字段名=True）"
+      }
+    }
+  ],
+  "integration_gap": {
+    "reproduced": false,
+    "actual_probabilities": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ],
+    "expected_top_k_1_probabilities": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ],
+    "historical_cause": "generate called select_next_token(raw) without apply_sampling_transforms",
+    "implementation_fixed": true
+  },
+  "readme_examples": [
+    {
+      "chapter": "learning/batches/b06-target-only-baseline/t17-model-selection/README.md",
+      "block": 1,
+      "stdout": "模型： Qwen/Qwen3-4B\n固定版本： 1cfa9a7208912126459214e8b04321603b3df60c\n停止编号： [151645, 151643]\n",
+      "passed": true
+    },
+    {
+      "chapter": "learning/batches/b06-target-only-baseline/t18-real-forward-cache-sampling/README.md",
+      "block": 1,
+      "stdout": "漏掉变换时： [0.032058604061603546, 0.08714432269334793, 0.23688283562660217, 0.6439142823219299]\n正确接入变换： [0.0, 0.0, 0.0, 1.0]\n",
+      "passed": true
+    },
+    {
+      "chapter": "learning/batches/b06-target-only-baseline/t19-initial-benchmark/README.md",
+      "block": 1,
+      "stdout": "ctx64 完整耗时中位数/ms： 3679.447 输出吞吐中位数/token/s： 34.79\nctx1024 完整耗时中位数/ms： 3537.344 输出吞吐中位数/token/s： 36.19\nctx4096 完整耗时中位数/ms： 4442.526 输出吞吐中位数/token/s： 28.81\n",
+      "passed": true
+    }
+  ],
+  "source_sha256": {
+    "learning/batches/b06-target-only-baseline/t17-model-selection/select_and_freeze.py": "377b6f6b31719655b7b3030354af253951d6d50b26bda896d4124034b5d265cc",
+    "learning/batches/b06-target-only-baseline/t18-real-forward-cache-sampling/run_t18.py": "3e766c1638a04dca76cb4fd9f4d97ff837974e96457d2870936c656e0f189d43",
+    "learning/batches/b06-target-only-baseline/t18-real-forward-cache-sampling/sampling_contract.py": "67a890691af1878947fa722ebe128df6c54a9c80daa04d3becf78c20295149d8",
+    "learning/batches/b06-target-only-baseline/t18-real-forward-cache-sampling/target_runner.py": "164cd17f88f351e56ae3cc257d59a8eb844c0b7431256efc39a41066135fa9a5",
+    "learning/batches/b06-target-only-baseline/t18-real-forward-cache-sampling/test_regressions.py": "d787700ee96c1bab4912349fb1169a6585f615cd50b924d786a9b951844ea402",
+    "learning/batches/b06-target-only-baseline/t19-initial-benchmark/run_t19.py": "61b6e5787fb8ae10add92c4e66fd7ed1d6650dcb003f052a3b3cfd76c90e2930"
+  }
+}

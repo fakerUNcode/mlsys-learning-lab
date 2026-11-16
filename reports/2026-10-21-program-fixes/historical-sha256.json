@@ -1,0 +1,8 @@
+{
+  "reports/stage-02/2026-10-19-t17/selection_measurements.json": "45689ca7b1231cbef7140354b095fdd511968ca384cb6f0209d430750c10aa8c",
+  "reports/stage-02/2026-10-20-t18/t18_measurements.json": "b48e7eb79f22b64bfeb1acac718217118c39af7d18f7f180c6bf190f8a9dce59",
+  "reports/stage-02/2026-10-20-t19/t19_benchmark.json": "d1a32e30f8171f6825bf61e5e47ae55f403695a5ae198f322e84c52a7bce0c3a",
+  "reports/2026-10-20-beginner-notes-review/audit-results.json": "f29576f7cf1ad73c360be638e0603a261c04bd50ceb445982209da06d52934a2",
+  "reports/2026-10-20-beginner-notes-review/static-checks.json": "862fe6ba90b8d9c113cbd7ee878656ff5fffbd268a6eafcfbb25ed3f9fad298a",
+  "learning/batches/b06-target-only-baseline/t17-model-selection/frozen_manifest.json": "e2d4ec5b6181503265c5098370efd515e225d42f2fc35741e0cafed2702323a2"
+}

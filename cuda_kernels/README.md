@@ -1,43 +1,115 @@
-# CUDA Kernels
+# CUDA算子实验
 
-从可读 baseline 出发，学习线程映射、内存访问、同步、占用率和 profiler 驱动的 CUDA kernel 优化。
+## 这目录干什么
 
-## 当前状态
+一句话：**从"写得出答案"走到"让几千个线程合作算出同一个答案，并且知道每一步为什么快或慢"。**
 
-该模块目前处于规划阶段，尚无可构建的自定义 kernel。已有 CUDA 概念笔记位于 [`Operator-notes/CUDA`](../Operator-notes/CUDA/)，导航见[前置资料](../learning/stage-00/before-learning/README.md)。
+举个具体的麻烦你就明白了。把一百万个数加起来，用 Python 一行 `sum(x)` 就行——但那是一个 CPU 核从头加到尾。GPU 上有几千个线程可以同时干活，怎么分活？最直觉的"大家同时往同一个总和上做加法"会丢更新：两个线程都读到旧值 5，各加 1，都写回 6，本该是 7。这个目录就从这个麻烦出发，一路走到矩阵乘法、归一化、算子融合和注意力，每次只引入一组新机制，再用同一输入检查结果、测量设备时间。
 
-## 实验阶梯
+这里按 AIInfraGuide 第3～6章实现了41个教学/对照版本：先完成求和规约，再做矩阵乘法（GEMM，General Matrix Multiplication，通用矩阵乘法）、归一化指数函数（Softmax）、算子融合与注意力。每个版本单独放置`kernel.cu`和`README.md`；复用部分放在`common/`，笔记明确链接真实实现位置。原文列出的引擎名称、硬件专属路线和本次实现的关系见[范围对照](SCOPE.md)，不能把本目录当作官方性能实现。
 
-1. vector add 与 ReLU；
-2. reduction 与 prefix sum；
-3. transpose 与访存合并；
-4. tiled GEMM；
-5. Softmax、LayerNorm 与融合算子。
+## 先跑一个小例子
 
-每个主题先实现清楚的 baseline，再根据 Nsight 或 benchmark 证据添加优化版本。
+从仓库根目录执行（构建见下文）：
 
-## 目录约定
-
-```text
-cuda_kernels/
-├── README.md
-├── <topic>/
-│   ├── kernel.cu
-│   ├── reference.py
-│   ├── test_<topic>.py
-│   └── notes.md
-└── CMakeLists.txt
+```bash
+.venv/bin/python cuda_kernels/tests/demo.py --family reduce --version 0
 ```
 
-## 验证要求
+输入`[1,2,3,4,5,6,7,8]`，输出`36`。它像多人各算一桌账再合并小计：设备上的线程块先各给一个和，主机启动下一轮，直到显存中只剩一个数。与账单类比不同，浮点加法换顺序可能产生微小舍入差异，因此检查使用明确容差。
 
-- 与 NumPy 或 PyTorch reference 比较多个 shape 和 dtype。
-- 覆盖空输入、小输入、非整除 block 尺寸和边界索引。
-- 检查每个 CUDA API 与 kernel launch 的错误。
-- 记录 GPU、Compute Capability、grid/block、寄存器和 shared memory。
-- 区分 kernel 时间、传输时间和端到端时间。
-- 使用 profiler 解释 occupancy、访存、分支和 stall。
+## 原文优先
 
-## 完成标准
+本轮按“先读懂，再谈速度”整理全部41版：展开密集语句，为设备代码、主机调用、构建和测试添加贴着真实数据的逐行注释；每版笔记增加原文位置、当前行号和选中分支的阅读顺序。没有添加新的优化、调整固定参数或改变运算逻辑。
 
-代码能在声明的 GPU 架构上构建；误差阈值明确；测试和 benchmark 可从仓库根目录运行；优化结论有 baseline 与 profiler 证据。
+先读[原文对照](原文对照.md)，分清原文完整代码、算法流程和本仓库补充例子；再进入下面路线。公共模板只跟本版选中的分支，第一遍不要求读完其他版本。[本轮记录](reports/2026-11-02-beginner-style.md)列出修改范围与重新运行的证据。
+
+## 零基础路线
+
+第一次读设备代码时，先别从41个版本里随便挑最快一个。按下面路线，每次只解决一种新困难：
+
+| 顺序 | 先回答的问题 | 从哪进入 |
+| --- | --- | --- |
+| 0 | 谁执行这句代码，指针指向哪里，返回后算完了吗 | [执行与内存](common/执行与内存.md) |
+| 1 | 很多线程怎样安全合成一个数，块和怎样继续合并 | [规约8版](reduce/README.md) |
+| 2 | 一行乘一列怎样映射线程，怎样复用已加载的材料 | [矩阵乘法9版](gemm/README.md) |
+| 3 | 大分数怎样稳定变权重，行内统计怎样并行 | [稳定归一化5版](softmax/README.md) |
+| 4 | 最大值变化时旧分母怎样换尺度，为什么能并行合账 | [在线归一化5版](online/README.md) |
+| 5 | 相邻步骤为何不必保存中间数组，哪些代价仍保留 | [融合8版](fusion/README.md) |
+| 6 | 不保存全部关系表怎样注意力、反向、解码和分页 | [注意力6版](attention/README.md) |
+
+每版笔记都从上一版留下的具体麻烦讲起，再用小输入逐轮列出线程、槽位、中间值，之后读真实源码片段、语法和取舍。小输入演示不会暗中改变源码固定线程块；教学缩小模型与实际补零/尾部路径会单独说明。
+
+遇到block_reduce或merge不明白时，查[规约原语](common/规约原语.md)，它把组内交换、8组汇总、广播与读完保护逐阶段展开。不要把助手函数名当作算法已经解释完。
+
+## 每版怎么读
+
+例如规约V3新增的不是"一点优化"，而是每线程先加相距256的两项，因此每块容量从256变512；主机块数必须同步变化。笔记会用257项展示最后一项怎么读到，用513项展示两轮块和怎样合并。
+
+再比如矩阵双缓冲，笔记会分别追踪base代表的K起点、stage代表的共享副本、ahead代表的下一片预取、ar/br代表的当前片寄存器，不把四个名字压成一根箭头。生命周期与同步则在表后解释省略会造成什么具体错误或代价。
+
+源码节选来自当前文件，完整路径就在片段前；有些模板分支不会被当前版本编译执行，页面会明确指出。版本号是理解顺序，不保证所有机制逐版累积，也不保证越来越快。
+
+## 构建运行
+
+前提是 Linux/WSL、可见的 NVIDIA GPU、CUDA Toolkit（Compute Unified Device Architecture Toolkit，统一计算设备架构工具包）、CMake 3.24以上，以及已有的 NumPy（Python数值数组库）。本机已验证工具包12.8、RTX 5080 Laptop GPU、设备计算能力12.0；命令不安装依赖，不改仓库`.venv`。其他设备须替换架构号；80表示8.0，120表示12.0。
+
+在仓库根目录执行：
+
+```bash
+cmake -S cuda_kernels -B cuda_kernels/build \
+  -DCMAKE_CUDA_COMPILER=/usr/local/cuda/bin/nvcc \
+  -DCMAKE_CUDA_ARCHITECTURES=120 \
+  -DPython3_EXECUTABLE="$PWD/.venv/bin/python"
+cmake --build cuda_kernels/build -j 4
+.venv/bin/python cuda_kernels/tests/demo.py --family reduce --version 0
+.venv/bin/python cuda_kernels/tests/verify.py
+ctest --test-dir cuda_kernels/build --output-on-failure
+```
+
+构建只写`cuda_kernels/build/`，生成`libcuda_lab.so`（动态共享库）。演示打印小输入和输出；验证会逐版本与64位浮点参考比较，失败返回非零。`ctest`调用的是同一套正确性程序，不是额外独立的第二套证据。
+
+记录自己的新实验：
+
+```bash
+.venv/bin/python cuda_kernels/tests/verify.py \
+  --output /tmp/cuda-correctness-new.json
+.venv/bin/python cuda_kernels/tests/benchmark.py \
+  --trials 5 --warmup 10 --iters 10 \
+  --output /tmp/cuda-benchmark-new.json
+```
+
+`--output`使用新建模式，文件已存在会报错，避免覆盖历史原始结果。`--library`可指定另一构建目录的共享库。基准默认运行40个前向/库对照版本；反向版单独进行正确性检查，没有反向性能基准。
+
+## 真实路径
+
+| 阶段 | 谁执行 | 输入与状态 | 产物 |
+| --- | --- | --- | --- |
+| 小例子 | `tests/demo.py` | 几项可手算数据、指定版本 | 终端输入/输出 |
+| 系统验证 | `tests/verify.py` | 固定随机种子、多个尺寸、边界与故意非法参数 | 数值误差、预期拒绝 |
+| 跨语言调用 | `tests/lab.py` | 连续32位浮点数组；页表为32位整数 | C ABI调用 |
+| 设备准备 | `common/api.cu` | 主机输入 → 独立显存缓冲区 | 原输入保持只读 |
+| 真实运算 | 各版本`kernel.cu`与公共模板 | 已上传输入、工作区 | 设备输出 |
+| 测量/回收 | `common/core.cuh`与`api.cu` | 预热、逐次设备事件、同步下载 | 原始时间、主机输出、释放显存 |
+
+C ABI（Application Binary Interface，应用二进制接口）使Python能够调用编译后的C++入口；库捕获异常并返回可读错误，避免异常直接越过语言边界。设备缓冲区由对象独占、离开作用域释放；默认流顺序执行，当前不支持同一库并发调用。
+
+## 输入边界
+
+- 本轮算子输入/输出统一32位浮点，参考使用64位浮点；没有实现16位浮点或混合精度版本。输入需有限，且中间乘积/累加不能超出32位浮点范围；不约定无穷/非数值输入的语义。
+- 规约空输入返回0。其他组的空矩阵统一在启动前拒绝，测试覆盖这些拒绝路径；维度为正且元素总量不超过`int`索引范围。
+- 矩阵为连续行主序。矩阵乘法支持`Y=alpha*A*B+beta*C0`，C0只读；不整除尺寸补零，实际地址不对齐时安全使用标量读取。
+- 共享缓存Softmax（归一化指数函数）V4与寄存器缓存Online Softmax（在线归一化指数函数）V3限制行宽不超过8192；其他版本无此缓存上限，仍受显存和索引限制。
+- 注意力通道宽度不超过128，批次与头合并为BH，各头长度相同；因果规则为键位置不超过查询位置，采用左上对齐。解码/分页是一条查询的独立接口。
+
+## 修订记录
+
+2026-11-02逐行注释与领读修订见[本轮报告](reports/2026-11-02-beginner-style.md)。下面保留此前修订的来源与结果，旧计时不代表本轮重新测量。
+
+2026-11-01按用户反馈完成两轮重写：第一轮补数值状态表与源码对照（[记录](reports/2026-11-01-notes-rewrite.md)）；第二轮因用户仍判"不说人话"，全部53份导读与版本笔记改按"先讲具体麻烦、先例子后术语、比喻展开并落到真实字段"重写（[本轮记录](reports/2026-11-01-plain-language-rewrite.md)）。两次都保留实现及历史原始实验，不把文档检查当新性能证据。
+
+## 当前证据
+
+当前注释版已重新构建并做数值对照，见[本轮报告](reports/2026-11-02-beginner-style.md)。历史构建、逐案例结果、五轮原始时间、资源记录与工具失败日志见[实验报告](reports/README.md)。本机数值对照通过；内存、竞争与同步检查因WSL/WDDM调试接口初始化失败，**没有取得通过证据**。每个版本的速度不保证单调提升，笔记和报告保留较慢的结果。
+
+来源版本与文件摘要见[SOURCE.json](SOURCE.json)，版本目录映射见[VERSIONS.json](VERSIONS.json)。现有[基础概念笔记](../Operator-notes/CUDA/)继续保留；本目录提供可构建实现，与基础笔记互为补充。

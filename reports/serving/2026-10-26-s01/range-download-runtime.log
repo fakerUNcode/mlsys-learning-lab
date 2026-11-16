@@ -1,0 +1,5 @@
+Traceback (most recent call last):
+  File "/tmp/s01_fetch_wheels.py", line 22, in <module>
+    if digest not in lock:raise RuntimeError((name,'hash absent from lock'))
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: ('triton', 'hash absent from lock')

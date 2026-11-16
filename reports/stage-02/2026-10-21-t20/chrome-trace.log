@@ -1,0 +1,11 @@
+Loading weights:   0%|          | 0/398 [00:00<?, ?it/s]Loading weights: 100%|██████████| 398/398 [00:00<00:00, 9278.25it/s]
+/home/alibaba/projects/mlsys-learning-lab/.venv/lib/python3.12/site-packages/torch/profiler/profiler.py:224: UserWarning: Warning: Profiler clears events at the end of each cycle.Only events from the current cycle will be reported.To keep events across cycles, set acc_events=True.
+  _warn_once(
+cuda_kernel_events: 42
+  std::enable_if<!(false), void>::type internal::gemvx::kernel<int, int,  self_gpu_total_us=22637
+  std::enable_if<!(false), void>::type internal::gemvx::kernel<int, int,  self_gpu_total_us=9958
+  void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_3  self_gpu_total_us=4599
+  void cutlass::Kernel2<cutlass_80_tensorop_s16816gemm_bf16_256x64_32x4_  self_gpu_total_us=2259
+  void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_3  self_gpu_total_us=2122
+trace 已导出：reports/stage-02/2026-10-21-t20/prefill_decode_trace.json
+exit=0

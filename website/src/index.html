@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="从张量到真实模型，用交互实验复习 T01–T19。包含原笔记、源码与证据边界。">
+<meta name="theme-color" content="#f6f5f0">
+<title>MLSys 交互复习室</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='11' fill='%232f5145'/%3E%3Cpath d='M10 28V12l10 9 10-9v16' fill='none' stroke='%23f6f5f0' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/katex/katex.min.css"><link rel="stylesheet" href="styles.css">
+<script defer src="assets/purify.min.js"></script>
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">跳到正文</a>
+<aside class="sidebar" id="sidebar">
+<a class="brand" href="#/" aria-label="MLSys 复习室首页"><span class="brand-icon">m<span>_</span></span><span>MLSys<span class="brand-sub">交互复习室</span></span></a>
+<button class="nav-home" data-home>↗ <span>复习地图</span><span class="key">⌘</span></button>
+<div class="nav-label">学习路径 <span>01 — 19</span></div>
+<nav id="chapter-nav" aria-label="章节导航"></nav>
+<div class="sidebar-bottom"><div class="progress-label"><span>本机复习记录</span><strong id="progress-count">0 / 19</strong></div><div class="progress-track"><div id="progress-fill"></div></div><p>随时回来，接着上次的位置。</p><button class="text-button" id="export-progress">导出记录 ↗</button></div>
+</aside>
+<div class="workspace">
+<header class="topbar"><div class="topbar-left"><button id="menu-toggle" class="icon-button mobile-only" aria-label="展开章节导航" aria-expanded="false">☰</button><span class="crumb" id="breadcrumb">学习空间 <i>/</i> 复习地图</span></div><div class="topbar-actions"><button class="search-trigger" id="search-open"><span>⌕</span> 搜索章节 <kbd>/</kbd></button><button class="icon-button" id="import-progress" title="导入复习记录" aria-label="导入复习记录">↓</button><span class="avatar" title="本地个人复习">我</span></div></header>
+<main id="main" tabindex="-1"></main>
+<footer class="footer"><span>从「为什么」开始，沿真实程序走到结果。</span><span>交互为教学示意 · 原始证据独立标注</span></footer>
+</div>
+<dialog id="search-dialog"><div class="search-box"><label for="search-input">查找一个概念</label><input id="search-input" type="search" placeholder="试试：缓存、广播、manifest…" autocomplete="off"><button class="icon-button" id="search-close" aria-label="关闭搜索">×</button></div><div id="search-results"></div></dialog>
+<input type="file" id="progress-file" accept="application/json" hidden>
+<div id="toast" role="status" aria-live="polite"></div>
+</body></html>

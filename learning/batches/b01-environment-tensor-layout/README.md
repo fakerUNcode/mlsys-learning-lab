@@ -4,7 +4,7 @@ B01 属于 TASKS 阶段 1 的第 1 周，包含 T01～T04。它覆盖设备环�
 
 | 任务 | 主题 | 章节 |
 | --- | --- | --- |
-| T01 | 当前设备环境验收 | [T01](t01-environment-verification/README.md) |
+| T01 | 环境分层检查：问题、理由、证据边界 | [T01](t01-environment-verification/README.md) |
 | T02 | Tensor 创建、索引与广播 | [T02](t02-tensor-basics/README.md) |
 | T03 | stride、连续性与别名 | [T03](t03-tensor-layout-and-storage/README.md) |
 | T04 | C++ Buffer 所有权与移动 | [T04](t04-cpp-buffer-ownership/README.md) |

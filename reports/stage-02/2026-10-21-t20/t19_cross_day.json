@@ -1,0 +1,87 @@
+{
+ "task": "T20/T19-cross-day",
+ "generated_at": "2026-10-21T19:16:00",
+ "runs": {
+  "2026-10-20": "/home/alibaba/projects/mlsys-learning-lab/reports/stage-02/2026-10-20-t19/t19_benchmark.json",
+  "2026-10-21": "/home/alibaba/projects/mlsys-learning-lab/reports/2026-10-21-program-fixes/t19_benchmark_rawclock.json"
+ },
+ "wall_clocks": {
+  "2026-10-20": null,
+  "2026-10-21": "CLOCK_MONOTONIC_RAW"
+ },
+ "rows": [
+  {
+   "context": 64,
+   "2026-10-20": {
+    "decode_p50_ms": 22.564,
+    "decode_p95_ms": 35.953,
+    "decode_std_ms": 4.398,
+    "prefill_p50_ms": 33.976,
+    "decode_samples_n": 640
+   },
+   "2026-10-21": {
+    "decode_p50_ms": 27.923,
+    "decode_p95_ms": 55.238,
+    "decode_std_ms": 4.637,
+    "prefill_p50_ms": 35.348,
+    "decode_samples_n": 640
+   },
+   "decode_p50_ratio_21_over_20": 1.238
+  },
+  {
+   "context": 1024,
+   "2026-10-20": {
+    "decode_p50_ms": 26.841,
+    "decode_p95_ms": 42.653,
+    "decode_std_ms": 4.699,
+    "prefill_p50_ms": 166.957,
+    "decode_samples_n": 640
+   },
+   "2026-10-21": {
+    "decode_p50_ms": 26.643,
+    "decode_p95_ms": 58.758,
+    "decode_std_ms": 4.748,
+    "prefill_p50_ms": 166.234,
+    "decode_samples_n": 640
+   },
+   "decode_p50_ratio_21_over_20": 0.993
+  },
+  {
+   "context": 4096,
+   "2026-10-20": {
+    "decode_p50_ms": 25.066,
+    "decode_p95_ms": 37.169,
+    "decode_std_ms": 4.01,
+    "prefill_p50_ms": 693.339,
+    "decode_samples_n": 640
+   },
+   "2026-10-21": {
+    "decode_p50_ms": 26.351,
+    "decode_p95_ms": 56.262,
+    "decode_std_ms": 3.883,
+    "prefill_p50_ms": 690.872,
+    "decode_samples_n": 640
+   },
+   "decode_p50_ratio_21_over_20": 1.051
+  }
+ ],
+ "verdict": {
+  "max_abs_ratio_deviation": 0.238,
+  "note": "两轮协议一致（同三档/预热/重复/event 计时），唯一已知差异是 CPU 墙钟时间源；event 口径不受其影响。判读：p50 比值 ±10% 内视为稳定；超出时看同档 p95/max 是否也同幅移动——只有 p50 移而尾部不动，是环境抖动占比变化（笔记本功耗状态），不是协议或模型行为变化。",
+  "p95_all_runs_ms": {
+   "64": {
+    "2026-10-20": 35.953,
+    "2026-10-21": 55.238
+   },
+   "1024": {
+    "2026-10-20": 42.653,
+    "2026-10-21": 58.758
+   },
+   "4096": {
+    "2026-10-20": 37.169,
+    "2026-10-21": 56.262
+   }
+  }
+ },
+ "all_stable_within_10pct": false
+}

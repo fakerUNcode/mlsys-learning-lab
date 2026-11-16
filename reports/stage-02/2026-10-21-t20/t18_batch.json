@@ -1,0 +1,192 @@
+{
+ "task": "T20/T18-batch",
+ "generated_at": "2026-10-21T19:15:19",
+ "git_head": "edcea49c27ce31937c4d2fddae005ba9fc299841",
+ "environment": {
+  "repo_id": "Qwen/Qwen3-4B",
+  "revision": "1cfa9a7208912126459214e8b04321603b3df60c",
+  "attn_implementation": "sdpa",
+  "torch": "2.11.0+cu128",
+  "transformers": "5.20.1",
+  "device": "NVIDIA GeForce RTX 5080 Laptop GPU",
+  "dtype": "torch.bfloat16",
+  "vram_free_bytes": 7336886272,
+  "vram_total_bytes": 17094475776
+ },
+ "prompts": {
+  "long": {
+   "text": "请用一句话解释什么是 KV 缓存，并说明它省掉的是哪部分计算。",
+   "tokens": 31
+  },
+  "short": {
+   "text": "什么是因果掩码？",
+   "tokens": 17
+  },
+  "pad_len": 14,
+  "pad_id": 151643
+ },
+ "tolerance": {
+  "prob_max_abs": 0.05
+ },
+ "checks": [
+  {
+   "name": "C1 相同 prompt 批量：行0 流==单跑参照",
+   "passed": true,
+   "details": {
+    "stream_match": true,
+    "max_prob_diff": 3e-06,
+    "tol": 0.05,
+    "batch_head": [
+     82707,
+     99982,
+     24360,
+     20412,
+     100751,
+     104293
+    ],
+    "ref_head": [
+     82707,
+     99982,
+     24360,
+     20412,
+     100751,
+     104293
+    ]
+   }
+  },
+  {
+   "name": "C2 相同 prompt 批量：行1 流==单跑参照",
+   "passed": true,
+   "details": {
+    "stream_match": true,
+    "max_prob_diff": 3e-06,
+    "tol": 0.05,
+    "batch_head": [
+     82707,
+     99982,
+     24360,
+     20412,
+     100751,
+     104293
+    ],
+    "ref_head": [
+     82707,
+     99982,
+     24360,
+     20412,
+     100751,
+     104293
+    ]
+   }
+  },
+  {
+   "name": "C3 左 padding 批量：短序列行（含 pad）流==其无 pad 单跑",
+   "passed": true,
+   "details": {
+    "stream_match": true,
+    "max_prob_diff": 0.000124,
+    "tol": 0.05,
+    "batch_head": [
+     2073,
+     113597,
+     101702,
+     16476,
+     854,
+     9909
+    ],
+    "ref_head": [
+     2073,
+     113597,
+     101702,
+     16476,
+     854,
+     9909
+    ]
+   }
+  },
+  {
+   "name": "C4 左 padding 批量：长序列行（无 pad）流==单跑",
+   "passed": true,
+   "details": {
+    "stream_match": true,
+    "max_prob_diff": 0.001153,
+    "tol": 0.05,
+    "batch_head": [
+     82707,
+     99982,
+     24360,
+     20412,
+     100751,
+     104293
+    ],
+    "ref_head": [
+     82707,
+     99982,
+     24360,
+     20412,
+     100751,
+     104293
+    ]
+   }
+  },
+  {
+   "name": "C5 批量 KV 字节 == 公式（2 行 × 38 token）",
+   "passed": true,
+   "details": {
+    "actual": 11206656,
+    "formula": 11206656,
+    "per_token_per_row_bytes": 147456,
+    "cache_len": 38
+   }
+  }
+ ],
+ "all_passed": true,
+ "timing_offline_batch": [
+  {
+   "B": 1,
+   "steps": 16,
+   "prefill_ms": 23.582,
+   "decode_step_ms_p50": 21.767,
+   "aggregate_tok_s": 45.94,
+   "step_ms_head": [
+    22.32,
+    21.21,
+    21.77,
+    21.56,
+    22.49,
+    21.58
+   ]
+  },
+  {
+   "B": 2,
+   "steps": 16,
+   "prefill_ms": 33.625,
+   "decode_step_ms_p50": 26.608,
+   "aggregate_tok_s": 75.17,
+   "step_ms_head": [
+    30.64,
+    22.17,
+    26.61,
+    22.09,
+    22.17,
+    28.11
+   ]
+  },
+  {
+   "B": 4,
+   "steps": 16,
+   "prefill_ms": 38.571,
+   "decode_step_ms_p50": 22.412,
+   "aggregate_tok_s": 178.48,
+   "step_ms_head": [
+    22.41,
+    22.64,
+    21.84,
+    22.54,
+    22.01,
+    24.21
+   ]
+  }
+ ],
+ "note_online_scope": "在线多请求（排队/调度/流式/前缀缓存）属 S04+ 服务任务，本数据仅为单进程离线批口径"
+}

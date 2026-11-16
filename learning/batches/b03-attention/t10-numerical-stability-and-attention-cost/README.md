@@ -190,7 +190,7 @@ GPU 执行顺序是：确认 CUDA 可用并选当前设备 → 将固定 logits 
 .venv/bin/python learning/batches/b03-attention/t10-numerical-stability-and-attention-cost/test_attention_cost_gpu.py
 ```
 
-CPU 和 GPU 路径的资源脚本只做整数乘法，没有申请表格里数百 MiB 或数 GiB 的 Tensor；所以这些数字是资源估算，不是设备峰值显存测量。GPU 脚本运行小型 float64 数值检查，不覆盖 fp16/bf16 softmax、反向传播、融合后端选择或 FlashAttention 性能。
+CPU 和 GPU 路径的资源脚本只做整数乘法，没有申请表格里数百 MiB 或数 GiB 的 Tensor；所以这些数字是资源估算，不是设备峰值显存测量。GPU 脚本运行小型 float64 数值检查，不覆盖 fp16/bf16 softmax、反向传播、融合后端选择或 FlashAttention 性能。其中"低精度 softmax 与 SDPA 后端计时"两项已于 2026-10-21 由[补充实验](addendum_lowprec_backends.py)补上（fp16 在 ±30 logits 下朴素 softmax 即 NaN；S=4096 时 flash 3.14 ms 对 math 70 ms，数据见 [t10_addendum.json](../../../../reports/stage-02/2026-10-21-t20/t10_addendum.json)）；反向传播与更大形状扫描仍未覆盖。
 
 ## 直观理解
 

@@ -1,0 +1,31 @@
+== A. 合成检查（无模型） ==
+[A1] 变换顺序 vs 安装版 HF warper 组合（200 组随机 logits）
+  [PASS] A1 transform == HF warper pipeline
+[A2] 顺序敏感性：top-p 先行 vs 契约顺序（temperature→top-k→top-p）
+  [PASS] A2 order is not commutative
+[A3] greedy 单独语义：变换必须为恒等，与采样参数取值无关
+  [PASS] A3 greedy ignores sampling params
+[A4] EOS 列表语义：任一 id 命中即停
+  [PASS] A4 any-of EOS list
+[A5] 配置校验：非法字段必须带字段名报错
+  [PASS] A5 invalid configs rejected with field name
+== B. 真实模型检查（GPU bf16） ==
+Loading weights:   0%|          | 0/398 [00:00<?, ?it/s]Loading weights:   5%|▍         | 19/398 [00:00<00:02, 142.09it/s]Loading weights:  14%|█▍        | 56/398 [00:00<00:01, 252.02it/s]Loading weights:  21%|██        | 83/398 [00:00<00:01, 243.00it/s]Loading weights:  27%|██▋       | 109/398 [00:00<00:01, 234.74it/s]Loading weights:  33%|███▎      | 133/398 [00:00<00:01, 227.78it/s]Loading weights:  39%|███▉      | 157/398 [00:00<00:01, 223.29it/s]Loading weights:  45%|████▌     | 180/398 [00:00<00:01, 187.10it/s]Loading weights:  53%|█████▎    | 210/398 [00:00<00:00, 215.15it/s]Loading weights:  59%|█████▊    | 233/398 [00:01<00:00, 201.21it/s]Loading weights:  68%|██████▊   | 269/398 [00:01<00:00, 239.49it/s]Loading weights:  74%|███████▍  | 295/398 [00:01<00:00, 239.95it/s]Loading weights:  81%|████████▏ | 324/398 [00:01<00:00, 244.40it/s]Loading weights:  88%|████████▊ | 349/398 [00:01<00:00, 220.33it/s]Loading weights: 100%|██████████| 398/398 [00:01<00:00, 239.08it/s]
+[B1] 缓存对照：prompt 8 token + 12 个 greedy 步
+  [PASS] B1 cached logits == full forward
+[B2] greedy 单独语义（prompt 8 token，12 步）
+  [PASS] B2 greedy semantics
+[B3] 采样 + EOS 停止 + 输出上限（聊天模板，enable_thinking=False）
+  [PASS] B6 generate / HF transformed probabilities / physical cache
+  [PASS] B3 sampling / EOS / cap
+[B4] 负面配置：篡改 manifest 的字段必须逐字段报错
+  [PASS] B4 misconfiguration locatable
+[B5] 显存峰值
+  [PASS] B5 memory snapshot captured
+== C. CPU float32 对照 ==
+[C1] CPU float32 对照：同一 revision，prompt 10 token + 8 步
+Loading weights:   0%|          | 0/398 [00:00<?, ?it/s]Loading weights:   4%|▍         | 15/398 [00:00<00:02, 148.64it/s]Loading weights:  19%|█▉        | 77/398 [00:00<00:00, 401.46it/s]Loading weights:  34%|███▍      | 135/398 [00:00<00:00, 472.52it/s]Loading weights:  47%|████▋     | 186/398 [00:00<00:00, 471.74it/s]Loading weights:  60%|██████    | 240/398 [00:00<00:00, 492.13it/s]Loading weights:  73%|███████▎  | 290/398 [00:00<00:00, 327.71it/s]Loading weights:  83%|████████▎ | 330/398 [00:01<00:00, 219.57it/s]Loading weights:  91%|█████████ | 361/398 [00:01<00:00, 183.34it/s]Loading weights:  97%|█████████▋| 386/398 [00:01<00:00, 167.74it/s]Loading weights: 100%|██████████| 398/398 [00:01<00:00, 242.59it/s]
+  [PASS] C1 cached == full (fp32 reference)
+
+原始数据已写入 reports/2026-10-21-program-fixes/t18_measurements.json
+共 12 项检查：全部通过

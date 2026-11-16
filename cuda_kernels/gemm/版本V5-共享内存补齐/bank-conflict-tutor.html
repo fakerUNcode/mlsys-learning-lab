@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shared Memory Bank Conflict 消除与 Padding 优化 · 交互教学</title>
+  <style>
+    :root {
+      --bg-canvas: #faf9f6;
+      --fg-default: #2b2a27;
+      --fg-muted: #736d63;
+      --card-bg: #ffffff;
+      --line-subtle: #e6e2d8;
+      --brand-primary: #2563eb;
+      --brand-soft: #eff6ff;
+      --accent-warn: #dc2626;
+      --accent-warn-soft: #fef2f2;
+      --accent-ok: #16a34a;
+      --accent-ok-soft: #f0fdf4;
+      --accent-purple: #7c3aed;
+      --accent-purple-soft: #f5f3ff;
+      --code-bg: #f5f2eb;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --bank-active-color: var(--brand-primary);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg-canvas: #181716;
+        --fg-default: #ebe7df;
+        --fg-muted: #9c9589;
+        --card-bg: #22201d;
+        --line-subtle: #3a3731;
+        --brand-primary: #60a5fa;
+        --brand-soft: #172554;
+        --accent-warn: #f87171;
+        --accent-warn-soft: #450a0a;
+        --accent-ok: #4ade80;
+        --accent-ok-soft: #052e16;
+        --accent-purple: #a78bfa;
+        --accent-purple-soft: #2e1065;
+        --code-bg: #141312;
+      }
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      background-color: var(--bg-canvas);
+      color: var(--fg-default);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      line-height: 1.7;
+      font-size: 15px;
+      min-block-size: 100dvb;
+    }
+
+    header {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 40;
+      background-color: var(--bg-canvas);
+      border-block-end: 1px solid var(--line-subtle);
+      backdrop-filter: blur(8px);
+    }
+
+    nav {
+      max-inline-size: 1100px;
+      margin-inline: auto;
+      padding-inline: 16px;
+      padding-block: 0;
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+    }
+
+    nav a {
+      white-space: nowrap;
+      padding-inline: 12px;
+      padding-block: 12px;
+      color: var(--fg-muted);
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 500;
+      border-block-end: 2px solid transparent;
+      transition: color 0.15s, border-color 0.15s;
+    }
+
+    nav a:hover, nav a:focus-visible {
+      color: var(--fg-default);
+    }
+
+    nav a.active {
+      color: var(--brand-primary);
+      border-block-end-color: var(--brand-primary);
+    }
+
+    main {
+      max-inline-size: 1100px;
+      margin-inline: auto;
+      padding-inline: 20px;
+      padding-block-end: 80px;
+    }
+
+    section {
+      margin-block-start: 48px;
+    }
+
+    h1 {
+      font-size: 28px;
+      margin-block: 16px 8px;
+      line-height: 1.3;
+    }
+
+    h2 {
+      font-size: 21px;
+      margin-block: 0 16px;
+      border-inline-start: 4px solid var(--brand-primary);
+      padding-inline-start: 12px;
+    }
+
+    h3 {
+      font-size: 17px;
+      margin-block: 20px 10px;
+    }
+
+    p {
+      margin-block: 10px;
+    }
+
+    .sub-title {
+      color: var(--fg-muted);
+      font-size: 15px;
+      margin-block-start: 0;
+    }
+
+    /* 优化复杂布局互动与 INP 渲染隔离 */
+    .contain-panel {
+      content-visibility: auto;
+      contain-intrinsic-size: auto 600px;
+    }
+
+    @supports not (content-visibility: auto) {
+      .contain-panel {
+        contain: layout style paint;
+      }
+    }
+
+    .card {
+      background-color: var(--card-bg);
+      border: 1px solid var(--line-subtle);
+      border-radius: 12px;
+      padding-inline: 20px;
+      padding-block: 18px;
+      margin-block: 16px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+    }
+
+    .tip-box {
+      border-inline-start: 4px solid var(--accent-ok);
+      background-color: var(--accent-ok-soft);
+      border-radius: 0 8px 8px 0;
+      padding-inline: 16px;
+      padding-block: 12px;
+      margin-block: 14px;
+      font-size: 14.5px;
+    }
+
+    .warn-box {
+      border-inline-start: 4px solid var(--accent-warn);
+      background-color: var(--accent-warn-soft);
+      border-radius: 0 8px 8px 0;
+      padding-inline: 16px;
+      padding-block: 12px;
+      margin-block: 14px;
+      font-size: 14.5px;
+    }
+
+    pre[role="region"] {
+      font-family: var(--font-mono);
+      background-color: var(--code-bg);
+      border: 1px solid var(--line-subtle);
+      border-radius: 8px;
+      padding-inline: 16px;
+      padding-block: 14px;
+      overflow-x: auto;
+      font-size: 13.5px;
+      line-height: 1.6;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      background-color: var(--code-bg);
+      padding-inline: 5px;
+      padding-block: 2px;
+      border-radius: 4px;
+      font-size: 13.5px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background-color: var(--card-bg);
+      border: 1.5px solid var(--line-subtle);
+      border-radius: 8px;
+      padding-inline: 16px;
+      padding-block: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--fg-default);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn:hover, .btn:focus-visible {
+      border-color: var(--brand-primary);
+      color: var(--brand-primary);
+      outline: 2px solid transparent;
+    }
+
+    .btn-primary {
+      background-color: var(--brand-primary);
+      border-color: var(--brand-primary);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover, .btn-primary:focus-visible {
+      opacity: 0.9;
+      color: #ffffff;
+    }
+
+    .btn-warn {
+      background-color: var(--accent-warn);
+      border-color: var(--accent-warn);
+      color: #ffffff;
+    }
+
+    /* 32 Banks 视觉画布排布 */
+    .bank-grid-container {
+      display: grid;
+      grid-template-columns: repeat(16, minmax(0, 1fr));
+      gap: 6px;
+      margin-block: 16px;
+    }
+
+    @media (max-width: 768px) {
+      .bank-grid-container {
+        grid-template-columns: repeat(8, minmax(0, 1fr));
+      }
+    }
+
+    .bank-col {
+      background-color: var(--code-bg);
+      border: 1px solid var(--line-subtle);
+      border-radius: 6px;
+      padding-inline: 4px;
+      padding-block: 6px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: transform 0.15s, border-color 0.15s, background-color 0.15s;
+    }
+
+    .bank-col.conflict {
+      border-color: var(--accent-warn);
+      background-color: var(--accent-warn-soft);
+      transform: scale(1.02);
+    }
+
+    .bank-col.success {
+      border-color: var(--accent-ok);
+      background-color: var(--accent-ok-soft);
+    }
+
+    .bank-header {
+      font-size: 11px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      color: var(--fg-muted);
+      border-block-end: 1px dashed var(--line-subtle);
+      padding-block-end: 2px;
+    }
+
+    .bank-cell {
+      min-block-size: 26px;
+      border-radius: 4px;
+      background-color: var(--card-bg);
+      border: 1px solid var(--line-subtle);
+      font-size: 10px;
+      font-family: var(--font-mono);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.15s, color 0.15s;
+    }
+
+    .bank-cell.active-hit {
+      background-color: var(--brand-primary);
+      color: #ffffff;
+      font-weight: bold;
+    }
+
+    .bank-cell.active-conflict {
+      background-color: var(--accent-warn);
+      color: #ffffff;
+      font-weight: bold;
+      animation: pulse-shake 0.3s ease;
+    }
+
+    @keyframes pulse-shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-2px); }
+      75% { transform: translateX(2px); }
+    }
+
+    /* 状态统计看板 */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+      margin-block: 16px;
+    }
+
+    .stat-card {
+      background-color: var(--code-bg);
+      border: 1px solid var(--line-subtle);
+      border-radius: 8px;
+      padding-inline: 14px;
+      padding-block: 10px;
+      text-align: center;
+    }
+
+    .stat-title {
+      font-size: 12px;
+      color: var(--fg-muted);
+    }
+
+    .stat-value {
+      font-size: 22px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      margin-block-start: 2px;
+    }
+
+    /* 原生 Dialog 模态层样式 */
+    dialog {
+      border: 1px solid var(--line-subtle);
+      border-radius: 12px;
+      background-color: var(--card-bg);
+      color: var(--fg-default);
+      padding-inline: 24px;
+      padding-block: 20px;
+      max-inline-size: min(90vw, 600px);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+    }
+
+    dialog::backdrop {
+      background-color: rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(3px);
+    }
+
+    dialog h2 {
+      margin-block-start: 0;
+    }
+
+    .dialog-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-block-start: 20px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <nav aria-label="页面核心段落导航">
+      <a href="#intro" class="active">导读总览</a>
+      <a href="#bank-mechanism">32 Bank 硬件机理</a>
+      <a href="#simulator">Padding 消除模拟器</a>
+      <a href="#math-proof">同余数学证明</a>
+      <a href="#code-inspect">源码与工程落地</a>
+    </nav>
+  </header>
+
+  <main>
+    <section id="intro">
+      <h1>Shared Memory Bank Conflict 消除：Padding 补齐优化</h1>
+      <p class="sub-title">CUDA GEMM 算子性能优化 · V5 共享内存物理布局与 Bank Conflict 消除教程</p>
+
+      <div class="card">
+        <h3>💡 为什么会有 Bank Conflict？它导致了什么灾难？</h3>
+        <p>
+          在上一版（V4 向量化访存）中，我们将显存到片上的搬运速度推到了极致。然而，当数据整整齐齐地码在共享内存（Shared Memory）里后，<strong>取料排队（Bank Conflict）的瓶颈浮出水面</strong>。
+        </p>
+        <p>
+          GPU 的共享内存被物理划分为 <strong>32 个独立的 Bank（存储体，编号 0~31）</strong>，每个 Bank 每个时钟周期只能并行处理 1 次 32 位访问。
+          如果一个 Warp（线程束）内的多个线程同时去读<strong>同一个 Bank 内部的不同数据行</strong>，硬件无法同时给出数据，只能<strong>被迫串行化排队轮流读取</strong>！
+          这被称为 <strong>Bank Conflict（存储体冲突）</strong>，它直接使共享内存的有效读取带宽断崖式下跌 50%~75%！
+        </p>
+        <p>
+          <strong>解决思路（Padding 补齐）</strong>：我们绝不动矩阵本身的数学数值，仅仅在共享内存二维数组声明时，在<strong>每一行物理末尾垫上 1 个空的 float 元素（行距由 16 垫到 17）</strong>，利用数论互质错位，将同一 Bank 上的碰撞彻底散列拆开，实现 <strong>0 Bank Conflict</strong>！
+        </p>
+        <button type="button" class="btn" id="btnOpenDeepModal">
+          🔍 查看 Bank Conflict 深度硬件分流原理解析
+        </button>
+      </div>
+    </section>
+
+    <section id="bank-mechanism">
+      <h2>1. 32 个 Bank 与地址映射的物理规则</h2>
+      <div class="card">
+        <p>
+          共享内存采用<strong>按字（Word，4 字节 float）循环交错分体存储</strong>。物理地址映射公式极其确定：
+        </p>
+        <pre role="region" aria-label="Bank 地址映射公式" tabindex="0"><code>// 第 idx 个 float 元素对应的 Bank 编号：
+int bank_id = idx % 32;
+
+// 第 idx 个 float 元素在对应 Bank 内部的物理垂直层级（Layer / Row）：
+int layer = idx / 32;</code></pre>
+        <div class="tip-box">
+          <strong>重要判据</strong>：
+          <ul>
+            <li><strong>完全无冲突（Ideal）</strong>：Warp 内 32 个线程恰好访问 32 个不同的 Bank（单周期瞬时并行完成）。</li>
+            <li><strong>广播机制（Broadcast）</strong>：多个线程访问<strong>同一个 Bank 的同一个地址（Layer 相同）</strong>，硬件单次读取直接广播派发，<strong>不产生冲突</strong>！</li>
+            <li><strong>Bank Conflict 冲突</strong>：多个线程访问<strong>同一个 Bank 的不同地址（Layer 不同）</strong>，硬件被迫串行排队。2 个线程冲突称为 2-way conflict（耗时翻倍），4 个线程冲突称为 4-way conflict（耗时 4 倍）！</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 交互模拟器模块：启用 content-visibility 保护复杂布局重排性能 -->
+    <section id="simulator" class="contain-panel">
+      <h2>2. Bank Conflict 动态实时检测与 Padding 消除模拟器</h2>
+      <p>点击切换 <code>Pad = 0</code>（无补齐）与 <code>Pad = 1</code>（物理补齐），观察线程访问在 32 个 Bank 上的落点分布与冲突消除：</p>
+
+      <div class="card">
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-block-end:16px;">
+          <button type="button" class="btn btn-warn" id="btnPad0">
+            ❌ Pad = 0（无补齐：引发冲突）
+          </button>
+          <button type="button" class="btn btn-primary" id="btnPad1">
+            ✨ Pad = 1（补齐 1 位：彻底消除）
+          </button>
+          <div style="border-inline-start:1px solid var(--line-subtle);block-size:24px;margin-inline:4px;"></div>
+          <button type="button" class="btn" id="btnStep">单步演进读取步长 k</button>
+          <button type="button" class="btn" id="btnReset">重置状态</button>
+        </div>
+
+        <!-- 实时监控看板 -->
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-title">当前共享数组行跨度 (Stride)</div>
+            <div class="stat-value" id="dispStride" style="color:var(--brand-primary);">16 个 float</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-title">当前步长 k 读 A 冲突等级</div>
+            <div class="stat-value" id="dispConflictStatus" style="color:var(--accent-warn);">4-way Conflict!</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-title">有效内存访问轮次 (Transactions)</div>
+            <div class="stat-value" id="dispTransactions" style="color:var(--accent-warn);">4 次串行</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-title">共享内存读取有效带宽</div>
+            <div class="stat-value" id="dispBandwidth" style="color:var(--accent-warn);">25% (严重降速)</div>
+          </div>
+        </div>
+
+        <figure style="margin:0;">
+          <figcaption style="font-weight:600;font-size:13.5px;color:var(--fg-muted);margin-block-end:8px;">
+            GPU 片上 32 个物理 Bank 状态矩阵（高亮展示当前 8 个行向代表线程的寻址碰撞）
+          </figcaption>
+          <!-- 32 个 Bank 的可视化网格 -->
+          <div class="bank-grid-container" id="bankGrid"></div>
+        </figure>
+
+        <div id="simLog" class="warn-box" style="margin-block-start:16px;">
+          正在分析当前访问...
+        </div>
+      </div>
+    </section>
+
+    <section id="math-proof">
+      <h2>3. 为什么垫 1 个空位就能化解冲突？（数论互质证明）</h2>
+      <div class="card">
+        <p>在 $4 \times 8$ 线程排布下，同一列的 4 个线程在固定列 $k$ 时，分别读取 $A$ 矩阵的不同行：第 0 行、第 4 行、第 8 行、第 12 行。</p>
+        
+        <h3>当未补齐时（<code>Pad = 0</code>，行距 $S = 16$）：</h3>
+        <p>各线程所访问的扁平元素下标为 $\text{idx} = r \times 16 + k$。求模 32 的 Bank 编号：</p>
+        <pre role="region" aria-label="Pad=0 模运算公式" tabindex="0"><code>线程 0 (r = 0):  ( 0 × 16 + k) % 32 = k % 32
+线程 8 (r = 4):  ( 4 × 16 + k) % 32 = (64 + k) % 32 = k % 32  <-- 碰撞！
+线程 16 (r = 8): ( 8 × 16 + k) % 32 = (128 + k) % 32 = k % 32 <-- 碰撞！
+线程 24 (r = 12):(12 × 16 + k) % 32 = (192 + k) % 32 = k % 32 <-- 碰撞！</code></pre>
+        <p>
+          因为行步长 16 与 Bank 总数 32 的最大公约数 $\gcd(16, 32) = 16 \ne 1$。
+          由于 $4 \times 16 = 64$ 恰好是 32 的倍数，<strong>整整 4 个线程的访问地址全部落入同一个 Bank</strong>，形成极其恶劣的 <strong>4-way Bank Conflict</strong>！
+        </p>
+
+        <h3>当引入物理补齐后（<code>Pad = 1</code>，行距 $S = 17$）：</h3>
+        <p>行距由 16 改为 17，重新计算模 32 的 Bank 编号：</p>
+        <pre role="region" aria-label="Pad=1 模运算公式" tabindex="0"><code>线程 0 (r = 0):  ( 0 × 17 + k) % 32 = k % 32
+线程 8 (r = 4):  ( 4 × 17 + k) % 32 = (68 + k) % 32 = (k + 4) % 32   <-- 错开 4 个 Bank！
+线程 16 (r = 8): ( 8 × 17 + k) % 32 = (136 + k) % 32 = (k + 8) % 32  <-- 错开 8 个 Bank！
+线程 24 (r = 12):(12 × 17 + k) % 32 = (204 + k) % 32 = (k + 12) % 32 <-- 错开 12 个 Bank！</code></pre>
+        <div class="tip-box">
+          <strong>数论原理</strong>：
+          因为 $\gcd(17, 32) = 1$（17 与 32 互质！），在模 32 环上，步长 17 生成完整的完全剩余系。
+          每换一行，起始 Bank 自动平移 17 格（相当于向右错开 17 个 Bank）。原本垂直撞车的线程被完美散列到彼此不同的 Bank 上，<strong>冲突彻底归零</strong>！
+        </div>
+      </div>
+    </section>
+
+    <section id="code-inspect">
+      <h2>4. 源码实现对比与工程代价核算</h2>
+      <div class="card">
+        <h3>代码极简改动（一行声明的魔力）：</h3>
+        <pre role="region" aria-label="CUDA 共享内存声明代码" tabindex="0"><code>// 模板参数 Pad: 0 表示无补齐，1 表示补齐 1 位
+// sa 声明时：每行物理元素数从 BK 变为 BK + Pad (16 -> 17)
+__shared__ float sa[Stages][BM][BK + Pad];
+
+// sb 声明时：每行物理元素数从 BN 变为 BN + Pad (64 -> 65)
+__shared__ float sb[Stages][BK][BN + Pad];</code></pre>
+        <p>
+          在实际计算取数时，依然只读取 $k \in [0, 15]$ 的有效数据。由于 C++ 数组下标 <code>sa[r][k]</code> 由编译器基于声明行距（17）自动计算地址，<strong>空位从始至终不会参与任何乘加运算，不改变任何数学计算结果</strong>。
+        </p>
+
+        <h3>额外显存与共享内存代价核算：</h3>
+        <ul>
+          <li><strong>共享内存容量开销</strong>：$sa$ 单阶段多占 $64 \times 1 = 64$ 个 float（256 字节），$sb$ 多占 $16 \times 1 = 16$ 个 float（64 字节），总共仅多消耗 320 字节（仅占 SM 总共享内存容量的不到 0.5%）！</li>
+          <li><strong>性能收益</strong>：以 320 字节几乎可以忽略不计的微小代价，将共享内存读取流水线速度提升高达 2~3 倍！</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <!-- 原生模态对话框：遵循 modern-web-guidance 之 dialog 规范 -->
+  <dialog id="deepModal" aria-labelledby="modalTitle">
+    <h2 id="modalTitle">Bank Conflict 硬件深层架构解析</h2>
+    <p>
+      NVIDIA GPU 的每个 SM（Streaming Multiprocessor）包含 32 个独立的 Shared Memory Bank。
+      每个 Bank 的内部数据总线宽度为 32-bit（4 字节）。
+    </p>
+    <ul>
+      <li><strong>同 Bank 同地址</strong>：触发硬件总线广播（Broadcast），单周期分发给全 Warp，效率最高；</li>
+      <li><strong>同 Bank 异地址</strong>：触发仲裁器排队，每个冲突周期只能读取一个地址，造成 N 拍串行延迟；</li>
+      <li><strong>转置存储与 Padding 的区别</strong>：转置存储主要用于改变逻辑遍历方向以配合 float4，而 Padding 是从物理存储步长层面打破周期同余。</li>
+    </ul>
+    <form method="dialog" class="dialog-actions">
+      <button type="submit" class="btn btn-primary">我已充分理解</button>
+    </form>
+  </dialog>
+
+  <footer>
+    <div style="max-inline-size:1100px;margin-inline:auto;padding-inline:20px;padding-block:24px;border-block-start:1px solid var(--line-subtle);font-size:13px;color:var(--fg-muted);text-align:center;">
+      MLSys Learning Lab · CUDA GEMM Performance Engineering Series
+    </div>
+  </footer>
+
+  <script>
+    // 状态管理
+    let currentPad = 0; // 0: 无补齐, 1: 补齐 1 位
+    let stepK = 0;
+
+    // DOM 元素
+    const btnPad0 = document.getElementById('btnPad0');
+    const btnPad1 = document.getElementById('btnPad1');
+    const btnStep = document.getElementById('btnStep');
+    const btnReset = document.getElementById('btnReset');
+    const bankGrid = document.getElementById('bankGrid');
+    const dispStride = document.getElementById('dispStride');
+    const dispConflictStatus = document.getElementById('dispConflictStatus');
+    const dispTransactions = document.getElementById('dispTransactions');
+    const dispBandwidth = document.getElementById('dispBandwidth');
+    const simLog = document.getElementById('simLog');
+    const deepModal = document.getElementById('deepModal');
+    const btnOpenDeepModal = document.getElementById('btnOpenDeepModal');
+
+    // 初始化 32 个 Bank 的 DOM 结构
+    function initBankGrid() {
+      bankGrid.innerHTML = '';
+      for (let i = 0; i < 32; i++) {
+        const col = document.createElement('div');
+        col.className = 'bank-col';
+        col.id = `bank-col-${i}`;
+
+        const header = document.createElement('div');
+        header.className = 'bank-header';
+        header.textContent = `B${i}`;
+        col.appendChild(header);
+
+        // 创建 4 层 layer 格子展示不同行深度的碰撞
+        for (let l = 0; l < 4; l++) {
+          const cell = document.createElement('div');
+          cell.className = 'bank-cell';
+          cell.id = `bank-${i}-layer-${l}`;
+          cell.textContent = '-';
+          col.appendChild(cell);
+        }
+
+        bankGrid.appendChild(col);
+      }
+    }
+
+    // 更新模拟渲染
+    function updateSimulation() {
+      // 清理前态
+      document.querySelectorAll('.bank-col').forEach(el => {
+        el.classList.remove('conflict', 'success');
+      });
+      document.querySelectorAll('.bank-cell').forEach(el => {
+        el.className = 'bank-cell';
+        el.textContent = '-';
+      });
+
+      const stride = 16 + currentPad;
+      dispStride.textContent = `${stride} 个 float (${stride * 4} 字节)`;
+
+      // 在 4x8 线程排布下，我们追踪 lane 0, 8, 16, 24（即第 0 列的 4 个线程，分别负责行 0, 4, 8, 12）
+      const rows = [0, 4, 8, 12];
+      const bankAccessCounts = new Map(); // bank_id -> Array<{row, layer}>
+
+      rows.forEach(r => {
+        const flatIdx = r * stride + stepK;
+        const bankId = flatIdx % 32;
+        const layer = Math.floor(flatIdx / 32) % 4;
+
+        if (!bankAccessCounts.has(bankId)) {
+          bankAccessCounts.set(bankId, []);
+        }
+        bankAccessCounts.get(bankId).push({ row: r, layer: layer });
+      });
+
+      let hasConflict = false;
+      let maxConflict = 1;
+
+      bankAccessCounts.forEach((accesses, bId) => {
+        const colEl = document.getElementById(`bank-col-${bId}`);
+        if (accesses.length > 1) {
+          // 同一个 Bank 被多个线程访问
+          hasConflict = true;
+          maxConflict = Math.max(maxConflict, accesses.length);
+          colEl.classList.add('conflict');
+
+          accesses.forEach(acc => {
+            const cellEl = document.getElementById(`bank-${bId}-layer-${acc.layer}`);
+            if (cellEl) {
+              cellEl.classList.add('active-conflict');
+              cellEl.textContent = `r${acc.row}`;
+            }
+          });
+        } else {
+          // 无碰撞命中
+          colEl.classList.add('success');
+          const acc = accesses[0];
+          const cellEl = document.getElementById(`bank-${bId}-layer-${acc.layer}`);
+          if (cellEl) {
+            cellEl.classList.add('active-hit');
+            cellEl.textContent = `r${acc.row}`;
+          }
+        }
+      });
+
+      // 更新看板数据
+      if (hasConflict) {
+        dispConflictStatus.textContent = `${maxConflict}-way Conflict!`;
+        dispConflictStatus.style.color = 'var(--accent-warn)';
+        dispTransactions.textContent = `${maxConflict} 次串行排队`;
+        dispTransactions.style.color = 'var(--accent-warn)';
+        dispBandwidth.textContent = `${Math.round(100 / maxConflict)}% (严重受挫)`;
+        dispBandwidth.style.color = 'var(--accent-warn)';
+
+        simLog.className = 'warn-box';
+        simLog.innerHTML = `<strong>⚠️ 碰撞警告（Pad = 0）</strong>：当前 k = ${stepK}。线程负责的行（r=0, 4, 8, 12）在 stride=16 的乘积下同余，全部扎堆冲进 <code>Bank ${(0 * 16 + stepK) % 32}</code>！硬件总线发生 ${maxConflict} 重冲突，执行耗时直接翻 ${maxConflict} 倍！`;
+      } else {
+        dispConflictStatus.textContent = '0 Conflict (完全无冲突)';
+        dispConflictStatus.style.color = 'var(--accent-ok)';
+        dispTransactions.textContent = '1 次单拍完成';
+        dispTransactions.style.color = 'var(--accent-ok)';
+        dispBandwidth.textContent = '100% 满血吞吐';
+        dispBandwidth.style.color = 'var(--accent-ok)';
+
+        simLog.className = 'tip-box';
+        simLog.innerHTML = `<strong>✅ 完美散列（Pad = 1）</strong>：当前 k = ${stepK}。由于行距设定为 17，其与 32 互质。4 个线程的访问地址被错位分散到 Bank <code>${(0 * 17 + stepK) % 32}</code>, <code>${(4 * 17 + stepK) % 32}</code>, <code>${(8 * 17 + stepK) % 32}</code>, <code>${(12 * 17 + stepK) % 32}</code>，实现 100% 单周期并行提取！`;
+      }
+    }
+
+    // 事件绑定（严格避免内联 HTML onclick，遵循 modern-web-guidance）
+    btnPad0.addEventListener('click', () => {
+      currentPad = 0;
+      btnPad0.className = 'btn btn-warn';
+      btnPad1.className = 'btn';
+      updateSimulation();
+    });
+
+    btnPad1.addEventListener('click', () => {
+      currentPad = 1;
+      btnPad0.className = 'btn';
+      btnPad1.className = 'btn btn-primary';
+      updateSimulation();
+    });
+
+    btnStep.addEventListener('click', () => {
+      stepK = (stepK + 1) % 16;
+      updateSimulation();
+    });
+
+    btnReset.addEventListener('click', () => {
+      stepK = 0;
+      currentPad = 0;
+      btnPad0.className = 'btn btn-warn';
+      btnPad1.className = 'btn';
+      updateSimulation();
+    });
+
+    // 模态弹窗控制
+    btnOpenDeepModal.addEventListener('click', () => {
+      deepModal.showModal();
+    });
+
+    // 初始化运行
+    document.addEventListener('DOMContentLoaded', () => {
+      initBankGrid();
+      updateSimulation();
+    });
+  </script>
+</body>
+</html>

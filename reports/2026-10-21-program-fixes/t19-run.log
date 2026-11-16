@@ -1,0 +1,69 @@
+加载模型（revision 冻结，见 T17 manifest）…… 16:01:40
+Loading weights:   0%|          | 0/398 [00:00<?, ?it/s]Loading weights: 100%|██████████| 398/398 [00:00<00:00, 11973.58it/s]
+权重驻留 7.545 GiB | {'driver_version': '572.84', 'sm_clock_mhz': 1500, 'temperature_c': 42, 'power_w': 36.36}
+
+=== 上下文 64 token ===
+  [PASS] P1 prompt[64]
+  phased #0: prefill 44.6 ms | decode 3622.1 ms (128 步, p50 25.70 ms/步) | e2e 3687.4 ms | peak 7.619 GiB
+  phased #1: prefill 33.8 ms | decode 3227.6 ms (128 步, p50 23.27 ms/步) | e2e 3280.6 ms | peak 7.619 GiB
+  phased #2: prefill 34.1 ms | decode 3272.7 ms (128 步, p50 22.59 ms/步) | e2e 3325.8 ms | peak 7.619 GiB
+  phased #3: prefill 34.3 ms | decode 3283.4 ms (128 步, p50 23.44 ms/步) | e2e 3336.6 ms | peak 7.619 GiB
+  phased #4: prefill 36.1 ms | decode 3711.2 ms (128 步, p50 29.01 ms/步) | e2e 3765.9 ms | peak 7.619 GiB
+  full   #0: e2e 3806.5 ms (wall 3588.7 ms) | 输出 128 token (max_new_tokens) | 33.6 tok/s
+  full   #1: e2e 3492.3 ms (wall 3279.4 ms) | 输出 128 token (max_new_tokens) | 36.7 tok/s
+  full   #2: e2e 3261.1 ms (wall 3062.3 ms) | 输出 128 token (max_new_tokens) | 39.3 tok/s
+  full   #3: e2e 3249.5 ms (wall 3054.6 ms) | 输出 128 token (max_new_tokens) | 39.4 tok/s
+  full   #4: e2e 3281.0 ms (wall 3087.4 ms) | 输出 128 token (max_new_tokens) | 39.0 tok/s
+  [PASS] P2 位置/缓存/KV[64]
+  [PASS] P3 phased 确定性[64]
+  [PASS] P4 桥接[64]
+  [PASS] P5 完整请求确定性[64]
+  [PASS] P6 阶段和[64]
+  [FAIL] P7 事件vs墙钟[64]
+
+=== 上下文 1024 token ===
+  [PASS] P1 prompt[1024]
+  phased #0: prefill 165.8 ms | decode 3285.7 ms (128 步, p50 23.31 ms/步) | e2e 3472.0 ms | peak 8.587 GiB
+  phased #1: prefill 165.8 ms | decode 3361.1 ms (128 步, p50 24.44 ms/步) | e2e 3548.0 ms | peak 8.587 GiB
+  phased #2: prefill 165.9 ms | decode 3740.5 ms (128 步, p50 29.27 ms/步) | e2e 3926.5 ms | peak 8.587 GiB
+  phased #3: prefill 166.1 ms | decode 3402.4 ms (128 步, p50 24.14 ms/步) | e2e 3588.4 ms | peak 8.587 GiB
+  phased #4: prefill 165.9 ms | decode 3178.3 ms (128 步, p50 22.91 ms/步) | e2e 3364.3 ms | peak 8.587 GiB
+  full   #0: e2e 3652.2 ms (wall 3449.0 ms) | 输出 128 token (max_new_tokens) | 35.0 tok/s
+  full   #1: e2e 4115.7 ms (wall 3886.5 ms) | 输出 128 token (max_new_tokens) | 31.1 tok/s
+  full   #2: e2e 3950.0 ms (wall 3698.8 ms) | 输出 128 token (max_new_tokens) | 32.4 tok/s
+  full   #3: e2e 4070.1 ms (wall 3810.8 ms) | 输出 128 token (max_new_tokens) | 31.4 tok/s
+  full   #4: e2e 4515.5 ms (wall 4138.9 ms) | 输出 128 token (max_new_tokens) | 28.3 tok/s
+  [PASS] P2 位置/缓存/KV[1024]
+  [PASS] P3 phased 确定性[1024]
+  [PASS] P4 桥接[1024]
+  [PASS] P5 完整请求确定性[1024]
+  [PASS] P6 阶段和[1024]
+  [FAIL] P7 事件vs墙钟[1024]
+
+=== 上下文 4096 token ===
+  [PASS] P1 prompt[4096]
+  phased #0: prefill 690.1 ms | decode 3486.6 ms (128 步, p50 25.26 ms/步) | e2e 4197.3 ms | peak 11.594 GiB
+  phased #1: prefill 689.5 ms | decode 3922.2 ms (128 步, p50 30.95 ms/步) | e2e 4634.3 ms | peak 11.594 GiB
+  phased #2: prefill 690.3 ms | decode 3367.8 ms (128 步, p50 24.52 ms/步) | e2e 4080.4 ms | peak 11.594 GiB
+  phased #3: prefill 690.5 ms | decode 3434.6 ms (128 步, p50 24.58 ms/步) | e2e 4147.1 ms | peak 11.594 GiB
+  phased #4: prefill 690.1 ms | decode 3492.5 ms (128 步, p50 25.05 ms/步) | e2e 4203.4 ms | peak 11.594 GiB
+  full   #0: e2e 4336.8 ms (wall 4055.1 ms) | 输出 128 token (max_new_tokens) | 29.5 tok/s
+  full   #1: e2e 4286.0 ms (wall 3857.4 ms) | 输出 128 token (max_new_tokens) | 29.9 tok/s
+  full   #2: e2e 4387.4 ms (wall 4013.5 ms) | 输出 128 token (max_new_tokens) | 29.2 tok/s
+  full   #3: e2e 4288.9 ms (wall 4053.7 ms) | 输出 128 token (max_new_tokens) | 29.8 tok/s
+  full   #4: e2e 4190.3 ms (wall 3977.0 ms) | 输出 128 token (max_new_tokens) | 30.5 tok/s
+  [PASS] P2 位置/缓存/KV[4096]
+  [PASS] P3 phased 确定性[4096]
+  [PASS] P4 桥接[4096]
+  [PASS] P5 完整请求确定性[4096]
+  [PASS] P6 阶段和[4096]
+  [FAIL] P7 事件vs墙钟[4096]
+
+原始样本已写入 reports/2026-10-21-program-fixes/t19_benchmark.json
+
+=== 摘要（p50 [min,max]，phased 5 次 / full 5 次）===
+ctx64: prefill 34.3 ms (1868 tok/s) | decode 25.00 ms/步 → 40.0 tok/s | full 3281.0 ms / 39.0 tok/s | peak 7.619 GiB
+ctx1024: prefill 165.9 ms (6174 tok/s) | decode 24.55 ms/步 → 40.7 tok/s | full 4070.1 ms / 31.4 tok/s | peak 8.587 GiB
+ctx4096: prefill 690.1 ms (5936 tok/s) | decode 25.65 ms/步 → 39.0 tok/s | full 4288.9 ms / 29.8 tok/s | peak 11.594 GiB
+
+FAILED（用时 144 s）

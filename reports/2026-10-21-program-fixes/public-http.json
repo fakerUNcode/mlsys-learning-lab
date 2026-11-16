@@ -1,0 +1,31 @@
+{
+  "auth": "none; no cookie or authorization header",
+  "requests": [
+    {
+      "endpoint": "/",
+      "status": 200,
+      "content_type": "text/html",
+      "bytes": 3887,
+      "login_required": false,
+      "cloudflare_block": false
+    },
+    {
+      "endpoint": "/curriculum.json",
+      "status": 200,
+      "content_type": "application/json",
+      "bytes": 25440,
+      "login_required": false,
+      "cloudflare_block": false,
+      "chapters": 19,
+      "t18_current": "当前：温度→top-k→top-p→归一化→抽样；贪心按原始分数取最大值。"
+    },
+    {
+      "endpoint": "/app.js",
+      "status": 200,
+      "content_type": "text/javascript",
+      "bytes": 17512,
+      "login_required": false,
+      "cloudflare_block": false
+    }
+  ]
+}

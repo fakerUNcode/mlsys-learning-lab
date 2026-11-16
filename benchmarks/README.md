@@ -7,8 +7,13 @@
 | 项目 | 状态 | 说明 |
 | --- | --- | --- |
 | 向量加法 | 可运行 | 使用 PyTorch 比较 CPU 或 CUDA 路径 |
+| 自写CUDA算子 | 40个前向/库对照版本可测 | [独立基准](../cuda_kernels/tests/README.md)，五轮原始设备事件时间；反向仅验证正确性 |
 | 公共计时器 | 待实现 | 后续抽取同步和统计逻辑 |
 | 结果格式 | 待实现 | 后续增加 JSON/CSV schema |
+| target-only 离线基线 | 已有独立章节 | [T19](../learning/batches/b06-target-only-baseline/t19-initial-benchmark/README.md)，尚非在线服务指标 |
+| vLLM/SGLang 统一压测 | 计划中 | [S05～S07/S16](../plan/TASKS.md)，逐请求数据、速率/并发、尾延迟与失败统计 |
+
+当前按[五个月计划](../plan/README.md)新增服务压测：客户端墙钟与 GPU 计时分开，固定负载/输出/缓存协议，支持两个框架并复用统计。服务端配置由两个独立框架项目维护，S01 可导出源文件见 [inference/projects/](../inference/projects/README.md)；统一客户端仍在本模块维护，跨仓使用时记录工具版本。报告和原始结果归 `reports/`。开始 S05/S06 时再创建实现，不把既有向量加法当服务性能证据。
 
 ## 快速运行
 

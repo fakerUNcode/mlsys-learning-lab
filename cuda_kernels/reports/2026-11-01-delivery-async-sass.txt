@@ -1,0 +1,34 @@
+Function : _ZN3lab10tiled_gemmILb1ELb1ELi1ELi2ELb1EEEvPKfS2_S2_Pfiiiff
+Selected instruction excerpts; omitted instructions are not shown.
+                                                                                                                    /* 0x000fe20000000800 */
+        /*0360*/                   LDGSTS.E.ZFILL [R5], desc[UR12][R2.64], P1    &rd=0x1         ?trans1;           /* 0x0000000002057fae */
+                                                                                                                    /* 0x0003e200089e100c */
+...
+                                                                                                                    /* 0x000fe20000000800 */
+        /*0650*/                   LDGSTS.E.ZFILL [R9], desc[UR12][R6.64], P2    &rd=0x1         ?trans2;           /* 0x0000000006097fae */
+                                                                                                                    /* 0x0003e400091e100c */
+...
+                                                                                                                    /* 0x000fea0003800200 */
+        /*0680*/                   LDGDEPBAR                                     &wr=0x0         ?trans1;           /* 0x00000000000079af */
+                                                                                                                    /* 0x000e220000000000 */
+...
+                                                                                                                    /* 0x000fe2000001ff00 */
+        /*0740*/                   DEPBAR.LE SB0, 0x0                                            ?WAIT4_END_GROUP;  /* 0x000080000000791a */
+                                                                                                                    /* 0x000fc80000000000 */
+...
+                                                                                                                    /* 0x000fe20000000800 */
+        /*0ad0*/                   LDGSTS.E.ZFILL [R15], desc[UR12][R6.64], P2   &rd=0x1         ?trans1;           /* 0x00000000060f7fae */
+                                                                                                                    /* 0x0003e200091e100c */
+...
+                                                                                                                    /* 0x000fe20000000800 */
+        /*0de0*/                   LDGSTS.E.ZFILL [R5], desc[UR12][R6.64], P1    &rd=0x1         ?trans1;           /* 0x0000000006057fae */
+                                                                                                                    /* 0x0003e200089e100c */
+...
+                                                                                                                    /* 0x000fea0003800200 */
+        /*0e30*/                   LDGDEPBAR                                     &wr=0x0         ?trans2;           /* 0x00000000000079af */
+                                                                                                                    /* 0x000e240000000000 */
+...
+                                                                                                                    /* 0x000fea0003800000 */
+        /*21e0*/                   DEPBAR.LE SB0, 0x0                                            ?WAIT4_END_GROUP;  /* 0x000080000000791a */
+                                                                                                                    /* 0x000fc80000000000 */
+...

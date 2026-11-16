@@ -1,0 +1,582 @@
+{
+  "status": "passed",
+  "demo_commands": 41,
+  "original_source_and_evidence_files": 82,
+  "unchanged": true,
+  "records": [
+    {
+      "family": "reduce",
+      "version": 0,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "reduce",
+        "--version",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "x= [1. 2. 3. 4. 5. 6. 7. 8.]\noutput= [36.] device_ms= [0.4663679897785187]\n",
+      "stderr": ""
+    },
+    {
+      "family": "reduce",
+      "version": 1,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "reduce",
+        "--version",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "x= [1. 2. 3. 4. 5. 6. 7. 8.]\noutput= [36.] device_ms= [0.38579198718070984]\n",
+      "stderr": ""
+    },
+    {
+      "family": "reduce",
+      "version": 2,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "reduce",
+        "--version",
+        "2"
+      ],
+      "exit_code": 0,
+      "stdout": "x= [1. 2. 3. 4. 5. 6. 7. 8.]\noutput= [36.] device_ms= [0.34988799691200256]\n",
+      "stderr": ""
+    },
+    {
+      "family": "reduce",
+      "version": 3,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "reduce",
+        "--version",
+        "3"
+      ],
+      "exit_code": 0,
+      "stdout": "x= [1. 2. 3. 4. 5. 6. 7. 8.]\noutput= [36.] device_ms= [0.3776000142097473]\n",
+      "stderr": ""
+    },
+    {
+      "family": "reduce",
+      "version": 4,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "reduce",
+        "--version",
+        "4"
+      ],
+      "exit_code": 0,
+      "stdout": "x= [1. 2. 3. 4. 5. 6. 7. 8.]\noutput= [36.] device_ms= [0.6462399959564209]\n",
+      "stderr": ""
+    },
+    {
+      "family": "reduce",
+      "version": 5,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "reduce",
+        "--version",
+        "5"
+      ],
+      "exit_code": 0,
+      "stdout": "x= [1. 2. 3. 4. 5. 6. 7. 8.]\noutput= [36.] device_ms= [0.3956480026245117]\n",
+      "stderr": ""
+    },
+    {
+      "family": "reduce",
+      "version": 6,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "reduce",
+        "--version",
+        "6"
+      ],
+      "exit_code": 0,
+      "stdout": "x= [1. 2. 3. 4. 5. 6. 7. 8.]\noutput= [36.] device_ms= [0.3196159899234772]\n",
+      "stderr": ""
+    },
+    {
+      "family": "reduce",
+      "version": 7,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "reduce",
+        "--version",
+        "7"
+      ],
+      "exit_code": 0,
+      "stdout": "x= [1. 2. 3. 4. 5. 6. 7. 8.]\noutput= [36.] device_ms= [0.6109439730644226]\n",
+      "stderr": ""
+    },
+    {
+      "family": "gemm",
+      "version": 0,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "gemm",
+        "--version",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "A= [[1. 2. 3.]\n [4. 5. 6.]] B= [[1. 0.]\n [0. 1.]\n [1. 1.]]\noutput= [[ 4.  5.]\n [10. 11.]] device_ms= [0.3163839876651764]\n",
+      "stderr": ""
+    },
+    {
+      "family": "gemm",
+      "version": 1,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "gemm",
+        "--version",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "A= [[1. 2. 3.]\n [4. 5. 6.]] B= [[1. 0.]\n [0. 1.]\n [1. 1.]]\noutput= [[ 4.  5.]\n [10. 11.]] device_ms= [0.5008000135421753]\n",
+      "stderr": ""
+    },
+    {
+      "family": "gemm",
+      "version": 2,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "gemm",
+        "--version",
+        "2"
+      ],
+      "exit_code": 0,
+      "stdout": "A= [[1. 2. 3.]\n [4. 5. 6.]] B= [[1. 0.]\n [0. 1.]\n [1. 1.]]\noutput= [[ 4.  5.]\n [10. 11.]] device_ms= [0.3407039940357208]\n",
+      "stderr": ""
+    },
+    {
+      "family": "gemm",
+      "version": 3,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "gemm",
+        "--version",
+        "3"
+      ],
+      "exit_code": 0,
+      "stdout": "A= [[1. 2. 3.]\n [4. 5. 6.]] B= [[1. 0.]\n [0. 1.]\n [1. 1.]]\noutput= [[ 4.  5.]\n [10. 11.]] device_ms= [0.34566399455070496]\n",
+      "stderr": ""
+    },
+    {
+      "family": "gemm",
+      "version": 4,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "gemm",
+        "--version",
+        "4"
+      ],
+      "exit_code": 0,
+      "stdout": "A= [[1. 2. 3.]\n [4. 5. 6.]] B= [[1. 0.]\n [0. 1.]\n [1. 1.]]\noutput= [[ 4.  5.]\n [10. 11.]] device_ms= [0.4973759949207306]\n",
+      "stderr": ""
+    },
+    {
+      "family": "gemm",
+      "version": 5,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "gemm",
+        "--version",
+        "5"
+      ],
+      "exit_code": 0,
+      "stdout": "A= [[1. 2. 3.]\n [4. 5. 6.]] B= [[1. 0.]\n [0. 1.]\n [1. 1.]]\noutput= [[ 4.  5.]\n [10. 11.]] device_ms= [0.42291200160980225]\n",
+      "stderr": ""
+    },
+    {
+      "family": "gemm",
+      "version": 6,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "gemm",
+        "--version",
+        "6"
+      ],
+      "exit_code": 0,
+      "stdout": "A= [[1. 2. 3.]\n [4. 5. 6.]] B= [[1. 0.]\n [0. 1.]\n [1. 1.]]\noutput= [[ 4.  5.]\n [10. 11.]] device_ms= [0.5864319801330566]\n",
+      "stderr": ""
+    },
+    {
+      "family": "gemm",
+      "version": 7,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "gemm",
+        "--version",
+        "7"
+      ],
+      "exit_code": 0,
+      "stdout": "A= [[1. 2. 3.]\n [4. 5. 6.]] B= [[1. 0.]\n [0. 1.]\n [1. 1.]]\noutput= [[ 4.  5.]\n [10. 11.]] device_ms= [0.4805760085582733]\n",
+      "stderr": ""
+    },
+    {
+      "family": "gemm",
+      "version": 8,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "gemm",
+        "--version",
+        "8"
+      ],
+      "exit_code": 0,
+      "stdout": "A= [[1. 2. 3.]\n [4. 5. 6.]] B= [[1. 0.]\n [0. 1.]\n [1. 1.]]\noutput= [[ 4.  5.]\n [10. 11.]] device_ms= [75.3595199584961]\n",
+      "stderr": ""
+    },
+    {
+      "family": "softmax",
+      "version": 0,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "softmax",
+        "--version",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "x= [[1000. 1001. 1002.]]\noutput= [[0.09003057 0.24472848 0.6652409 ]] device_ms= [0.3303999900817871]\n",
+      "stderr": ""
+    },
+    {
+      "family": "softmax",
+      "version": 1,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "softmax",
+        "--version",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "x= [[1000. 1001. 1002.]]\noutput= [[0.09003057 0.24472848 0.6652409 ]] device_ms= [0.39846399426460266]\n",
+      "stderr": ""
+    },
+    {
+      "family": "softmax",
+      "version": 2,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "softmax",
+        "--version",
+        "2"
+      ],
+      "exit_code": 0,
+      "stdout": "x= [[1000. 1001. 1002.]]\noutput= [[0.09003057 0.24472848 0.6652409 ]] device_ms= [0.66457599401474]\n",
+      "stderr": ""
+    },
+    {
+      "family": "softmax",
+      "version": 3,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "softmax",
+        "--version",
+        "3"
+      ],
+      "exit_code": 0,
+      "stdout": "x= [[1000. 1001. 1002.]]\noutput= [[0.09003057 0.24472848 0.6652409 ]] device_ms= [0.4582720100879669]\n",
+      "stderr": ""
+    },
+    {
+      "family": "softmax",
+      "version": 4,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "softmax",
+        "--version",
+        "4"
+      ],
+      "exit_code": 0,
+      "stdout": "x= [[1000. 1001. 1002.]]\noutput= [[0.09003057 0.24472848 0.6652409 ]] device_ms= [0.4991680085659027]\n",
+      "stderr": ""
+    },
+    {
+      "family": "online",
+      "version": 0,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "online",
+        "--version",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "x= [[1000. 1001. 1002.]]\noutput= [[0.09003057 0.24472848 0.6652409 ]] device_ms= [0.31305599212646484]\n",
+      "stderr": ""
+    },
+    {
+      "family": "online",
+      "version": 1,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "online",
+        "--version",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "x= [[1000. 1001. 1002.]]\noutput= [[0.09003057 0.24472848 0.6652409 ]] device_ms= [0.5546879768371582]\n",
+      "stderr": ""
+    },
+    {
+      "family": "online",
+      "version": 2,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "online",
+        "--version",
+        "2"
+      ],
+      "exit_code": 0,
+      "stdout": "x= [[1000. 1001. 1002.]]\noutput= [[0.09003057 0.24472848 0.6652409 ]] device_ms= [0.5210239887237549]\n",
+      "stderr": ""
+    },
+    {
+      "family": "online",
+      "version": 3,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "online",
+        "--version",
+        "3"
+      ],
+      "exit_code": 0,
+      "stdout": "x= [[1000. 1001. 1002.]]\noutput= [[0.09003057 0.24472848 0.6652409 ]] device_ms= [0.5087680220603943]\n",
+      "stderr": ""
+    },
+    {
+      "family": "online",
+      "version": 4,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "online",
+        "--version",
+        "4"
+      ],
+      "exit_code": 0,
+      "stdout": "x= [[1000. 1001. 1002.]]\noutput= [[0.09003057 0.24472848 0.6652409 ]] device_ms= [0.4110400080680847]\n",
+      "stderr": ""
+    },
+    {
+      "family": "fusion",
+      "version": 0,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "fusion",
+        "--version",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "x= [[-2.  1.  3.]] gamma= [1. 1. 1.] bias/beta= [ 1. -3.  0.]\noutput= [[0. 0. 3.]] device_ms= [0.4922240078449249]\n",
+      "stderr": ""
+    },
+    {
+      "family": "fusion",
+      "version": 1,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "fusion",
+        "--version",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "x= [[-2.  1.  3.]] gamma= [1. 1. 1.] bias/beta= [ 1. -3.  0.]\noutput= [[0. 0. 3.]] device_ms= [0.4328959882259369]\n",
+      "stderr": ""
+    },
+    {
+      "family": "fusion",
+      "version": 2,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "fusion",
+        "--version",
+        "2"
+      ],
+      "exit_code": 0,
+      "stdout": "x= [[-2.  1.  3.]] gamma= [1. 1. 1.] bias/beta= [ 1. -3.  0.]\noutput= [[-0.15865526 -0.04550028  2.9959502 ]] device_ms= [0.43027201294898987]\n",
+      "stderr": ""
+    },
+    {
+      "family": "fusion",
+      "version": 3,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "fusion",
+        "--version",
+        "3"
+      ],
+      "exit_code": 0,
+      "stdout": "x= [[-2.  1.  3.]] gamma= [1. 1. 1.] bias/beta= [ 1. -3.  0.]\noutput= [[-0.15865526 -0.04550028  2.9959502 ]] device_ms= [0.4545919895172119]\n",
+      "stderr": ""
+    },
+    {
+      "family": "fusion",
+      "version": 4,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "fusion",
+        "--version",
+        "4"
+      ],
+      "exit_code": 0,
+      "stdout": "x= [[-2.  1.  3.]] gamma= [1. 1. 1.] bias/beta= [ 1. -3.  0.]\noutput= [[-0.39702654 -3.783705    1.5140648 ]] device_ms= [0.5032320022583008]\n",
+      "stderr": ""
+    },
+    {
+      "family": "fusion",
+      "version": 5,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "fusion",
+        "--version",
+        "5"
+      ],
+      "exit_code": 0,
+      "stdout": "x= [[-2.  1.  3.]] gamma= [1. 1. 1.] bias/beta= [ 1. -3.  0.]\noutput= [[-0.39702654 -3.783705    1.5140648 ]] device_ms= [0.36399999260902405]\n",
+      "stderr": ""
+    },
+    {
+      "family": "fusion",
+      "version": 6,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "fusion",
+        "--version",
+        "6"
+      ],
+      "exit_code": 0,
+      "stdout": "x= [[-2.  1.  3.]] gamma= [1. 1. 1.] bias/beta= [ 1. -3.  0.]\noutput= [[0.15134677 0.32040113 0.5282521 ]] device_ms= [0.4936639964580536]\n",
+      "stderr": ""
+    },
+    {
+      "family": "fusion",
+      "version": 7,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "fusion",
+        "--version",
+        "7"
+      ],
+      "exit_code": 0,
+      "stdout": "x= [[-2.  1.  3.]] gamma= [1. 1. 1.] bias/beta= [ 1. -3.  0.]\noutput= [[0.15134677 0.32040113 0.5282521 ]] device_ms= [0.37721601128578186]\n",
+      "stderr": ""
+    },
+    {
+      "family": "paged",
+      "version": 0,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "paged",
+        "--version",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "Q= [[[0.]]] K= [[[1.]\n  [2.]]] V= [[[10.]\n  [20.]]]\nphysical K= [[[2.]\n  [1.]]] table= [[1 0]]\noutput= [[[15.]]] device_ms= [0.45532798767089844]\n",
+      "stderr": ""
+    },
+    {
+      "family": "backward",
+      "version": 0,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "backward",
+        "--version",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "Q= [[[0.]]] K= [[[1.]\n  [2.]]] V= [[[10.]\n  [20.]]]\ndQ= [[[2.5]]] dK= [[[0.]\n  [0.]]] dV= [[[0.5]\n  [0.5]]]\noutput= [[[15.]]] device_ms= [0.29894399642944336]\n",
+      "stderr": ""
+    },
+    {
+      "family": "attention",
+      "version": 0,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "attention",
+        "--version",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "Q= [[[0.]]] K= [[[1.]\n  [2.]]] V= [[[10.]\n  [20.]]]\noutput= [[[15.]]] device_ms= [0.41945600509643555]\n",
+      "stderr": ""
+    },
+    {
+      "family": "attention",
+      "version": 1,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "attention",
+        "--version",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "Q= [[[0.]]] K= [[[1.]\n  [2.]]] V= [[[10.]\n  [20.]]]\noutput= [[[15.]]] device_ms= [0.37350401282310486]\n",
+      "stderr": ""
+    },
+    {
+      "family": "attention",
+      "version": 2,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "attention",
+        "--version",
+        "2"
+      ],
+      "exit_code": 0,
+      "stdout": "Q= [[[0.]]] K= [[[1.]\n  [2.]]] V= [[[10.]\n  [20.]]]\noutput= [[[15.]]] device_ms= [0.6104000210762024]\n",
+      "stderr": ""
+    },
+    {
+      "family": "decode",
+      "version": 0,
+      "command": [
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "decode",
+        "--version",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "Q= [[[0.]]] K= [[[1.]\n  [2.]]] V= [[[10.]\n  [20.]]]\noutput= [[[15.]]] device_ms= [0.44950398802757263]\n",
+      "stderr": ""
+    }
+  ]
+}

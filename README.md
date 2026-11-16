@@ -2,7 +2,13 @@
 
 一个面向机器学习系统初学者的可运行学习仓库。材料从张量与 C++ 基础延伸到 CUDA、PyTorch 扩展、推理系统、编译器和性能测量；每个实验尽量同时提供实现、正确性证据、运行方法和适用边界。
 
+**当前主线（2026-10-26 更新）：** 从已完成的模型基础继续，在 **2027-03-20 前**完成 vLLM 与 SGLang 推理服务调优项目。以 vLLM 深入定位与调优为主，SGLang 复用统一评测做迁移对照；按[方向评估](reports/2026-10-26-serving-direction.md)拆为两个独立项目仓库。[S01 环境冻结](learning/batches/b07-serving-foundation/s01-environment-freeze/README.md)已完成：两框架独立安装、vLLM 最小加载/退出与原环境保留；完整服务和性能结果待 S04/S13 等任务。详见[五个月计划](plan/README.md)与[当前任务](plan/TASKS.md)。
+
 仓库的重点是把“写出程序”连到“解释程序为何正确、性能受什么限制”。目前内容以教程和小型验证实验为主，不是生产级推理框架，也不提供普遍适用的性能保证。
+
+## 交互复习
+
+[打开 T01～T19 交互复习室](https://mlsys-learning-room.sweetpuppy129.chatgpt.site)（公开站点，无需登录）。若托管域名被拦截，可用[本机入口](http://localhost:4173)，启动方式见网站说明。内容已整理为交互复习：每章有动机、可操作小实验、完整原笔记与源码，以及证据边界。网站源码、运行与后续章节接入方式见 [website/README.md](website/README.md)；上线状态和验证见[网站交付记录](reports/2026-10-21-interactive-review-site.md)。
 
 ## 适合谁
 
@@ -16,7 +22,7 @@
 | --- | --- | --- |
 | C++ | 多文件构建、对象生命周期、智能指针、STL 与 Buffer 所有权练习 | 教学示例，不构成通用库 |
 | PyTorch Tensor 与梯度 | shape、索引、广播、stride、别名和手算梯度验证 | 小型 CPU/GPU 实验；不替代完整训练课程 |
-| CUDA | Host/Device、线程索引、内存层级、归约、scan、矩阵乘法与 profiling 笔记 | 部分内容为讲义示例；执行结果受 GPU、驱动和 Toolkit 版本影响 |
+| CUDA | 基础笔记及[41个算子实现/对照版本](cuda_kernels/README.md)：规约、矩阵乘法、归一化、融合与注意力 | 已有本机数值与计时证据；动态内存/同步检查受调试接口限制，详见模块报告 |
 | 基准测试 | Vector Add、环境快照和计时规范 | 现有 Vector Add 使用 PyTorch；不是自定义 CUDA kernel 的性能结论 |
 | 推理与编译器 | 推理服务、扩展、图和编译器主题的学习入口 | 文档与基础目录为主，功能按各模块状态逐步实现 |
 
@@ -56,6 +62,8 @@ PyTorch 实验可安装 `python -m pip install -e '.[torch,benchmark]'`。CUDA �
 
 | 路径 | 用途 | 入口 |
 | --- | --- | --- |
+| 全仓库导览 | 初学者地图：顶层目录和每个任务"小仓库"各自在干什么 | [T20 导览](learning/batches/b06-target-only-baseline/t20-stage-evidence-review/README.md) |
+| `plan/` | 五个月主线、任务与验收 | [计划入口](plan/README.md) |
 | `learning/` | 分阶段教程、程序导读和练习 | [学习索引](learning/README.md) |
 | `Operator-notes/` | CUDA 与 GPU 架构专题笔记 | [CUDA 学习材料](learning/stage-00/before-learning/README.md) |
 | `benchmarks/` | 基准脚本与测量规范 | [基准说明](benchmarks/README.md) |
@@ -68,6 +76,8 @@ PyTorch 实验可安装 `python -m pip install -e '.[torch,benchmark]'`。CUDA �
 | `scripts/` | 环境检查等辅助脚本 | [脚本说明](scripts/README.md) |
 
 ## 实验与贡献约定
+
+学习材料必须先讲清具体问题、设计原因、省略后果和真实执行，再给术语与结果；写作和审阅采用[学习写作约定](learning/AUTHORING.md)。文档的调用路径必须逐项对源码，独立函数通过不能冒充真实请求已集成。
 
 - 先检查语义和正确性，再讨论性能；优化实验保留可比较的 baseline。
 - 报告记录输入、随机种子、软件/硬件环境、构建选项和 Git commit。环境信息只记录复现所需内容，不记录个人账号、主机名、访问令牌或本机私有路径。

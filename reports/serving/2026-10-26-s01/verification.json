@@ -1,0 +1,43 @@
+{
+  "task": "S01",
+  "all_required_s01_checks_passed": true,
+  "checks": {
+    "vllm_dependencies_match_manifest_and_lock": true,
+    "vllm_freeze_matches_installed": true,
+    "vllm_export_hashes_match": true,
+    "sglang_dependencies_match_manifest_and_lock": true,
+    "sglang_freeze_matches_installed": true,
+    "sglang_export_hashes_match": true,
+    "same_frozen_model": true,
+    "weight_hashes_match_official_revision": true,
+    "vllm_load_generate_shutdown_exit": true,
+    "sglang_kernel_and_registry": true,
+    "protected_original_venv_unchanged": true,
+    "reject_wrong_model_before_loading": true,
+    "reject_wrong_dependency_before_loading": true,
+    "refuses_output_overwrite": true,
+    "device_bf16_matmul": true
+  },
+  "details": {
+    "vllm": {
+      "packages": 157,
+      "exported_files": 13,
+      "manifest_sha256": "8f152815edfde3a0e768594e04f0c07fb355b5d29b70e653aaf73523990804d4"
+    },
+    "sglang": {
+      "packages": 151,
+      "exported_files": 15,
+      "manifest_sha256": "5961d54753cdb0c6c10ee350d4b1d72a08ee95b275f50628f49d78f63670ffc7"
+    }
+  },
+  "known_diagnostics": {
+    "vllm_nccl_destroy_process_group_warning": true,
+    "sglang_cutlass_exit_callback_attribute_error": true
+  },
+  "not_validated": [
+    "vLLM HTTP/streaming service (S04)",
+    "SGLang full model/service (S13)",
+    "clean-environment benchmark reproduction (S18)",
+    "warning-free framework shutdown / long-run cleanup (S13/S17)"
+  ]
+}

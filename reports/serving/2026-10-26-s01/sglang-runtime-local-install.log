@@ -1,0 +1,7 @@
+Using Python 3.12.3 environment at: /home/alibaba/projects/sglang-serving-lab/.venv
+Resolved 18 packages in 12ms
+Installed 4 packages in 1.06s
+ + nvidia-cudnn-cu12==9.10.2.21 (from file:///home/alibaba/.cache/s01-wheelhouse/nvidia_cudnn_cu12-9.10.2.21-py3-none-manylinux_2_27_x86_64.whl)
+ + nvidia-nccl-cu12==2.27.3 (from file:///home/alibaba/.cache/s01-wheelhouse/nvidia_nccl_cu12-2.27.3-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl)
+ + torch==2.8.0+cu128 (from file:///home/alibaba/.cache/s01-wheelhouse/torch-2.8.0+cu128-cp312-cp312-manylinux_2_28_x86_64.whl)
+ + triton==3.4.0 (from file:///home/alibaba/.cache/s01-wheelhouse/triton-3.4.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl)

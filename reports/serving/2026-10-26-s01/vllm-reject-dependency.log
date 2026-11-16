@@ -1,0 +1,11 @@
+{
+  "passed": false,
+  "child_exit_code": 1,
+  "timed_out": false,
+  "surviving_process_group_members": [],
+  "device_used_total_mib_before": "3126, 16303",
+  "device_used_total_mib_after": "3127, 16303",
+  "elapsed_seconds_observed": 4.024723956001253,
+  "manifest_sha256": "a0eba5e9d869d9da15608717b5dc535e28afcd7ae5a8953feed771e652f5caad",
+  "scope": "offline load, bounded generation, explicit shutdown and process exit only"
+}

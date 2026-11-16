@@ -1,0 +1,15 @@
+Loading weights:   0%|          | 0/398 [00:00<?, ?it/s]Loading weights: 100%|██████████| 398/398 [00:00<00:00, 10665.98it/s]
+
+=== 实验 A：thinking 模式 ===
+  [PASS] A1 thinking 改变 prompt（两份模板编码不同）
+  [PASS] A2 开启后输出包含 </think>（512 token 预算内出现思维段边界）
+  [PASS] A3 关闭时输出不含 </think>（空 think 块已由模板写进 prompt）
+
+=== 实验 B：同 seed 跨实现采样序列 ===
+  seed=20261021: match=True self_reproducible=True first_div=None
+  seed=7: match=True self_reproducible=True first_div=None
+  seed=12345: match=True self_reproducible=True first_div=None
+  [PASS] B1 我们 vs HF 同 seed 序列逐位一致（3 个 seed 全对）
+
+结果已写入 reports/stage-02/2026-10-21-t20/t18_gaps.json
+exit=0

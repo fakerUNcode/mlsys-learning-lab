@@ -1,0 +1,13 @@
+{
+  "official_urls_and_hashes_checked_against_lock": true,
+  "wheels": [
+    {
+      "name": "vllm",
+      "version": "0.10.2",
+      "url": "https://files.pythonhosted.org/packages/a2/1a/365479f413e7408b314c0237d6c929569874d5c002bc7c8b5a7fbf40c7d9/vllm-0.10.2-cp38-abi3-manylinux1_x86_64.whl",
+      "sha256": "e0cba6110483d9bf25c4402d8655cf78d366dd13e4155210980cc3480ed98b7b",
+      "filename": "vllm-0.10.2-cp38-abi3-manylinux1_x86_64.whl",
+      "bytes": 436413211
+    }
+  ]
+}

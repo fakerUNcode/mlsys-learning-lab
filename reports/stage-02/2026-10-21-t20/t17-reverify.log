@@ -1,0 +1,4 @@
+[PASS] L1 本地分片 3 个共 8044982000 B (manifest 8044982000 B)
+[PASS] R1 远端一致：{'revision_exists': True, 'matched_shards': 3, 'mismatches': [], 'remote_file_count': 13}
+结果已写入 reports/stage-02/2026-10-21-t20/t17_reverify.json
+exit=0

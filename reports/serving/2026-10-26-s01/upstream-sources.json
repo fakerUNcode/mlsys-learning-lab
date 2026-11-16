@@ -1,0 +1,80 @@
+{
+  "checked_on": "2026-10-26",
+  "commits": [
+    {
+      "name": "vllm",
+      "repo": "vllm-project/vllm",
+      "ref": "v0.10.2",
+      "sha": "01efc7ef781391e744ed08c3292817a773d654e6",
+      "commit_date": "2025-10-07T20:40:13Z"
+    },
+    {
+      "name": "sglang",
+      "repo": "sgl-project/sglang",
+      "ref": "v0.5.2",
+      "sha": "b0d25e72c401f37b55d689ddbf05b8c583afe854",
+      "commit_date": "2025-09-11T23:09:20Z"
+    },
+    {
+      "name": "nano_vllm",
+      "repo": "GeeeekExplorer/nano-vllm",
+      "ref": "main",
+      "sha": "bb823b3e06983d71485a8e1f23715ebd87d98ef8",
+      "commit_date": "2026-04-26T05:10:12Z"
+    }
+  ],
+  "sources": [
+    {
+      "key": "sg_install",
+      "url": "https://github.com/sgl-project/sglang/blob/v0.5.2/docs/get_started/install.md",
+      "blob_sha": "e2e780e006fb0af4c9d6cd7f3439b59ab48bff7e"
+    },
+    {
+      "key": "sg_blackwell",
+      "url": "https://github.com/sgl-project/sglang/blob/v0.5.2/docs/platforms/blackwell_gpu.md",
+      "blob_sha": "8c433b3f0bed7a3941012f28730dd62e0731a9c2"
+    },
+    {
+      "key": "sg_supported",
+      "url": "https://github.com/sgl-project/sglang/blob/v0.5.2/python/sglang/srt/models/qwen3.py",
+      "blob_sha": "bc5f054d77d47f84ae749b47efeefa160261e528"
+    },
+    {
+      "key": "vllm_supported",
+      "url": "https://github.com/vllm-project/vllm/blob/v0.10.2/vllm/model_executor/models/registry.py",
+      "blob_sha": "7d7654e846e1c2ff5b834633799ac294269d3b6f"
+    },
+    {
+      "key": "deepinfer_readme",
+      "url": "https://github.com/deepseek-ai/DeepInfer/blob/553741557a57df44a46fb3ab72b6aafeaf945337/README.md",
+      "blob_sha": "7143caadd1258f56295e2c7766889478556836b3"
+    },
+    {
+      "key": "deep_examples",
+      "url": "https://github.com/deepseek-ai/DeepInfer/blob/553741557a57df44a46fb3ab72b6aafeaf945337/examples/README.md",
+      "blob_sha": "a9bd750659682d33ef4769240c2e1b4efbf54fde"
+    }
+  ],
+  "deepinfer_commit": "553741557a57df44a46fb3ab72b6aafeaf945337",
+  "notes": {
+    "deepinfer": "Official README lists SM100 / Ascend950, CUDA13, DeepSeek-V4.1-Flash; not the local SM120/CUDA12.8 target.",
+    "sglang_blackwell": "Version v0.5.2 Blackwell documentation is incomplete and refers to building/images; not proof of SM120 compatibility.",
+    "qwen3": "Architecture found in both frozen releases; actual runtime checks remain separate."
+  },
+  "additional_official_pages": [
+    {
+      "reference": "R27",
+      "version": "0.10.2",
+      "url": "https://docs.vllm.ai/en/v0.10.2/configuration/optimization.html",
+      "checked_on": "2026-10-26",
+      "scope": "entry validation only; no benchmark or tuning run"
+    },
+    {
+      "reference": "R27",
+      "version": "0.10.2",
+      "url": "https://docs.vllm.ai/en/v0.10.2/cli/bench/serve.html",
+      "checked_on": "2026-10-26",
+      "scope": "entry validation only; no benchmark or tuning run"
+    }
+  ]
+}

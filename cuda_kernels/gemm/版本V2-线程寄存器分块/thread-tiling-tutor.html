@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Thread 级 Tiling 与寄存器外积复用 · 交互式视觉教学</title>
+<style>
+:root {
+  --bg: #faf9f6; --fg: #2b2a27; --muted: #7a756c; --card: #ffffff; --line: #e5e1d8;
+  --a: #2f6fed; --a-soft: #e8f0fe; --b: #d97706; --b-soft: #fdf1df; --c: #0d9463; --c-soft: #e2f5ec;
+  --reg: #8b5cf6; --reg-soft: #f3e8ff; --warn: #dc2626; --warn-soft: #fdeaea;
+  --code-bg: #f4f2ec; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #191817; --fg: #e8e5de; --muted: #9b958a; --card: #211f1d; --line: #3a3730;
+    --a: #7ba4f5; --a-soft: #1d2c4a; --b: #e8a13d; --b-soft: #3d2e14; --c: #3dba8b; --c-soft: #14332a;
+    --reg: #c084fc; --reg-soft: #2e1a47; --warn: #ef6a6a; --warn-soft: #43191c;
+    --code-bg: #141311;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  line-height: 1.7; font-size: 15px;
+}
+nav {
+  position: sticky; top: 0; z-index: 50; background: var(--bg); border-bottom: 1px solid var(--line);
+  display: flex; gap: 8px; overflow-x: auto; padding: 0 16px;
+}
+nav a {
+  white-space: nowrap; padding: 12px 14px; color: var(--muted); text-decoration: none; font-size: 14px;
+  border-bottom: 2px solid transparent; font-weight: 500;
+}
+nav a:hover { color: var(--fg); }
+nav a.act { color: var(--a); border-bottom-color: var(--a); }
+
+main { max-width: 1100px; margin: 0 auto; padding: 24px 20px 80px; }
+section { margin-top: 50px; }
+h1 { font-size: 28px; margin: 12px 0 6px; }
+h2 { font-size: 22px; border-left: 4px solid var(--a); padding-left: 12px; margin: 0 0 16px; }
+h3 { font-size: 17px; margin: 20px 0 10px; }
+p { margin: 10px 0; }
+.sub { color: var(--muted); font-size: 15px; margin-top: 0; }
+
+.card {
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+  padding: 20px; margin: 16px 0; box-shadow: 0 2px 6px rgba(0,0,0,0.02);
+}
+.tip {
+  border-left: 4px solid var(--c); background: var(--c-soft); border-radius: 0 10px 10px 0;
+  padding: 12px 16px; margin: 14px 0; font-size: 14.5px;
+}
+.warn {
+  border-left: 4px solid var(--warn); background: var(--warn-soft); border-radius: 0 10px 10px 0;
+  padding: 12px 16px; margin: 14px 0; font-size: 14.5px;
+}
+code {
+  font-family: var(--mono); background: var(--code-bg); padding: 2px 6px; border-radius: 5px; font-size: 13.5px;
+}
+pre {
+  font-family: var(--mono); background: var(--code-bg); border: 1px solid var(--line); border-radius: 10px;
+  padding: 14px; overflow-x: auto; font-size: 13px; line-height: 1.6;
+}
+
+.btn {
+  background: var(--card); border: 1.5px solid var(--line); border-radius: 8px; padding: 8px 16px;
+  font-size: 14px; cursor: pointer; color: var(--fg); font-weight: 500; transition: all 0.15s;
+}
+.btn:hover { border-color: var(--a); color: var(--a); }
+.btn.pri { background: var(--a); border-color: var(--a); color: #fff; }
+.btn.pri:hover { opacity: 0.9; }
+.btn.active { background: var(--reg); border-color: var(--reg); color: #fff; }
+
+/* 架构流与层级卡片 */
+.tier-flow {
+  display: flex; gap: 16px; align-items: stretch; justify-content: space-between; flex-wrap: wrap; margin: 20px 0;
+}
+.tier-box {
+  flex: 1; min-width: 220px; background: var(--card); border: 1.5px solid var(--line);
+  border-radius: 10px; padding: 16px; text-align: center; position: relative;
+}
+.tier-box.active { border-color: var(--reg); box-shadow: 0 0 0 2px var(--reg-soft); }
+.tier-tag { font-size: 12px; padding: 2px 8px; border-radius: 4px; display: inline-block; margin-bottom: 8px; font-weight: 600; }
+.t-gmem { background: #fee2e2; color: #991b1b; }
+.t-smem { background: var(--b-soft); color: var(--b); }
+.t-reg { background: var(--reg-soft); color: var(--reg); }
+.t-fma { background: var(--c-soft); color: var(--c); }
+
+/* 交互画布与网格矩阵 */
+.stage-wrap {
+  display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; margin-top: 16px;
+}
+.matrix-pane {
+  background: var(--code-bg); border: 1px solid var(--line); border-radius: 10px; padding: 16px; text-align: center;
+}
+.grid { display: inline-grid; gap: 4px; margin: 8px auto; }
+.cell {
+  width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
+  border-radius: 4px; font-size: 11px; font-family: var(--mono); font-weight: 600;
+  border: 1px solid var(--line); background: var(--card); transition: all 0.2s ease;
+}
+.cell.h-a { background: var(--a); color: white; transform: scale(1.05); }
+.cell.h-b { background: var(--b); color: white; transform: scale(1.05); }
+.cell.h-acc { background: var(--c); color: white; }
+.cell.h-cur { background: var(--reg); color: white; font-weight: bold; transform: scale(1.1); box-shadow: 0 0 8px var(--reg); }
+.cell.dim { opacity: 0.35; }
+
+/* 仪表盘统计面板 */
+.stats-bar {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin: 16px 0;
+}
+.stat-card {
+  background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px; text-align: center;
+}
+.stat-val { font-size: 20px; font-weight: 700; font-family: var(--mono); margin-top: 4px; }
+
+/* 计算器表单与进度条 */
+.slider-group { margin: 14px 0; }
+.slider-label { display: flex; justify-content: space-between; font-size: 14px; font-weight: 500; margin-bottom: 6px; }
+input[type=range] { width: 100%; accent-color: var(--a); }
+.bar-track { height: 12px; background: var(--line); border-radius: 6px; overflow: hidden; margin-top: 6px; }
+.bar-fill { height: 100%; width: 0%; background: var(--c); transition: width 0.3s, background-color 0.3s; }
+</style>
+</head>
+<body>
+
+<nav>
+  <a href="#intro" class="act">章节导览</a>
+  <a href="#tiers">三级数据搬运链</a>
+  <a href="#anim">内积 vs 外积动态模拟</a>
+  <a href="#math">算术强度与极值推导</a>
+  <a href="#budget">寄存器预算模拟器</a>
+  <a href="#code">源码对照与领读</a>
+</nav>
+
+<main>
+  <!-- 标题与导读 -->
+  <section id="intro">
+    <h1>Thread 级 Tiling 优化：寄存器级数据复用</h1>
+    <p class="sub">CUDA GEMM 算子性能优化 · V2 线程寄存器分块深入交互教程</p>
+
+    <div class="card">
+      <h3>💡 这一章解决什么问题？</h3>
+      <p>在上一版（V1 线程块分块）中，我们将大矩阵从显存搬到了片上共享内存（Shared Memory）。但是，<strong>每个线程每次做乘加运算时，依然频繁去读取共享内存</strong>！当 256 个线程并发高频访问共享内存时，会撞上 <code>MIO Throttle Stall</code>（内存输入输出节流停顿），共享内存成为新的性能瓶颈。</p>
+      <p><strong>核心解决思路</strong>：将数据进一步下沉搬运到 GPU 上最快、私有的<strong>物理寄存器（Register）</strong>中，采用<strong>外积（Outer Product）分解</strong>，以“一次读取、多次复用”将共享内存访问开销压缩到原本的 1/4！</p>
+    </div>
+  </section>
+
+  <!-- 三级数据搬运链 -->
+  <section id="tiers">
+    <h2>1. 三级存储层级与搬运流</h2>
+    <p>GPU 计算的本质是分层搬运。Thread 级 Tiling 将数据搬运从二级推进到了三级：</p>
+    
+    <div class="tier-flow">
+      <div class="tier-box">
+        <span class="tier-tag t-gmem">Global Memory</span>
+        <h4>全局显存</h4>
+        <p style="font-size:13px;color:var(--muted)">延迟：400~800 周期<br>容量：16~80 GB</p>
+        <p style="font-size:13px">Block 协作切分搬运<br><code>BM×BK, BK×BN</code></p>
+      </div>
+      <div style="align-self:center;font-size:20px;color:var(--muted)">➔</div>
+      <div class="tier-box">
+        <span class="tier-tag t-smem">Shared Memory</span>
+        <h4>片上共享内存</h4>
+        <p style="font-size:13px;color:var(--muted)">延迟：20~40 周期<br>容量：48~164 KB/SM</p>
+        <p style="font-size:13px">Thread 提取片段<br><code>TM 个 A + TN 个 B</code></p>
+      </div>
+      <div style="align-self:center;font-size:20px;color:var(--muted)">➔</div>
+      <div class="tier-box active">
+        <span class="tier-tag t-reg">Registers</span>
+        <h4>私有物理寄存器</h4>
+        <p style="font-size:13px;color:var(--muted)">延迟：0 周期 (单拍)<br>容量：256 寄存器/线程</p>
+        <p style="font-size:13px">外积两两展开<br><code>TM × TN 次 FMA</code></p>
+      </div>
+      <div style="align-self:center;font-size:20px;color:var(--muted)">➔</div>
+      <div class="tier-box">
+        <span class="tier-tag t-fma">ALU FMA</span>
+        <h4>硬件计算单元</h4>
+        <p style="font-size:13px;color:var(--muted)">吞吐极高<br>流水线满载运算</p>
+        <p style="font-size:13px">累加保存于<br><code>c_frag[TM][TN]</code></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 动态模拟器 -->
+  <section id="anim">
+    <h2>2. 内积（Inner Product）vs 外积（Outer Product）动态对比</h2>
+    <p>点击切换模式，观察从 Shared Memory 到 Register 的读取行为与计算复用差异：</p>
+
+    <div class="card">
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px;">
+        <button class="btn pri" id="btnModeOuter" onclick="setMode('outer')">✨ 外积分解（V2 优化推荐）</button>
+        <button class="btn" id="btnModeInner" onclick="setMode('inner')">❌ 传统内积（V1 频繁访问）</button>
+        <div style="border-left:1px solid var(--line);height:24px;margin:0 4px;"></div>
+        <button class="btn" onclick="stepSim()">单步执行 (Step)</button>
+        <button class="btn" id="btnPlay" onclick="togglePlay()">自动播放</button>
+        <button class="btn" onclick="resetSim()">重置</button>
+      </div>
+
+      <!-- 实时仪表盘 -->
+      <div class="stats-bar">
+        <div class="stat-card">
+          <div style="font-size:12px;color:var(--muted)">当前模式</div>
+          <div class="stat-val" id="dispMode" style="color:var(--reg)">外积 (Outer)</div>
+        </div>
+        <div class="stat-card">
+          <div style="font-size:12px;color:var(--muted)">Smem 读入浮点数</div>
+          <div class="stat-val" id="dispReadFloats" style="color:var(--b)">0</div>
+        </div>
+        <div class="stat-card">
+          <div style="font-size:12px;color:var(--muted)">驱动 FMA 乘加次数</div>
+          <div class="stat-val" id="dispFmaCount" style="color:var(--c)">0</div>
+        </div>
+        <div class="stat-card">
+          <div style="font-size:12px;color:var(--muted)">瞬时数据复用比</div>
+          <div class="stat-val" id="dispReuseRatio" style="color:var(--a)">-</div>
+        </div>
+        <div class="stat-card">
+          <div style="font-size:12px;color:var(--muted)">MIO 拥堵状态</div>
+          <div class="stat-val" id="dispStall" style="color:var(--c)">通畅 (No Stall)</div>
+        </div>
+      </div>
+
+      <!-- 矩阵视觉舞台 -->
+      <div class="stage-wrap">
+        <!-- As 片段 -->
+        <div class="matrix-pane">
+          <div style="font-size:13px;font-weight:600;color:var(--a);margin-bottom:6px;">
+            Shared As [TM=4, K=4]
+          </div>
+          <div id="gridAs" class="grid" style="grid-template-columns: repeat(4, 32px);"></div>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px;">A 列向量片段</div>
+        </div>
+
+        <div style="align-self:center;font-size:24px;color:var(--muted);font-weight:bold;">×</div>
+
+        <!-- Bs 片段 -->
+        <div class="matrix-pane">
+          <div style="font-size:13px;font-weight:600;color:var(--b);margin-bottom:6px;">
+            Shared Bs [K=4, TN=4]
+          </div>
+          <div id="gridBs" class="grid" style="grid-template-columns: repeat(4, 32px);"></div>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px;">B 行向量片段</div>
+        </div>
+
+        <div style="align-self:center;font-size:24px;color:var(--muted);font-weight:bold;">➔</div>
+
+        <!-- 私有寄存器 c_frag 累加矩阵 -->
+        <div class="matrix-pane" style="background:var(--reg-soft);border-color:var(--reg);">
+          <div style="font-size:13px;font-weight:600;color:var(--reg);margin-bottom:6px;">
+            Register 累加器 c_frag [4×4]
+          </div>
+          <div id="gridC" class="grid" style="grid-template-columns: repeat(4, 32px);"></div>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px;">线程私有 16 个输出小计</div>
+        </div>
+      </div>
+
+      <div id="stepExplanation" class="tip" style="margin-top:16px;">
+        点击“单步执行”查看每一步的数据流向与寄存器更新。
+      </div>
+    </div>
+  </section>
+
+  <!-- 数学推导与算术强度 -->
+  <section id="math">
+    <h2>3. 算术强度与均值不等式推导</h2>
+    <div class="card">
+      <p>设单个线程在寄存器中负责维护一个 <code>TM × TN</code> 的输出矩阵：</p>
+      <ul>
+        <li><strong>访存量（从 Shared Memory 加载到寄存器）</strong>：在每一步 $k$ 迭代中，只需加载 $A$ 的 $TM$ 个元素和 $B$ 的 $TN$ 个元素，总读取字节数 = $4 \times (TM + TN)$ 字节。</li>
+        <li><strong>计算量（在寄存器中做外积）</strong>：产生 $TM \times TN$ 次独立的 FMA（Fused Multiply-Add）运算，总浮点运算数 = $2 \times TM \times TN$ FLOPs。</li>
+      </ul>
+      <p>两者的比值即为算术强度（Arithmetic Intensity）：</p>
+      <pre>算术强度 = (2 × TM × TN) / (4 × (TM + TN)) = 1 / [ 2 × ( 1/TM + 1/TN ) ]</pre>
+      <p>由<strong>算术-几何平均值不等式（AM-GM Inequality）</strong>：</p>
+      <pre>1/TM + 1/TN ≥ 2 × √(1 / (TM × TN))
+当且仅当 TM = TN 时取得等号，此时算术强度达到理论最大值：
+最大算术强度 = TM / 4  (FLOPs/Byte)</pre>
+      <div class="tip">
+        <strong>结论</strong>：为了让算力与带宽的利用率最高，寄存器分块必须选择<strong>正方形分块（TM = TN）</strong>！
+      </div>
+    </div>
+  </section>
+
+  <!-- 寄存器预算模拟器 -->
+  <section id="budget">
+    <h2>4. 寄存器预算（Register Budget）交互计算器</h2>
+    <p>拖动滑块调节单线程分块大小，观察寄存器占用与 SM 占用率（Occupancy）的变化：</p>
+
+    <div class="card">
+      <div class="slider-group">
+        <div class="slider-label">
+          <span>TM（行向分块）: <strong id="valTM" style="color:var(--a)">8</strong></span>
+          <span style="color:var(--muted)">推荐值：4 或 8</span>
+        </div>
+        <input type="range" id="rangeTM" min="2" max="16" step="2" value="8" oninput="calcBudget()">
+      </div>
+
+      <div class="slider-group">
+        <div class="slider-label">
+          <span>TN（列向分块）: <strong id="valTN" style="color:var(--b)">8</strong></span>
+          <span style="color:var(--muted)">推荐值：4 或 8</span>
+        </div>
+        <input type="range" id="rangeTN" min="2" max="16" step="2" value="8" oninput="calcBudget()">
+      </div>
+
+      <div class="stats-bar" style="margin-top:20px;">
+        <div class="stat-card">
+          <div style="font-size:12px;color:var(--muted)">累加器 c_frag 占用</div>
+          <div class="stat-val" id="statCfrag" style="color:var(--reg)">64</div>
+        </div>
+        <div class="stat-card">
+          <div style="font-size:12px;color:var(--muted)">片段 a_frag + b_frag</div>
+          <div class="stat-val" id="statFrags" style="color:var(--a)">16</div>
+        </div>
+        <div class="stat-card">
+          <div style="font-size:12px;color:var(--muted)">单线程预估寄存器</div>
+          <div class="stat-val" id="statTotalReg">110</div>
+        </div>
+        <div class="stat-card">
+          <div style="font-size:12px;color:var(--muted)">SM 理论活跃 Block</div>
+          <div class="stat-val" id="statBlocks" style="color:var(--c)">2</div>
+        </div>
+        <div class="stat-card">
+          <div style="font-size:12px;color:var(--muted)">硬件 Occupancy</div>
+          <div class="stat-val" id="statOcc">25%</div>
+        </div>
+      </div>
+
+      <div style="margin-top:16px;">
+        <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--muted)">
+          <span>寄存器消耗警戒线（上限 255 个/线程）</span>
+          <span id="statRegPercent">43%</span>
+        </div>
+        <div class="bar-track">
+          <div id="barReg" class="bar-fill" style="width:43%"></div>
+        </div>
+      </div>
+
+      <div id="budgetWarning" class="tip" style="margin-top:16px;">
+        当前配置处于平衡甜点区：虽然 25% 占用率看似不高，但单线程具备 64 条独立的 FMA 指令链，可利用极高的指令级并行度（ILP）完全掩盖流水线延迟！
+      </div>
+    </div>
+  </section>
+
+  <!-- 代码与对照 -->
+  <section id="code">
+    <h2>5. 网站标准代码与本地实现领读</h2>
+    <div class="card">
+      <h3>核心外积循环实现（AIInfraGuide 4.1 §5.3）：</h3>
+      <pre><code>// 沿公共 K 维度每次切分 BK 个点
+for (int bk = 0; bk < K; bk += BK) {
+    // 1. 协同加载当前 Tile 到 Shared Memory
+    load_tile_A(A, As, by, bk, tid, M, K);
+    load_tile_B(B, Bs, bx, bk, tid, K, N);
+    __syncthreads();
+
+    // 2. 核心外积计算：K 循环在最外层！
+    for (int k = 0; k < BK; k++) {
+        // (a) 一次性从 Smem 加载 TM 个 A 到私有寄存器
+        for (int i = 0; i < TM; i++)
+            a_frag[i] = As[thread_row + i][k];
+
+        // (b) 一次性从 Smem 加载 TN 个 B 到私有寄存器
+        for (int j = 0; j < TN; j++)
+            b_frag[j] = Bs[k][thread_col + j];
+
+        // (c) 在寄存器内执行 TM×TN 次无锁 FMA 外积展开
+        for (int i = 0; i < TM; i++)
+            for (int j = 0; j < TN; j++)
+                c_frag[i][j] += a_frag[i] * b_frag[j];
+    }
+    __syncthreads();
+}</code></pre>
+      
+      <div class="tip">
+        <strong>对比本地工程实现（gemm_2）</strong>：
+        本地仓库采用了教学稳健型的 <code>TM=4, TN=4</code>，并在 <code>gemm.cuh</code> 中进一步引入了 <code>float ar[2][4], br[2][4]</code> 两重交替寄存器双缓冲（在计算当前步 $k$ 时，提前异步预读下一步 $k+1$ 的数据），使得访存与计算进一步深度重叠。
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+// 状态与数据模拟
+let currentMode = 'outer'; // 'outer' | 'inner'
+let simStep = 0;
+let isPlaying = false;
+let playInterval = null;
+
+const AsData = [
+  [1, 2, 1, 3],
+  [2, 1, 3, 2],
+  [3, 4, 1, 2],
+  [1, 1, 2, 4]
+];
+
+const BsData = [
+  [2, 1, 3, 2],
+  [1, 3, 2, 1],
+  [3, 2, 1, 4],
+  [2, 4, 1, 3]
+];
+
+let cFrag = Array(4).fill(0).map(() => Array(4).fill(0));
+let readFloatsTotal = 0;
+let fmaTotal = 0;
+
+function initGrids() {
+  const gA = document.getElementById('gridAs');
+  const gB = document.getElementById('gridBs');
+  const gC = document.getElementById('gridC');
+
+  gA.innerHTML = ''; gB.innerHTML = ''; gC.innerHTML = '';
+
+  for (let r = 0; r < 4; r++) {
+    for (let c = 0; c < 4; c++) {
+      const cellA = document.createElement('div');
+      cellA.className = 'cell'; cellA.id = `a-${r}-${c}`;
+      cellA.innerText = AsData[r][c];
+      gA.appendChild(cellA);
+
+      const cellB = document.createElement('div');
+      cellB.className = 'cell'; cellB.id = `b-${r}-${c}`;
+      cellB.innerText = BsData[r][c];
+      gB.appendChild(cellB);
+
+      const cellC = document.createElement('div');
+      cellC.className = 'cell'; cellC.id = `c-${r}-${c}`;
+      cellC.innerText = cFrag[r][c];
+      gC.appendChild(cellC);
+    }
+  }
+}
+
+function setMode(mode) {
+  currentMode = mode;
+  document.getElementById('btnModeOuter').className = (mode === 'outer' ? 'btn pri' : 'btn');
+  document.getElementById('btnModeInner').className = (mode === 'inner' ? 'btn pri' : 'btn');
+  document.getElementById('dispMode').innerText = (mode === 'outer' ? '外积 (Outer)' : '内积 (Inner)');
+  document.getElementById('dispMode').style.color = (mode === 'outer' ? 'var(--reg)' : 'var(--warn)');
+  resetSim();
+}
+
+function resetSim() {
+  if (isPlaying) togglePlay();
+  simStep = 0;
+  readFloatsTotal = 0;
+  fmaTotal = 0;
+  cFrag = Array(4).fill(0).map(() => Array(4).fill(0));
+  initGrids();
+  updateStats();
+  document.getElementById('stepExplanation').innerText = '模拟已重置。点击“单步执行”开始演示。';
+  document.getElementById('dispStall').innerText = '通畅 (No Stall)';
+  document.getElementById('dispStall').style.color = 'var(--c)';
+}
+
+function stepSim() {
+  clearHighlights();
+
+  if (currentMode === 'outer') {
+    // 外积模拟：每一步步进 k (0..3)，一次提取整列 A 和整行 B
+    const k = simStep % 4;
+    const round = Math.floor(simStep / 4);
+
+    // 1. 高亮 As 的第 k 列
+    for (let r = 0; r < 4; r++) {
+      const el = document.getElementById(`a-${r}-${k}`);
+      if (el) el.classList.add('h-a');
+    }
+
+    // 2. 高亮 Bs 的第 k 行
+    for (let c = 0; c < 4; c++) {
+      const el = document.getElementById(`b-${k}-${c}`);
+      if (el) el.classList.add('h-b');
+    }
+
+    // 3. 一次读取 4 个 A 和 4 个 B，更新全部 16 个输出格子
+    readFloatsTotal += 8;
+    fmaTotal += 16;
+
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        cFrag[r][c] += AsData[r][k] * BsData[k][c];
+        const el = document.getElementById(`c-${r}-${c}`);
+        if (el) {
+          el.innerText = cFrag[r][c];
+          el.classList.add('h-acc');
+        }
+      }
+    }
+
+    document.getElementById('stepExplanation').innerHTML = 
+      `<strong>第 ${simStep + 1} 步（k = ${k}）</strong>：从 Shared Memory 仅读取 <strong>4 个 A + 4 个 B = 8 个数</strong>到寄存器 <code>a_frag</code> 与 <code>b_frag</code>。在寄存器内部两两相乘，<strong>一次性点亮并更新全部 16 个输出累加器</strong>！`;
+
+    document.getElementById('dispStall').innerText = '通畅 (No Stall)';
+    document.getElementById('dispStall').style.color = 'var(--c)';
+
+    simStep++;
+  } else {
+    // 传统内积模拟：每次更新一个具体的 (r, c)
+    const totalCells = 16;
+    const curIdx = simStep % totalCells;
+    const r = Math.floor(curIdx / 4);
+    const c = curIdx % 4;
+    const k = Math.floor(simStep / 16) % 4;
+
+    // 高亮 As[r][k] 和 Bs[k][c]
+    const elA = document.getElementById(`a-${r}-${k}`);
+    const elB = document.getElementById(`b-${k}-${c}`);
+    if (elA) elA.classList.add('h-a');
+    if (elB) elB.classList.add('h-b');
+
+    // 每次更新单一格子
+    readFloatsTotal += 2;
+    fmaTotal += 1;
+    cFrag[r][c] += AsData[r][k] * BsData[k][c];
+    const elC = document.getElementById(`c-${r}-${c}`);
+    if (elC) {
+      elC.innerText = cFrag[r][c];
+      elC.classList.add('h-cur');
+    }
+
+    document.getElementById('stepExplanation').innerHTML = 
+      `<strong>第 ${simStep + 1} 步（计算输出 c[${r}][${c}] 的分量）</strong>：每次只为了算 1 个格子，必须从 Shared Memory 读 1 个 A 和 1 个 B。<span style="color:var(--warn);font-weight:600">频繁访问导致共享内存流水线拥堵！</span>`;
+
+    document.getElementById('dispStall').innerText = '⚠️ MIO Throttle Stall!';
+    document.getElementById('dispStall').style.color = 'var(--warn)';
+
+    simStep++;
+  }
+
+  updateStats();
+}
+
+function clearHighlights() {
+  document.querySelectorAll('.cell').forEach(el => {
+    el.classList.remove('h-a', 'h-b', 'h-acc', 'h-cur');
+  });
+}
+
+function updateStats() {
+  document.getElementById('dispReadFloats').innerText = readFloatsTotal;
+  document.getElementById('dispFmaCount').innerText = fmaTotal;
+  if (readFloatsTotal > 0) {
+    const ratio = (fmaTotal / (readFloatsTotal / 2)).toFixed(2);
+    document.getElementById('dispReuseRatio').innerText = ratio + 'x';
+  } else {
+    document.getElementById('dispReuseRatio').innerText = '-';
+  }
+}
+
+function togglePlay() {
+  const btn = document.getElementById('btnPlay');
+  if (isPlaying) {
+    clearInterval(playInterval);
+    isPlaying = false;
+    btn.innerText = '自动播放';
+    btn.className = 'btn';
+  } else {
+    isPlaying = true;
+    btn.innerText = '暂停播放';
+    btn.className = 'btn pri';
+    playInterval = setInterval(stepSim, currentMode === 'outer' ? 1200 : 300);
+  }
+}
+
+function calcBudget() {
+  const tm = parseInt(document.getElementById('rangeTM').value);
+  const tn = parseInt(document.getElementById('rangeTN').value);
+
+  document.getElementById('valTM').innerText = tm;
+  document.getElementById('valTN').innerText = tn;
+
+  const cRegs = tm * tn;
+  const abRegs = tm + tn;
+  const overhead = 32; // 索引与中间临时寄存器
+  const totalRegs = cRegs + abRegs + overhead;
+
+  document.getElementById('statCfrag').innerText = cRegs;
+  document.getElementById('statFrags').innerText = abRegs;
+  document.getElementById('statTotalReg').innerText = totalRegs;
+
+  const maxRegsPerThread = 255;
+  const percent = Math.min(100, Math.round((totalRegs / maxRegsPerThread) * 100));
+  const bar = document.getElementById('barReg');
+  bar.style.width = percent + '%';
+  document.getElementById('statRegPercent').innerText = percent + '% (' + totalRegs + ' / 255)';
+
+  const warnBox = document.getElementById('budgetWarning');
+
+  if (totalRegs > 255) {
+    bar.style.backgroundColor = 'var(--warn)';
+    document.getElementById('statBlocks').innerText = '0 (溢出)';
+    document.getElementById('statOcc').innerText = '0%';
+    warnBox.className = 'warn';
+    warnBox.innerHTML = `<strong>💥 严重寄存器溢出（Register Spill）！</strong><br>单线程预估需要 ${totalRegs} 个寄存器，超过硬件物理上限（255）。编译器将被迫转储到慢速的 Local Memory（全局显存），导致性能雪崩！`;
+  } else if (totalRegs > 140) {
+    bar.style.backgroundColor = 'var(--b)';
+    document.getElementById('statBlocks').innerText = '1';
+    document.getElementById('statOcc').innerText = '12.5%';
+    warnBox.className = 'warn';
+    warnBox.innerHTML = `<strong>⚠️ 寄存器压力较高</strong>：单线程占用 ${totalRegs} 个寄存器，每个 SM 只能驻留 1 个 Block，硬件占用率降至 12.5%，需确保极高的 ILP 才能掩盖延迟。`;
+  } else {
+    bar.style.backgroundColor = 'var(--c)';
+    const blocks = Math.floor(65536 / (256 * totalRegs));
+    document.getElementById('statBlocks').innerText = blocks;
+    document.getElementById('statOcc').innerText = (blocks * 256 / 2048 * 100).toFixed(1) + '%';
+    warnBox.className = 'tip';
+    warnBox.innerHTML = `<strong>✅ 优良的参数平衡区</strong>：单线程占用 ${totalRegs} 个寄存器，SM 可容纳 ${blocks} 个活跃 Block，每个线程具备独立的 FMA 计算链，完全消除 MIO Throttle Stall。`;
+  }
+}
+
+// 初始化
+window.addEventListener('DOMContentLoaded', () => {
+  initGrids();
+  calcBudget();
+});
+</script>
+
+</body>
+</html>

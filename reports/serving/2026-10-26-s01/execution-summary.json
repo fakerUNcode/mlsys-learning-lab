@@ -1,0 +1,75 @@
+{
+  "final_runs": [
+    {
+      "name": "vllm_install",
+      "exit_code": 0,
+      "log": "vllm-install-attempt5.log"
+    },
+    {
+      "name": "sglang_install",
+      "exit_code": 0,
+      "log": "sglang-install-attempt6.log"
+    },
+    {
+      "name": "device_probe",
+      "exit_code": 0,
+      "log": "device.log"
+    },
+    {
+      "name": "vllm_dependency_check",
+      "exit_code": 0,
+      "log": "vllm-pip-check.log"
+    },
+    {
+      "name": "sglang_dependency_check",
+      "exit_code": 0,
+      "log": "sglang-pip-check.log"
+    },
+    {
+      "name": "freeze_corrected",
+      "exit_code": 0,
+      "log": "freeze-attempt2.log"
+    },
+    {
+      "name": "vllm_load_generate_exit",
+      "exit_code": 0,
+      "log": "vllm-smoke-attempt1.log"
+    },
+    {
+      "name": "sglang_runtime_kernel",
+      "exit_code": 0,
+      "log": "sglang-runtime-check-attempt2.log"
+    },
+    {
+      "name": "sglang_cli_help",
+      "exit_code": 0,
+      "log": "sglang-help-attempt1.log"
+    },
+    {
+      "name": "sglang_callback_repro",
+      "exit_code": 0,
+      "log": "sglang-cutlass-exit-repro.log"
+    },
+    {
+      "name": "reject_model_hash",
+      "exit_code": 1,
+      "log": "vllm-reject-model.log"
+    },
+    {
+      "name": "reject_dependency_version",
+      "exit_code": 1,
+      "log": "vllm-reject-dependency.log"
+    },
+    {
+      "name": "reject_existing_output",
+      "exit_code": 1,
+      "log": "vllm-reject-overwrite.log"
+    }
+  ],
+  "notes": [
+    "Negative checks require exit code 1 and their expected error text.",
+    "SGLang callback error is printed at interpreter exit despite exit code 0.",
+    "Earlier download/build attempts include intentional SIGINT exit 130, incomplete-environment preflight exit 1, initial metadata-check exit 1 and unsupported installer argument exit 2 inside its parent exit 1.",
+    "Source and documentation whitespace checks passed with original raw logs excluded; raw tool log trailing spaces are preserved."
+  ]
+}

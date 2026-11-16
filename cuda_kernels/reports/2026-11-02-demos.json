@@ -1,0 +1,581 @@
+{
+  "status": "passed",
+  "checks": 41,
+  "library_sha256": "f74c9fc37f864e1f5ce2771caf8e144dd41bed49c1e32332e860c507cca55ae5",
+  "records": [
+    {
+      "directory": "reduce/版本V0-朴素并行规约",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "reduce",
+        "--version",
+        "0"
+      ],
+      "returncode": 0,
+      "stdout": "x= [1. 2. 3. 4. 5. 6. 7. 8.]\noutput= [36.] device_ms= [0.43215999007225037]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "reduce/版本V1-连续线程映射",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "reduce",
+        "--version",
+        "1"
+      ],
+      "returncode": 0,
+      "stdout": "x= [1. 2. 3. 4. 5. 6. 7. 8.]\noutput= [36.] device_ms= [0.3726080060005188]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "reduce/版本V2-顺序共享规约",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "reduce",
+        "--version",
+        "2"
+      ],
+      "returncode": 0,
+      "stdout": "x= [1. 2. 3. 4. 5. 6. 7. 8.]\noutput= [36.] device_ms= [0.5293440222740173]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "reduce/版本V3-双元素加载",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "reduce",
+        "--version",
+        "3"
+      ],
+      "returncode": 0,
+      "stdout": "x= [1. 2. 3. 4. 5. 6. 7. 8.]\noutput= [36.] device_ms= [0.42163199186325073]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "reduce/版本V4-末线程束展开",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "reduce",
+        "--version",
+        "4"
+      ],
+      "returncode": 0,
+      "stdout": "x= [1. 2. 3. 4. 5. 6. 7. 8.]\noutput= [36.] device_ms= [0.5759360194206238]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "reduce/版本V5-编译期展开",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "reduce",
+        "--version",
+        "5"
+      ],
+      "returncode": 0,
+      "stdout": "x= [1. 2. 3. 4. 5. 6. 7. 8.]\noutput= [36.] device_ms= [0.4383679926395416]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "reduce/版本V6-线程束寄存器交换",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "reduce",
+        "--version",
+        "6"
+      ],
+      "returncode": 0,
+      "stdout": "x= [1. 2. 3. 4. 5. 6. 7. 8.]\noutput= [36.] device_ms= [0.4073919951915741]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "reduce/版本V7-向量化跨步循环",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "reduce",
+        "--version",
+        "7"
+      ],
+      "returncode": 0,
+      "stdout": "x= [1. 2. 3. 4. 5. 6. 7. 8.]\noutput= [36.] device_ms= [0.5042880177497864]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "gemm/版本V0-朴素矩阵乘法",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "gemm",
+        "--version",
+        "0"
+      ],
+      "returncode": 0,
+      "stdout": "A= [[1. 2. 3.]\n [4. 5. 6.]] B= [[1. 0.]\n [0. 1.]\n [1. 1.]]\noutput= [[ 4.  5.]\n [10. 11.]] device_ms= [0.40649598836898804]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "gemm/版本V1-线程块分块",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "gemm",
+        "--version",
+        "1"
+      ],
+      "returncode": 0,
+      "stdout": "A= [[1. 2. 3.]\n [4. 5. 6.]] B= [[1. 0.]\n [0. 1.]\n [1. 1.]]\noutput= [[ 4.  5.]\n [10. 11.]] device_ms= [0.43958398699760437]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "gemm/版本V2-线程寄存器分块",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "gemm",
+        "--version",
+        "2"
+      ],
+      "returncode": 0,
+      "stdout": "A= [[1. 2. 3.]\n [4. 5. 6.]] B= [[1. 0.]\n [0. 1.]\n [1. 1.]]\noutput= [[ 4.  5.]\n [10. 11.]] device_ms= [0.41417598724365234]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "gemm/版本V3-线程束分块",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "gemm",
+        "--version",
+        "3"
+      ],
+      "returncode": 0,
+      "stdout": "A= [[1. 2. 3.]\n [4. 5. 6.]] B= [[1. 0.]\n [0. 1.]\n [1. 1.]]\noutput= [[ 4.  5.]\n [10. 11.]] device_ms= [0.3648639917373657]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "gemm/版本V4-向量化访存",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "gemm",
+        "--version",
+        "4"
+      ],
+      "returncode": 0,
+      "stdout": "A= [[1. 2. 3.]\n [4. 5. 6.]] B= [[1. 0.]\n [0. 1.]\n [1. 1.]]\noutput= [[ 4.  5.]\n [10. 11.]] device_ms= [0.37113600969314575]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "gemm/版本V5-共享内存补齐",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "gemm",
+        "--version",
+        "5"
+      ],
+      "returncode": 0,
+      "stdout": "A= [[1. 2. 3.]\n [4. 5. 6.]] B= [[1. 0.]\n [0. 1.]\n [1. 1.]]\noutput= [[ 4.  5.]\n [10. 11.]] device_ms= [0.36956799030303955]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "gemm/版本V6-双缓冲流水线",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "gemm",
+        "--version",
+        "6"
+      ],
+      "returncode": 0,
+      "stdout": "A= [[1. 2. 3.]\n [4. 5. 6.]] B= [[1. 0.]\n [0. 1.]\n [1. 1.]]\noutput= [[ 4.  5.]\n [10. 11.]] device_ms= [0.393312007188797]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "gemm/版本V7-异步拷贝流水线",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "gemm",
+        "--version",
+        "7"
+      ],
+      "returncode": 0,
+      "stdout": "A= [[1. 2. 3.]\n [4. 5. 6.]] B= [[1. 0.]\n [0. 1.]\n [1. 1.]]\noutput= [[ 4.  5.]\n [10. 11.]] device_ms= [0.38147199153900146]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "gemm/版本V8-cuBLAS对照",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "gemm",
+        "--version",
+        "8"
+      ],
+      "returncode": 0,
+      "stdout": "A= [[1. 2. 3.]\n [4. 5. 6.]] B= [[1. 0.]\n [0. 1.]\n [1. 1.]]\noutput= [[ 4.  5.]\n [10. 11.]] device_ms= [53.66556930541992]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "softmax/版本V0-单线程稳定实现",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "softmax",
+        "--version",
+        "0"
+      ],
+      "returncode": 0,
+      "stdout": "x= [[1000. 1001. 1002.]]\noutput= [[0.09003057 0.24472848 0.6652409 ]] device_ms= [0.34409600496292114]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "softmax/版本V1-共享内存三遍扫描",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "softmax",
+        "--version",
+        "1"
+      ],
+      "returncode": 0,
+      "stdout": "x= [[1000. 1001. 1002.]]\noutput= [[0.09003057 0.24472848 0.6652409 ]] device_ms= [0.3506239950656891]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "softmax/版本V2-线程束交换规约",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "softmax",
+        "--version",
+        "2"
+      ],
+      "returncode": 0,
+      "stdout": "x= [[1000. 1001. 1002.]]\noutput= [[0.09003057 0.24472848 0.6652409 ]] device_ms= [0.3712640106678009]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "softmax/版本V3-向量化加载",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "softmax",
+        "--version",
+        "3"
+      ],
+      "returncode": 0,
+      "stdout": "x= [[1000. 1001. 1002.]]\noutput= [[0.09003057 0.24472848 0.6652409 ]] device_ms= [0.40915200114250183]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "softmax/版本V4-共享缓存两遍扫描",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "softmax",
+        "--version",
+        "4"
+      ],
+      "returncode": 0,
+      "stdout": "x= [[1000. 1001. 1002.]]\noutput= [[0.09003057 0.24472848 0.6652409 ]] device_ms= [0.4527359902858734]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "online/版本V0-单线程在线递推",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "online",
+        "--version",
+        "0"
+      ],
+      "returncode": 0,
+      "stdout": "x= [[1000. 1001. 1002.]]\noutput= [[0.09003057 0.24472848 0.6652409 ]] device_ms= [0.4716159999370575]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "online/版本V1-并行状态合并",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "online",
+        "--version",
+        "1"
+      ],
+      "returncode": 0,
+      "stdout": "x= [[1000. 1001. 1002.]]\noutput= [[0.09003057 0.24472848 0.6652409 ]] device_ms= [0.4031359851360321]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "online/版本V2-向量化在线递推",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "online",
+        "--version",
+        "2"
+      ],
+      "returncode": 0,
+      "stdout": "x= [[1000. 1001. 1002.]]\noutput= [[0.09003057 0.24472848 0.6652409 ]] device_ms= [0.4493440091609955]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "online/版本V3-寄存器缓存",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "online",
+        "--version",
+        "3"
+      ],
+      "returncode": 0,
+      "stdout": "x= [[1000. 1001. 1002.]]\noutput= [[0.09003057 0.24472848 0.6652409 ]] device_ms= [0.4349760115146637]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "online/版本V4-多行跨步循环",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "online",
+        "--version",
+        "4"
+      ],
+      "returncode": 0,
+      "stdout": "x= [[1000. 1001. 1002.]]\noutput= [[0.09003057 0.24472848 0.6652409 ]] device_ms= [0.5474240183830261]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "fusion/版本V0-偏置激活分离",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "fusion",
+        "--version",
+        "0"
+      ],
+      "returncode": 0,
+      "stdout": "x= [[-2.  1.  3.]] gamma= [1. 1. 1.] bias/beta= [ 1. -3.  0.]\noutput= [[0. 0. 3.]] device_ms= [0.41814398765563965]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "fusion/版本V1-偏置激活融合",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "fusion",
+        "--version",
+        "1"
+      ],
+      "returncode": 0,
+      "stdout": "x= [[-2.  1.  3.]] gamma= [1. 1. 1.] bias/beta= [ 1. -3.  0.]\noutput= [[0. 0. 3.]] device_ms= [0.45289599895477295]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "fusion/版本V2-偏置高斯激活分离",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "fusion",
+        "--version",
+        "2"
+      ],
+      "returncode": 0,
+      "stdout": "x= [[-2.  1.  3.]] gamma= [1. 1. 1.] bias/beta= [ 1. -3.  0.]\noutput= [[-0.15865526 -0.04550028  2.9959502 ]] device_ms= [0.4206080138683319]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "fusion/版本V3-偏置高斯激活融合",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "fusion",
+        "--version",
+        "3"
+      ],
+      "returncode": 0,
+      "stdout": "x= [[-2.  1.  3.]] gamma= [1. 1. 1.] bias/beta= [ 1. -3.  0.]\noutput= [[-0.15865526 -0.04550028  2.9959502 ]] device_ms= [0.3405759930610657]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "fusion/版本V4-层归一化丢弃分离",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "fusion",
+        "--version",
+        "4"
+      ],
+      "returncode": 0,
+      "stdout": "x= [[-2.  1.  3.]] gamma= [1. 1. 1.] bias/beta= [ 1. -3.  0.]\noutput= [[-0.39702654 -3.783705    1.5140648 ]] device_ms= [0.4749760031700134]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "fusion/版本V5-层归一化丢弃融合",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "fusion",
+        "--version",
+        "5"
+      ],
+      "returncode": 0,
+      "stdout": "x= [[-2.  1.  3.]] gamma= [1. 1. 1.] bias/beta= [ 1. -3.  0.]\noutput= [[-0.39702654 -3.783705    1.5140648 ]] device_ms= [0.4867840111255646]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "fusion/版本V6-缩放归一化分离",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "fusion",
+        "--version",
+        "6"
+      ],
+      "returncode": 0,
+      "stdout": "x= [[-2.  1.  3.]] gamma= [1. 1. 1.] bias/beta= [ 1. -3.  0.]\noutput= [[0.15134677 0.32040113 0.5282521 ]] device_ms= [0.45683199167251587]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "fusion/版本V7-缩放归一化融合",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "fusion",
+        "--version",
+        "7"
+      ],
+      "returncode": 0,
+      "stdout": "x= [[-2.  1.  3.]] gamma= [1. 1. 1.] bias/beta= [ 1. -3.  0.]\noutput= [[0.15134677 0.32040113 0.5282521 ]] device_ms= [0.3608640134334564]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "attention/分页V0-逻辑物理映射",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "paged",
+        "--version",
+        "0"
+      ],
+      "returncode": 0,
+      "stdout": "Q= [[[0.]]] K= [[[1.]\n  [2.]]] V= [[[10.]\n  [20.]]]\nphysical K= [[[2.]\n  [1.]]] table= [[1 0]]\noutput= [[[15.]]] device_ms= [0.5123519897460938]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "attention/反向V0-重计算梯度",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "backward",
+        "--version",
+        "0"
+      ],
+      "returncode": 0,
+      "stdout": "Q= [[[0.]]] K= [[[1.]\n  [2.]]] V= [[[10.]\n  [20.]]]\ndQ= [[[2.5]]] dK= [[[0.]\n  [0.]]] dV= [[[0.5]\n  [0.5]]]\noutput= [[[15.]]] device_ms= [0.20659199357032776]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "attention/版本V0-物化注意力",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "attention",
+        "--version",
+        "0"
+      ],
+      "returncode": 0,
+      "stdout": "Q= [[[0.]]] K= [[[1.]\n  [2.]]] V= [[[10.]\n  [20.]]]\noutput= [[[15.]]] device_ms= [0.4458880126476288]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "attention/版本V1-键值外循环",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "attention",
+        "--version",
+        "1"
+      ],
+      "returncode": 0,
+      "stdout": "Q= [[[0.]]] K= [[[1.]\n  [2.]]] V= [[[10.]\n  [20.]]]\noutput= [[[15.]]] device_ms= [0.4410240054130554]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "attention/版本V2-查询并行",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "attention",
+        "--version",
+        "2"
+      ],
+      "returncode": 0,
+      "stdout": "Q= [[[0.]]] K= [[[1.]\n  [2.]]] V= [[[10.]\n  [20.]]]\noutput= [[[15.]]] device_ms= [0.4771200120449066]\n",
+      "stderr": ""
+    },
+    {
+      "directory": "attention/解码V0-分段合并",
+      "command": [
+        ".venv/bin/python",
+        "cuda_kernels/tests/demo.py",
+        "--family",
+        "decode",
+        "--version",
+        "0"
+      ],
+      "returncode": 0,
+      "stdout": "Q= [[[0.]]] K= [[[1.]\n  [2.]]] V= [[[10.]\n  [20.]]]\noutput= [[[15.]]] device_ms= [0.5427839756011963]\n",
+      "stderr": ""
+    }
+  ]
+}

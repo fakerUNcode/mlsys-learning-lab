@@ -1,0 +1,8 @@
+Internal ctest changing into directory: /home/alibaba/projects/mlsys-learning-lab/cuda_kernels/build
+Test project /home/alibaba/projects/mlsys-learning-lab/cuda_kernels/build
+    Start 1: operator_correctness
+1/1 Test #1: operator_correctness .............   Passed    1.38 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   1.39 sec

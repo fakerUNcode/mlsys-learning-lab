@@ -1,0 +1,13 @@
+/home/alibaba/.local/share/mlsys-tools/bin/uv pip sync --python /home/alibaba/projects/sglang-serving-lab/.venv/bin/python --torch-backend cu128 --link-mode copy --require-hashes /tmp/sglang-s01-build-jrmb6hl2/runtime.lock
+Resolved 150 packages in 598ms
+Audited 150 packages in 0.85ms
+/home/alibaba/.local/share/mlsys-tools/bin/uv pip sync --python /home/alibaba/projects/sglang-serving-lab/.venv/bin/python --torch-backend cu128 --link-mode copy --require-hashes --no-build-isolation /home/alibaba/projects/sglang-serving-lab/requirements.lock
+Resolved 151 packages in 19ms
+   Building flashinfer-python==0.3.1
+      Built flashinfer-python==0.3.1
+Prepared 1 package in 1.42s
+Installed 1 package in 54ms
+ + flashinfer-python==0.3.1
+/home/alibaba/.local/share/mlsys-tools/bin/uv pip check --python /home/alibaba/projects/sglang-serving-lab/.venv/bin/python
+Checked 151 packages in 1ms
+All installed packages are compatible

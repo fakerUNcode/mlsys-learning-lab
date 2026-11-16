@@ -1,0 +1,5 @@
+Traceback (most recent call last):
+  File "/tmp/s01_fetch_wheels.py", line 20, in <module>
+    if not candidates:raise RuntimeError((name,'no compatible wheel'))
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: ('triton', 'no compatible wheel')

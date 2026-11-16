@@ -1,0 +1,91 @@
+==PROF== Connected to process 32736 (/usr/bin/python3.12)
+==PROF== Profiling "naive" - 0 (1/8): 0%....50%....100% - 1 pass
+==PROF== Profiling "block_tile" - 1 (2/8): 0%....50%....100% - 1 pass
+==PROF== Profiling "tiled_gemm" - 2 (3/8): 0%....50%....100% - 1 pass
+==PROF== Profiling "tiled_gemm" - 3 (4/8): 0%....50%....100% - 1 pass
+==PROF== Profiling "tiled_gemm" - 4 (5/8): 0%....50%....100% - 1 pass
+==PROF== Profiling "tiled_gemm" - 5 (6/8): 0%....50%....100% - 1 pass
+==PROF== Profiling "tiled_gemm" - 6 (7/8): 0%....50%....100% - 1 pass
+==PROF== Profiling "tiled_gemm" - 7 (8/8): 0%....50%....100% - 1 pass
+==PROF== Disconnected from process 32736
+[32736] python3.12@127.0.0.1
+  <unnamed>::naive(const float *, const float *, const float *, float *, int, int, int, float, float) (16, 16, 1)x(16, 16, 1), Context 1, Stream 7, Device 0, CC 12.0
+    Section: Command line profiler metrics
+    -------------------------------------------------------- ----------- ------------
+    Metric Name                                              Metric Unit Metric Value
+    -------------------------------------------------------- ----------- ------------
+    gpu__time_duration.sum                                            us        56.22
+    l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_ld.sum                        0
+    l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_st.sum                        0
+    -------------------------------------------------------- ----------- ------------
+
+  <unnamed>::block_tile(const float *, const float *, const float *, float *, int, int, int, float, float) (16, 16, 1)x(16, 16, 1), Context 1, Stream 7, Device 0, CC 12.0
+    Section: Command line profiler metrics
+    -------------------------------------------------------- ----------- ------------
+    Metric Name                                              Metric Unit Metric Value
+    -------------------------------------------------------- ----------- ------------
+    gpu__time_duration.sum                                            us        52.61
+    l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_ld.sum                        0
+    l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_st.sum                        0
+    -------------------------------------------------------- ----------- ------------
+
+  void lab::tiled_gemm<0, 0, 0, 1, 0>(const float *, const float *, const float *, float *, int, int, int, float, float) (4, 4, 1)x(256, 1, 1), Context 1, Stream 7, Device 0, CC 12.0
+    Section: Command line profiler metrics
+    -------------------------------------------------------- ----------- ------------
+    Metric Name                                              Metric Unit Metric Value
+    -------------------------------------------------------- ----------- ------------
+    gpu__time_duration.sum                                            us       114.98
+    l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_ld.sum                        0
+    l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_st.sum                        0
+    -------------------------------------------------------- ----------- ------------
+
+  void lab::tiled_gemm<1, 0, 0, 1, 0>(const float *, const float *, const float *, float *, int, int, int, float, float) (4, 4, 1)x(256, 1, 1), Context 1, Stream 7, Device 0, CC 12.0
+    Section: Command line profiler metrics
+    -------------------------------------------------------- ----------- ------------
+    Metric Name                                              Metric Unit Metric Value
+    -------------------------------------------------------- ----------- ------------
+    gpu__time_duration.sum                                            us       116.51
+    l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_ld.sum                    65536
+    l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_st.sum                        0
+    -------------------------------------------------------- ----------- ------------
+
+  void lab::tiled_gemm<1, 1, 0, 1, 0>(const float *, const float *, const float *, float *, int, int, int, float, float) (4, 4, 1)x(256, 1, 1), Context 1, Stream 7, Device 0, CC 12.0
+    Section: Command line profiler metrics
+    -------------------------------------------------------- ----------- ------------
+    Metric Name                                              Metric Unit Metric Value
+    -------------------------------------------------------- ----------- ------------
+    gpu__time_duration.sum                                            us        53.66
+    l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_ld.sum                    65536
+    l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_st.sum                        0
+    -------------------------------------------------------- ----------- ------------
+
+  void lab::tiled_gemm<1, 1, 1, 1, 0>(const float *, const float *, const float *, float *, int, int, int, float, float) (4, 4, 1)x(256, 1, 1), Context 1, Stream 7, Device 0, CC 12.0
+    Section: Command line profiler metrics
+    -------------------------------------------------------- ----------- ------------
+    Metric Name                                              Metric Unit Metric Value
+    -------------------------------------------------------- ----------- ------------
+    gpu__time_duration.sum                                            us        48.48
+    l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_ld.sum                        0
+    l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_st.sum                    16384
+    -------------------------------------------------------- ----------- ------------
+
+  void lab::tiled_gemm<1, 1, 1, 2, 0>(const float *, const float *, const float *, float *, int, int, int, float, float) (4, 4, 1)x(256, 1, 1), Context 1, Stream 7, Device 0, CC 12.0
+    Section: Command line profiler metrics
+    -------------------------------------------------------- ----------- ------------
+    Metric Name                                              Metric Unit Metric Value
+    -------------------------------------------------------- ----------- ------------
+    gpu__time_duration.sum                                            us        36.96
+    l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_ld.sum                        0
+    l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_st.sum                     8704
+    -------------------------------------------------------- ----------- ------------
+
+  void lab::tiled_gemm<1, 1, 1, 2, 1>(const float *, const float *, const float *, float *, int, int, int, float, float) (4, 4, 1)x(256, 1, 1), Context 1, Stream 7, Device 0, CC 12.0
+    Section: Command line profiler metrics
+    -------------------------------------------------------- ----------- ------------
+    Metric Name                                              Metric Unit Metric Value
+    -------------------------------------------------------- ----------- ------------
+    gpu__time_duration.sum                                            us        44.45
+    l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_ld.sum                        0
+    l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_st.sum                        0
+    -------------------------------------------------------- ----------- ------------
+

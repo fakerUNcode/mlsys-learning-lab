@@ -1,0 +1,29 @@
+Generating SQLite file /tmp/t20_nsys.sqlite from /tmp/t20_nsys.nsys-rep
+Processing [/tmp/t20_nsys.sqlite] with [/opt/nvidia/nsight-systems/2024.6.2/host-linux-x64/reports/cuda_gpu_kern_sum.py]... 
+SKIPPED: /tmp/t20_nsys.sqlite does not contain CUDA kernel data.
+
+Processing [/tmp/t20_nsys.sqlite] with [/opt/nvidia/nsight-systems/2024.6.2/host-linux-x64/reports/cuda_api_sum.py]... 
+
+ ** CUDA API Summary (cuda_api_sum):
+
+ Time (%)  Total Time (ns)  Num Calls  Avg (ns)   Med (ns)   Min (ns)  Max (ns)  StdDev (ns)                Name               
+ --------  ---------------  ---------  ---------  ---------  --------  --------  -----------  ---------------------------------
+     58.1        956938845        513  1865377.9    40742.0      3285  74125075    4055363.4  cudaMemcpyAsync                  
+     29.3        483039964      16298    29638.0     5053.0      2360  64822481     774624.0  cudaLaunchKernel                 
+      3.9         64409534        212   303818.6   273424.5      8390   3266550     219791.7  cudaMalloc                       
+      3.0         49331208        202   244213.9   217628.5    111868   2733485     194022.4  cudaFree                         
+      2.8         45464953         11  4133177.5  3856679.0    102252   8090427    2452882.8  cuLibraryLoadData                
+      1.7         27573177        498    55367.8    38547.0       616   1333749     102787.6  cudaStreamSynchronize            
+      0.9         15130928        253    59806.0      357.0       169   7891228     606546.8  cuKernelGetFunction              
+      0.1          2221589        253     8781.0     6388.0      3484     41467       5117.6  cuLaunchKernel                   
+      0.1          1883263          3   627754.3    14663.0     13753   1854847    1062693.5  cudaHostAlloc                    
+      0.1          1064625        633     1681.9      764.0       193    516310      20496.5  cudaStreamIsCapturing_v10000     
+      0.0           449673         18    24981.8      175.5       126    441937     104059.9  cudaEventCreateWithFlags         
+      0.0           215979         24     8999.1    10796.0      2044     19075       4731.5  cudaMemsetAsync                  
+      0.0            78800        838       94.0       67.0        35      1090         81.0  cuGetProcAddress_v2              
+      0.0            34833         15     2322.2     2859.0       353      4358       1470.6  cuLibraryGetKernel               
+      0.0             6194          2     3097.0     3097.0      2018      4176       1525.9  cudaGetDeviceProperties_v2_v12000
+      0.0             4923          4     1230.8     1355.0       649      1564        422.7  cuInit                           
+      0.0              975          3      325.0       72.0        69       834        440.8  cuModuleGetLoadingMode           
+      0.0              515          2      257.5      257.5       127       388        184.6  cudaGetDriverEntryPoint_v11030   
+

@@ -1,0 +1,16 @@
+# Install the GPU runtime (srt), not just the Python frontend.
+sglang[srt]==0.5.2
+torch==2.8.0+cu128
+torchvision==0.23.0+cu128
+torchaudio==2.8.0+cu128
+transformers==4.56.1
+huggingface-hub==0.35.3
+numpy==2.2.6
+cuda-python==12.8.0
+# The v0.5.2 blackwell extra pins this version; FlashInfer's open lower bound
+# otherwise selects new CUDA 13 DSL components on this CUDA 12.8 machine.
+nvidia-cutlass-dsl==4.1.0
+# FlashInfer 0.3.1 is built from its hashed sdist. Build against the frozen
+# runtime in a separate step; its isolated build otherwise requests unpinned torch.
+setuptools==78.1.0
+wheel==0.48.0

@@ -1,0 +1,11 @@
+Using Python 3.12.3 environment at: /home/alibaba/projects/vllm-serving-lab/.venv
+Resolved 29 packages in 17ms
+Prepared 7 packages in 933ms
+Installed 7 packages in 86ms
+ + llguidance==0.7.30 (from file:///home/alibaba/.cache/s01-wheelhouse/llguidance-0.7.30-cp39-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl)
+ + numpy==2.2.6 (from file:///home/alibaba/.cache/s01-wheelhouse/numpy-2.2.6-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl)
+ + opencv-python-headless==5.0.0.93 (from file:///home/alibaba/.cache/s01-wheelhouse/opencv_python_headless-5.0.0.93-cp37-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl)
+ + pycountry==26.2.16 (from file:///home/alibaba/.cache/s01-wheelhouse/pycountry-26.2.16-py3-none-any.whl)
+ + scipy==1.18.1 (from file:///home/alibaba/.cache/s01-wheelhouse/scipy-1.18.1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl)
+ + transformers==4.56.1 (from file:///home/alibaba/.cache/s01-wheelhouse/transformers-4.56.1-py3-none-any.whl)
+ + xgrammar==0.1.23 (from file:///home/alibaba/.cache/s01-wheelhouse/xgrammar-0.1.23-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl)

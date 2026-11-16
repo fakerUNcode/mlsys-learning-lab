@@ -1,0 +1,45 @@
+download set [('torch', 889), ('nvidia-cudnn-cu12', 707), ('nvidia-nccl-cu12', 322), ('triton', 156), ('cupy-cuda12x', 136), ('xformers', 117), ('ray', 79), ('llvmlite', 42)]
+received MB 67 seconds 45
+received MB 134 seconds 59
+received MB 201 seconds 72
+received MB 268 seconds 95
+received MB 336 seconds 107
+received MB 403 seconds 129
+received MB 470 seconds 145
+received MB 537 seconds 167
+received MB 604 seconds 180
+received MB 671 seconds 196
+received MB 738 seconds 209
+received MB 805 seconds 219
+received MB 872 seconds 232
+received MB 940 seconds 247
+received MB 1011 seconds 261
+received MB 1078 seconds 274
+received MB 1145 seconds 286
+received MB 1212 seconds 298
+received MB 1279 seconds 312
+received MB 1346 seconds 324
+received MB 1413 seconds 339
+received MB 1480 seconds 355
+received MB 1545 seconds 374
+received MB 1613 seconds 389
+received MB 1680 seconds 407
+received MB 1747 seconds 423
+received MB 1814 seconds 440
+received MB 1880 seconds 455
+received MB 1948 seconds 469
+received MB 2015 seconds 487
+received MB 2082 seconds 500
+received MB 2149 seconds 518
+received MB 2218 seconds 532
+received MB 2285 seconds 546
+received MB 2351 seconds 562
+received MB 2419 seconds 581
+verified torch 4354fc05bb79b208d6995a04ca1ceef6a9547b1c4334435574353d381c55087c
+verified nvidia-cudnn-cu12 949452be657fa16687d0930933f032835951ef0892b37d2d53824d1a84dc97a8
+verified nvidia-nccl-cu12 adf27ccf4238253e0b826bce3ff5fa532d65fc42322c8bfdfaf28024c0fbe039
+verified triton 8550672b1184f05187f4140db32e33e61b592046fd3e1eb907e3b7db5321b750
+verified cupy-cuda12x f82141761f2c81905d49387464ae29438887956d99063381c93a1d5d1b7d32e8
+verified xformers 5f245b5555188da112070d8fefb6b7ae1ae47422856521d66c837e9d2352fbe4
+verified ray 4055a7a60293ffee41005ab9b3ed9933e0f9b5d8450b214f3c0a7b1de5503f0e
+verified llvmlite c0143a5ef336da14deaa8ec26c5449ad5b6a2b564df82fcef4be040b9cacfea9

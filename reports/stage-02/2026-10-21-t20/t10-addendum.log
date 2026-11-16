@@ -1,0 +1,19 @@
+
+=== ① 低精度 softmax 溢出 ===
+  float32   ±30    naive_bad=False (sum=1) stable_ok=True err=1.587e-09
+  float32   ±1000  naive_bad=True (sum=nan) stable_ok=True err=1.347e-08
+  float16   ±30    naive_bad=True (sum=nan) stable_ok=True err=9.613e-05
+  float16   ±1000  naive_bad=True (sum=nan) stable_ok=True err=7.160e-03
+  bfloat16  ±30    naive_bad=False (sum=1) stable_ok=True err=8.091e-04
+  bfloat16  ±1000  naive_bad=True (sum=nan) stable_ok=True err=1.921e-01
+  [PASS] L1 float16 在真实量级（±30）朴素 softmax 已 NaN，稳定版有限
+  [PASS] L2 ±1000 下三种 dtype 朴素 softmax 全崩、稳定版全有限
+
+=== ② SDPA 后端真实计时 ===
+  [PASS] B1 S=2048 三后端可用且 flash 不慢于 math
+  S=2048: flash 0.611 ms | efficient 1.231 ms | math 15.832 ms
+  [PASS] B1 S=4096 三后端可用且 flash 不慢于 math
+  S=4096: flash 3.14 ms | efficient 5.659 ms | math 70.049 ms
+
+结果已写入 reports/stage-02/2026-10-21-t20/t10_addendum.json
+exit=0

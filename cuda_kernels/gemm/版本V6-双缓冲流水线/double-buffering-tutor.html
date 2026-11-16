@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>双缓冲与流水线编排 · 交互式学习实验室</title>
+  <style>
+    :root {
+      --figma-bg: #0d0d0d;
+      --figma-surface: #181818;
+      --figma-card: #222222;
+      --figma-border: #333333;
+      --figma-border-active: #555555;
+      --figma-fg: #f5f5f5;
+      --figma-muted: #8e8e8e;
+      --figma-purple: #9747ff;
+      --figma-blue: #0d99ff;
+      --figma-green: #14ae5c;
+      --figma-red: #ff4d4d;
+      --figma-orange: #ff7262;
+      --figma-amber: #ffa629;
+      --font-ui: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, "PingFang SC", sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        --figma-bg: #f9f9fb;
+        --figma-surface: #ffffff;
+        --figma-card: #f2f2f5;
+        --figma-border: #e2e2e8;
+        --figma-border-active: #c5c5d0;
+        --figma-fg: #1e1e24;
+        --figma-muted: #6b6b78;
+        --figma-purple: #7928ca;
+        --figma-blue: #0070f3;
+        --figma-green: #0e8a47;
+        --figma-red: #e02f2f;
+        --figma-orange: #f25542;
+        --figma-amber: #d97706;
+      }
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      background-color: var(--figma-bg);
+      color: var(--figma-fg);
+      font-family: var(--font-ui);
+      line-height: 1.6;
+      font-size: 14.5px;
+      min-block-size: 100dvb;
+      background-image: radial-gradient(var(--figma-border) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    header {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 50;
+      background-color: var(--figma-surface);
+      border-block-end: 1px solid var(--figma-border);
+      backdrop-filter: blur(12px);
+    }
+
+    .nav-container {
+      max-inline-size: 1140px;
+      margin-inline: auto;
+      padding-inline: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      block-size: 56px;
+    }
+
+    .brand-mark {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -0.3px;
+    }
+
+    .pill-badge {
+      display: inline-flex;
+      align-items: center;
+      padding-inline: 8px;
+      padding-block: 2px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      border: 1px solid var(--figma-border);
+    }
+
+    .badge-purple { background: rgba(151, 71, 255, 0.12); color: var(--figma-purple); border-color: rgba(151, 71, 255, 0.3); }
+    .badge-blue { background: rgba(13, 153, 255, 0.12); color: var(--figma-blue); border-color: rgba(13, 153, 255, 0.3); }
+    .badge-green { background: rgba(20, 174, 92, 0.12); color: var(--figma-green); border-color: rgba(20, 174, 92, 0.3); }
+    .badge-orange { background: rgba(255, 114, 98, 0.12); color: var(--figma-orange); border-color: rgba(255, 114, 98, 0.3); }
+
+    nav {
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+    }
+
+    nav a {
+      white-space: nowrap;
+      padding-inline: 12px;
+      padding-block: 6px;
+      color: var(--figma-muted);
+      text-decoration: none;
+      font-size: 13.5px;
+      font-weight: 500;
+      border-radius: 6px;
+      transition: all 0.15s ease;
+    }
+
+    nav a:hover, nav a:focus-visible {
+      color: var(--figma-fg);
+      background-color: var(--figma-card);
+    }
+
+    nav a.active {
+      color: var(--figma-fg);
+      background-color: var(--figma-card);
+      font-weight: 600;
+    }
+
+    main {
+      max-inline-size: 1140px;
+      margin-inline: auto;
+      padding-inline: 20px;
+      padding-block-end: 80px;
+    }
+
+    section {
+      margin-block-start: 48px;
+    }
+
+    h1 {
+      font-size: 32px;
+      letter-spacing: -0.6px;
+      margin-block: 28px 8px;
+      font-weight: 800;
+    }
+
+    h2 {
+      font-size: 22px;
+      letter-spacing: -0.4px;
+      margin-block: 0 16px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    h3 {
+      font-size: 16px;
+      margin-block: 20px 8px;
+      font-weight: 600;
+    }
+
+    p {
+      margin-block: 10px;
+      color: var(--figma-fg);
+    }
+
+    .lead-text {
+      color: var(--figma-muted);
+      font-size: 16px;
+      margin-block-start: 0;
+      max-inline-size: 780px;
+    }
+
+    /* 隔离重绘区域 - 优化 INP */
+    .contain-panel {
+      content-visibility: auto;
+      contain-intrinsic-size: auto 650px;
+    }
+
+    @supports not (content-visibility: auto) {
+      .contain-panel {
+        contain: layout style paint;
+      }
+    }
+
+    .card {
+      background-color: var(--figma-surface);
+      border: 1px solid var(--figma-border);
+      border-radius: 12px;
+      padding-inline: 24px;
+      padding-block: 20px;
+      margin-block: 18px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
+      transition: border-color 0.2s ease;
+    }
+
+    .card:hover {
+      border-color: var(--figma-border-active);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background-color: var(--figma-card);
+      border: 1px solid var(--figma-border);
+      border-radius: 8px;
+      padding-inline: 14px;
+      padding-block: 8px;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--figma-fg);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      font-family: inherit;
+    }
+
+    .btn:hover, .btn:focus-visible {
+      border-color: var(--figma-border-active);
+      background-color: var(--figma-border);
+      outline: none;
+    }
+
+    .btn-primary {
+      background-color: var(--figma-purple);
+      border-color: var(--figma-purple);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover, .btn-primary:focus-visible {
+      opacity: 0.92;
+      background-color: var(--figma-purple);
+      color: #ffffff;
+    }
+
+    pre[role="region"] {
+      font-family: var(--font-mono);
+      background-color: var(--figma-card);
+      border: 1px solid var(--figma-border);
+      border-radius: 8px;
+      padding-inline: 16px;
+      padding-block: 14px;
+      overflow-x: auto;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      background-color: var(--figma-card);
+      padding-inline: 5px;
+      padding-block: 2px;
+      border-radius: 4px;
+      font-size: 13px;
+    }
+
+    /* Figma 风格的时间轴控制器与舞台 */
+    .timeline-scrubber-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      background-color: var(--figma-card);
+      border: 1px solid var(--figma-border);
+      border-radius: 10px;
+      padding-inline: 16px;
+      padding-block: 10px;
+      margin-block-end: 20px;
+      flex-wrap: wrap;
+    }
+
+    .steps-pill-group {
+      display: flex;
+      gap: 4px;
+      background-color: var(--figma-surface);
+      padding: 3px;
+      border-radius: 8px;
+      border: 1px solid var(--figma-border);
+    }
+
+    .step-pill {
+      border: none;
+      background: transparent;
+      color: var(--figma-muted);
+      font-size: 12.5px;
+      font-weight: 500;
+      padding-inline: 12px;
+      padding-block: 5px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .step-pill.active {
+      background-color: var(--figma-card);
+      color: var(--figma-fg);
+      font-weight: 600;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+    }
+
+    /* 双缓冲架构对比沙盒 */
+    .dual-buffer-stage {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-block: 20px;
+    }
+
+    @media (max-width: 768px) {
+      .dual-buffer-stage {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .buffer-box {
+      background-color: var(--figma-surface);
+      border: 1.5px solid var(--figma-border);
+      border-radius: 10px;
+      padding-inline: 18px;
+      padding-block: 16px;
+      transition: all 0.25s ease;
+      position: relative;
+    }
+
+    .buffer-box.computing {
+      border-color: var(--figma-green);
+      box-shadow: 0 0 0 2px rgba(20, 174, 92, 0.15);
+    }
+
+    .buffer-box.prefetching {
+      border-color: var(--figma-blue);
+      box-shadow: 0 0 0 2px rgba(13, 153, 255, 0.15);
+    }
+
+    .buffer-box.idle {
+      border-color: var(--figma-border);
+      opacity: 0.6;
+    }
+
+    .buffer-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-block-end: 14px;
+      border-block-end: 1px solid var(--figma-border);
+      padding-block-end: 10px;
+    }
+
+    .buffer-title {
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .matrix-mini-grid {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 4px;
+      margin-block: 10px;
+    }
+
+    .mini-cell {
+      aspect-ratio: 1;
+      border-radius: 3px;
+      background-color: var(--figma-card);
+      border: 1px solid var(--figma-border);
+      font-size: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      transition: all 0.2s;
+    }
+
+    .mini-cell.computing {
+      background-color: var(--figma-green);
+      color: #ffffff;
+      font-weight: bold;
+    }
+
+    .mini-cell.loading {
+      background-color: var(--figma-blue);
+      color: #ffffff;
+      font-weight: bold;
+    }
+
+    /* 延迟隐藏甘特对比图 */
+    .gantt-chart {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-block: 16px;
+    }
+
+    .gantt-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .gantt-label {
+      inline-size: 110px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--figma-muted);
+      flex-shrink: 0;
+    }
+
+    .gantt-track {
+      flex: 1;
+      display: flex;
+      block-size: 32px;
+      background-color: var(--figma-card);
+      border-radius: 6px;
+      overflow: hidden;
+      border: 1px solid var(--figma-border);
+    }
+
+    .gantt-block {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11.5px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      color: #ffffff;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      padding-inline: 6px;
+    }
+
+    .gb-load { background-color: var(--figma-orange); }
+    .gb-calc { background-color: var(--figma-green); }
+    .gb-stall { background-color: var(--figma-border); color: var(--figma-muted); }
+    .gb-overlap { background: repeating-linear-gradient(45deg, var(--figma-blue), var(--figma-blue) 10px, var(--figma-purple) 10px, var(--figma-purple) 20px); }
+
+    /* 原生模态框 (遵循 Google Modern Web Guidance 之 dialog 规范) */
+    dialog {
+      border: 1px solid var(--figma-border);
+      border-radius: 12px;
+      background-color: var(--figma-surface);
+      color: var(--figma-fg);
+      padding-inline: 24px;
+      padding-block: 20px;
+      max-inline-size: min(90vw, 620px);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
+    }
+
+    dialog::backdrop {
+      background-color: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(4px);
+    }
+
+    .dialog-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-block-start: 20px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="nav-container">
+      <div class="brand-mark">
+        <span>MLSys Lab</span>
+        <span class="pill-badge badge-purple">CUDA V6</span>
+      </div>
+      <nav aria-label="核心导航">
+        <a href="#overview" class="active">章节导读</a>
+        <a href="#pipeline-anim">流水线交互沙盒</a>
+        <a href="#latency-hiding">延迟隐藏甘特图</a>
+        <a href="#code-walkthrough">源码编排剖析</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section id="overview">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span class="pill-badge badge-blue">Performance Engineering</span>
+        <span class="pill-badge badge-green">Double Buffering</span>
+      </div>
+      <h1>双缓冲流水线：乒乓交替与指令级延迟隐藏</h1>
+      <p class="lead-text">
+        让数据搬运（Global Memory 到 Shared Memory）与矩阵计算（ALU FMA）在时间上完美重叠，消灭 300~500 个时钟周期的显存等待停顿。
+      </p>
+
+      <div class="card">
+        <h3>💡 为什么单缓冲会产生灾难性的停顿？</h3>
+        <p>
+          在 V5 及之前的版本中，执行节奏固定为四步循环：
+          <code>从显存搬运数据</code> ➔ <code>__syncthreads() 屏障等待</code> ➔ <code>计算当前 Tile</code> ➔ <code>__syncthreads() 屏障等待</code>。
+        </p>
+        <p>
+          显存（Global Memory）访问延迟高达 <strong>300~500 个时钟周期</strong>。在搬运过程中，强大的 FMA 乘加单元完全处于<strong>空闲饥饿（Starvation）状态</strong>；等好不容易搬完开始计算，显存总线又闲置。
+        </p>
+        <p>
+          <strong>双缓冲的解法（Double Buffering）</strong>：开辟两套共享内存空间（<code>sa[2]</code>，Stage 0 与 Stage 1）。
+          就像乒乓球交替抽打：<strong>当计算单元正在全力消费 Stage 0 的数据时，内存加载单元已经同时在向 Stage 1 预搬运下一轮数据</strong>！当前计算一结束，两块缓冲区瞬间身份互换，计算永不停步！
+        </p>
+        <button type="button" class="btn" id="btnOpenDeepDialog">
+          🔍 查看双缓冲与 Ampere 异步拷贝技术演进
+        </button>
+      </div>
+    </section>
+
+    <!-- 交互沙盒：应用 content-visibility 保护 INP 交互流畅度 -->
+    <section id="pipeline-anim" class="contain-panel">
+      <h2>
+        <span>双缓冲乒乓流水线交互沙盒</span>
+        <span class="pill-badge badge-purple" id="badgeCurrentPhase">PROLOGUE</span>
+      </h2>
+      <p style="color:var(--figma-muted);">
+        点击下方时间轴步进按钮，观察 Stage 0 与 Stage 1 如何在时间维度上交替扮演“计算案板”与“备料案板”：
+      </p>
+
+      <div class="card">
+        <!-- Figma 风格时间轴控制器 -->
+        <div class="timeline-scrubber-bar">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <button type="button" class="btn btn-primary" id="btnPrevStep">◀ 上一步</button>
+            <button type="button" class="btn btn-primary" id="btnNextStep">下一步 ▶</button>
+            <button type="button" class="btn" id="btnAutoPlay">自动播放</button>
+          </div>
+
+          <div class="steps-pill-group" role="tablist" aria-label="流水线阶段切换">
+            <button type="button" class="step-pill active" id="pill0">0. 序幕 (Prologue)</button>
+            <button type="button" class="step-pill" id="pill1">1. 轮次 0 (Stage 0)</button>
+            <button type="button" class="step-pill" id="pill2">2. 轮次 1 (Stage 1)</button>
+            <button type="button" class="step-pill" id="pill3">3. 尾声 (Epilogue)</button>
+          </div>
+        </div>
+
+        <!-- 双缓冲物理状态舞台 -->
+        <div class="dual-buffer-stage">
+          <!-- 缓冲区 0 -->
+          <div class="buffer-box prefetching" id="boxBuffer0">
+            <div class="buffer-header">
+              <div class="buffer-title">
+                <span>Shared Buffer 0 (sa[0], sb[0])</span>
+              </div>
+              <span class="pill-badge badge-blue" id="tagBuffer0">LOADING</span>
+            </div>
+            <div style="font-size:12.5px;color:var(--figma-muted);" id="descBuffer0">
+              正在从 Global Memory 加载第 0 个 Tile...
+            </div>
+            <div class="matrix-mini-grid" id="gridBuf0"></div>
+          </div>
+
+          <!-- 缓冲区 1 -->
+          <div class="buffer-box idle" id="boxBuffer1">
+            <div class="buffer-header">
+              <div class="buffer-title">
+                <span>Shared Buffer 1 (sa[1], sb[1])</span>
+              </div>
+              <span class="pill-badge" id="tagBuffer1">IDLE</span>
+            </div>
+            <div style="font-size:12.5px;color:var(--figma-muted);" id="descBuffer1">
+              当前处于待命状态
+            </div>
+            <div class="matrix-mini-grid" id="gridBuf1"></div>
+          </div>
+        </div>
+
+        <!-- 线程私有寄存器暂存状态 -->
+        <div style="background-color:var(--figma-card);border:1px solid var(--figma-border);border-radius:8px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+          <div>
+            <span style="font-weight:600;font-size:13px;">线程私有预取寄存器：</span>
+            <code id="dispRegA">aheadA[4] = { 未加载 }</code>
+            <code id="dispRegB" style="margin-inline-start:8px;">aheadB[4] = { 未加载 }</code>
+          </div>
+          <div style="font-size:12.5px;color:var(--figma-muted);" id="regStatusText">
+            暂存下一 Tile 预取数据，阻断直接写入造成的共享内存覆盖
+          </div>
+        </div>
+
+        <div id="stepLog" style="margin-block-start:16px;padding:12px 16px;border-radius:8px;background:var(--figma-card);border-inline-start:4px solid var(--figma-blue);font-size:13.5px;">
+          <strong>阶段 0 (Prologue)</strong>：开局先从 Global Memory 读取第 0 个 Tile 填满 Buffer 0，执行全块 <code>__syncthreads()</code>。此时 Buffer 1 处于闲置。
+        </div>
+      </div>
+    </section>
+
+    <!-- 延迟隐藏与吞吐收益甘特图 -->
+    <section id="latency-hiding">
+      <h2>延迟隐藏收益：串行 vs 双缓冲流水线</h2>
+      <div class="card">
+        <p style="color:var(--figma-muted);">
+          对比一个包含 3 个 K 轴切片的 GEMM 执行过程（假设显存加载耗时 300 周期，矩阵乘加耗时 120 周期）：
+        </p>
+
+        <div class="gantt-chart">
+          <!-- 传统串行 -->
+          <div class="gantt-row">
+            <div class="gantt-label">单缓冲 (V5)</div>
+            <div class="gantt-track">
+              <div class="gantt-block gb-load" style="inline-size:25%;">Load 0 (300c)</div>
+              <div class="gantt-block gb-calc" style="inline-size:10%;">FMA 0</div>
+              <div class="gantt-block gb-load" style="inline-size:25%;">Load 1 (300c)</div>
+              <div class="gantt-block gb-calc" style="inline-size:10%;">FMA 1</div>
+              <div class="gantt-block gb-load" style="inline-size:20%;">Load 2</div>
+              <div class="gantt-block gb-calc" style="inline-size:10%;">FMA 2</div>
+            </div>
+          </div>
+
+          <!-- 双缓冲流水线 -->
+          <div class="gantt-row">
+            <div class="gantt-label">双缓冲 (V6)</div>
+            <div class="gantt-track">
+              <div class="gantt-block gb-load" style="inline-size:22%;">Prologue Load 0</div>
+              <div class="gantt-block gb-overlap" style="inline-size:38%;" title="同时执行 FMA 0 与 Load 1">
+                FMA 0 ∥ Load 1 (重叠!)
+              </div>
+              <div class="gantt-block gb-overlap" style="inline-size:30%;" title="同时执行 FMA 1 与 Load 2">
+                FMA 1 ∥ Load 2 (重叠!)
+              </div>
+              <div class="gantt-block gb-calc" style="inline-size:10%;">FMA 2</div>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:20px;font-size:12.5px;color:var(--figma-muted);margin-block-start:8px;flex-wrap:wrap;">
+          <span style="display:flex;align-items:center;gap:6px;"><span style="inline-size:12px;block-size:12px;border-radius:2px;background:var(--figma-orange);"></span>显存数据加载 (Global Load)</span>
+          <span style="display:flex;align-items:center;gap:6px;"><span style="inline-size:12px;block-size:12px;border-radius:2px;background:var(--figma-green);"></span>算术乘加运算 (FMA 计算)</span>
+          <span style="display:flex;align-items:center;gap:6px;"><span style="inline-size:12px;block-size:12px;border-radius:2px;background:var(--figma-blue);"></span>并行重叠区域 (Overlap 掩盖)</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 源码编排与两层交替剖析 -->
+    <section id="code-walkthrough">
+      <h2>源码编排：两层交替不能混淆！</h2>
+      <div class="card">
+        <h3>代码中的两层“双重缓冲”区别：</h3>
+        <ul>
+          <li><strong>第一层：共享内存双缓冲（Stage 0 与 Stage 1）</strong>：
+            代码声明为 <code>__shared__ float sa[2][BM][BK + Pad];</code>。这是 **K 轴切片级别** 的大交替，目的是掩盖**全局显存（Global Memory）**的高额延迟。
+          </li>
+          <li><strong>第二层：寄存器片段双缓冲（`ar[2][4], br[2][4]`）</strong>：
+            代码声明为 <code>float ar[2][4], br[2][4];</code>。这是 **Tile 内部 $k$ 循环** 的微观交替，目的是在消费当前 $k$ 步数据时，掩盖**共享内存（Shared Memory）**本身的 20~30 周期读取延迟。
+          </li>
+        </ul>
+
+        <h3>V6 核心流水线主循环（`gemm.cuh`）：</h3>
+        <pre role="region" aria-label="双缓冲流水线核心代码" tabindex="0"><code>// 1. Prologue: 启动前先读满第 0 个共享切片
+load(0, 0);
+__syncthreads();
+
+// 2. 主循环：沿 K 轴每次步进 BK=16，stage 在 0 和 1 之间交替
+for (int base = 0, stage = 0; base < K; base += BK, stage = (stage + 1) % 2) {
+    int next = (stage + 1) % 2;
+    float aheadA[4], aheadB[4];
+
+    // 【发射阶段】：在计算当前片前，先提前向私有寄存器 ahead 预取下一片显存数据！
+    if (base + BK < K) {
+        aheadA[0..3] = A[下一片地址];
+        aheadB[0..3] = B[下一片地址];
+    }
+
+    // 【计算阶段】：全力消费当前 stage 共享内存中的数据（执行 16 次乘加）
+    for (int k = 0; k < BK; ++k) {
+        acc[i][j] = fmaf(ar[f][i], br[f][j], acc[i][j]);
+    }
+
+    // 【屏障交接】：等待全块读完当前 stage 后，将私有 ahead 写入 next 共享内存
+    __syncthreads();
+    if (base + BK < K) {
+        sa[next][...] = aheadA;
+        sb[next][...] = aheadB;
+    }
+}</code></pre>
+      </div>
+    </section>
+  </main>
+
+  <!-- 原生模态弹窗 (Google Modern Web Guidance 之 dialog 规范) -->
+  <dialog id="deepDialog" aria-labelledby="dialogTitle">
+    <h2 id="dialogTitle">双缓冲流水线与 Ampere cp.async 架构演进</h2>
+    <p>
+      在传统 GPU（Volta / Turing 及之前），双缓冲必须借助<strong>线程私有寄存器</strong>作为中转栈：
+      <code>Global Memory ➔ 寄存器 (ahead) ➔ Shared Memory</code>。
+      这会导致每个线程必须多占用 8~16 个寄存器，增加了寄存器压力。
+    </p>
+    <p>
+      从 NVIDIA Ampere（SM80 / A100 / RTX 30+ / RTX 40+ / RTX 50+）架构开始，硬件引入了 <code>cp.async</code> 原生异步传输指令，可以直接把数据从显存搬进共享内存，省去寄存器中转，支持更深层（3~4 stages）的异步流水线。
+    </p>
+    <form method="dialog" class="dialog-actions">
+      <button type="submit" class="btn btn-primary">掌握核心设计</button>
+    </form>
+  </dialog>
+
+  <footer>
+    <div style="max-inline-size:1140px;margin-inline:auto;padding-inline:20px;padding-block:24px;border-block-start:1px solid var(--figma-border);font-size:13px;color:var(--figma-muted);text-align:center;">
+      MLSys Learning Lab · CUDA GEMM Performance Engineering Series (V6 Double Buffering)
+    </div>
+  </footer>
+
+  <script>
+    // 状态机
+    let currentStep = 0; // 0: Prologue, 1: Round 0, 2: Round 1, 3: Epilogue
+    let autoPlayTimer = null;
+
+    // DOM 元素引用
+    const btnPrevStep = document.getElementById('btnPrevStep');
+    const btnNextStep = document.getElementById('btnNextStep');
+    const btnAutoPlay = document.getElementById('btnAutoPlay');
+    const badgeCurrentPhase = document.getElementById('badgeCurrentPhase');
+    const boxBuffer0 = document.getElementById('boxBuffer0');
+    const boxBuffer1 = document.getElementById('boxBuffer1');
+    const tagBuffer0 = document.getElementById('tagBuffer0');
+    const tagBuffer1 = document.getElementById('tagBuffer1');
+    const descBuffer0 = document.getElementById('descBuffer0');
+    const descBuffer1 = document.getElementById('descBuffer1');
+    const dispRegA = document.getElementById('dispRegA');
+    const dispRegB = document.getElementById('dispRegB');
+    const stepLog = document.getElementById('stepLog');
+    const pills = [
+      document.getElementById('pill0'),
+      document.getElementById('pill1'),
+      document.getElementById('pill2'),
+      document.getElementById('pill3')
+    ];
+
+    const deepDialog = document.getElementById('deepDialog');
+    const btnOpenDeepDialog = document.getElementById('btnOpenDeepDialog');
+
+    // 初始化微缩矩阵
+    function initMiniGrids() {
+      const g0 = document.getElementById('gridBuf0');
+      const g1 = document.getElementById('gridBuf1');
+      g0.innerHTML = '';
+      g1.innerHTML = '';
+
+      for (let i = 0; i < 32; i++) {
+        const c0 = document.createElement('div');
+        c0.className = 'mini-cell';
+        c0.id = `cell-buf0-${i}`;
+        g0.appendChild(c0);
+
+        const c1 = document.createElement('div');
+        c1.className = 'mini-cell';
+        c1.id = `cell-buf1-${i}`;
+        g1.appendChild(c1);
+      }
+    }
+
+    // 渲染当前流水线状态
+    function renderStep() {
+      // 更新顶部 Tab 按钮状态
+      pills.forEach((p, idx) => {
+        if (idx === currentStep) {
+          p.classList.add('active');
+        } else {
+          p.classList.remove('active');
+        }
+      });
+
+      // 重置微缩单元格色彩
+      document.querySelectorAll('.mini-cell').forEach(c => {
+        c.className = 'mini-cell';
+      });
+
+      if (currentStep === 0) {
+        // Prologue
+        badgeCurrentPhase.textContent = 'PROLOGUE';
+        badgeCurrentPhase.className = 'pill-badge badge-blue';
+
+        boxBuffer0.className = 'buffer-box prefetching';
+        boxBuffer1.className = 'buffer-box idle';
+
+        tagBuffer0.textContent = 'PREFETCHING';
+        tagBuffer0.className = 'pill-badge badge-blue';
+        descBuffer0.textContent = '预加载第 0 片 Tile (K=0~15) 到 Buffer 0';
+
+        tagBuffer1.textContent = 'IDLE';
+        tagBuffer1.className = 'pill-badge';
+        descBuffer1.textContent = '待命中 (尚未写入有效数据)';
+
+        dispRegA.textContent = 'aheadA[4] = { 闲置 }';
+        dispRegB.textContent = 'aheadB[4] = { 闲置 }';
+
+        for (let i = 0; i < 32; i++) {
+          document.getElementById(`cell-buf0-${i}`).classList.add('loading');
+        }
+
+        stepLog.innerHTML = '<strong>阶段 0 (Prologue 序幕)</strong>：进入主计算循环前，必须先从 Global Memory 读取第一个完整 Tile 装满 Buffer 0，并调用 <code>__syncthreads()</code> 确保全块就绪。';
+      } else if (currentStep === 1) {
+        // Round 0: 消费 Buffer 0，预取 Buffer 1
+        badgeCurrentPhase.textContent = 'K-ITERATION 0 (STAGE 0)';
+        badgeCurrentPhase.className = 'pill-badge badge-green';
+
+        boxBuffer0.className = 'buffer-box computing';
+        boxBuffer1.className = 'buffer-box prefetching';
+
+        tagBuffer0.textContent = 'COMPUTING (FMA)';
+        tagBuffer0.className = 'pill-badge badge-green';
+        descBuffer0.textContent = '线程正在消费 Buffer 0 (K=0~15)，进行 16 次乘加';
+
+        tagBuffer1.textContent = 'PREFETCH TARGET';
+        tagBuffer1.className = 'pill-badge badge-blue';
+        descBuffer1.textContent = '准备接收从 ahead 寄存器暂存的下一片数据 (K=16~31)';
+
+        dispRegA.textContent = 'aheadA[4] = { K=16~31 数据已抓取 }';
+        dispRegB.textContent = 'aheadB[4] = { K=16~31 数据已抓取 }';
+
+        for (let i = 0; i < 32; i++) {
+          document.getElementById(`cell-buf0-${i}`).classList.add('computing');
+          document.getElementById(`cell-buf1-${i}`).classList.add('loading');
+        }
+
+        stepLog.innerHTML = '<strong>阶段 1 (轮次 0: 完美并发重叠)</strong>：FMA 乘加单元正在全力消费 <strong>Buffer 0</strong>；与此同时，内存访问单元正在把第 1 片数据读入线程私有 <code>aheadA/aheadB</code> 寄存器中！计算时间完美盖过显存延迟！计算完屏障后，ahead 数据写入 <strong>Buffer 1</strong>。';
+      } else if (currentStep === 2) {
+        // Round 1: 消费 Buffer 1，预取 Buffer 0
+        badgeCurrentPhase.textContent = 'K-ITERATION 1 (STAGE 1)';
+        badgeCurrentPhase.className = 'pill-badge badge-purple';
+
+        boxBuffer0.className = 'buffer-box prefetching';
+        boxBuffer1.className = 'buffer-box computing';
+
+        tagBuffer0.textContent = 'PREFETCH TARGET';
+        tagBuffer0.className = 'pill-badge badge-blue';
+        descBuffer0.textContent = '准备接收从 ahead 寄存器暂存的下一片数据 (K=32~47)';
+
+        tagBuffer1.textContent = 'COMPUTING (FMA)';
+        tagBuffer1.className = 'pill-badge badge-green';
+        descBuffer1.textContent = '线程正在消费 Buffer 1 (K=16~31)，乒乓互换！';
+
+        dispRegA.textContent = 'aheadA[4] = { K=32~47 数据已抓取 }';
+        dispRegB.textContent = 'aheadB[4] = { K=32~47 数据已抓取 }';
+
+        for (let i = 0; i < 32; i++) {
+          document.getElementById(`cell-buf0-${i}`).classList.add('loading');
+          document.getElementById(`cell-buf1-${i}`).classList.add('computing');
+        }
+
+        stepLog.innerHTML = '<strong>阶段 2 (轮次 1: 乒乓身份互换)</strong>：两块缓冲区瞬间换位！此时 FMA 乘加单元消费 <strong>Buffer 1</strong>；内存单元向 <code>ahead</code> 预取更下一片数据，计算完后回填 <strong>Buffer 0</strong>。流水线毫无停顿！';
+      } else if (currentStep === 3) {
+        // Epilogue
+        badgeCurrentPhase.textContent = 'EPILOGUE';
+        badgeCurrentPhase.className = 'pill-badge badge-orange';
+
+        boxBuffer0.className = 'buffer-box computing';
+        boxBuffer1.className = 'buffer-box idle';
+
+        tagBuffer0.textContent = 'FINAL COMPUTE';
+        tagBuffer0.className = 'pill-badge badge-green';
+        descBuffer0.textContent = '消费最后一个 Tile 的有效数据，累加完毕';
+
+        tagBuffer1.textContent = 'IDLE';
+        tagBuffer1.className = 'pill-badge';
+        descBuffer1.textContent = '身后已无新数据，不再发起预读';
+
+        dispRegA.textContent = 'aheadA[4] = { 结束 }';
+        dispRegB.textContent = 'aheadB[4] = { 结束 }';
+
+        for (let i = 0; i < 32; i++) {
+          document.getElementById(`cell-buf0-${i}`).classList.add('computing');
+        }
+
+        stepLog.innerHTML = '<strong>阶段 3 (Epilogue 尾声)</strong>：计算进入尾声。身后已不存在新的 K 切片，条件判断 <code>base + BK < K</code> 为假，停止发射预取指令，避免越界访问显存；最后算完结果写回全局显存。';
+      }
+    }
+
+    // 事件绑定 (严格遵循 Google Modern Web Guidance 规范，无内联 onclick)
+    btnNextStep.addEventListener('click', () => {
+      currentStep = (currentStep + 1) % 4;
+      renderStep();
+    });
+
+    btnPrevStep.addEventListener('click', () => {
+      currentStep = (currentStep - 1 + 4) % 4;
+      renderStep();
+    });
+
+    pills.forEach((p, idx) => {
+      p.addEventListener('click', () => {
+        currentStep = idx;
+        renderStep();
+      });
+    });
+
+    btnAutoPlay.addEventListener('click', () => {
+      if (autoPlayTimer) {
+        clearInterval(autoPlayTimer);
+        autoPlayTimer = null;
+        btnAutoPlay.textContent = '自动播放';
+        btnAutoPlay.className = 'btn';
+      } else {
+        btnAutoPlay.textContent = '暂停播放';
+        btnAutoPlay.className = 'btn btn-primary';
+        autoPlayTimer = setInterval(() => {
+          currentStep = (currentStep + 1) % 4;
+          renderStep();
+        }, 1800);
+      }
+    });
+
+    btnOpenDeepDialog.addEventListener('click', () => {
+      deepDialog.showModal();
+    });
+
+    document.addEventListener('DOMContentLoaded', () => {
+      initMiniGrids();
+      renderStep();
+    });
+  </script>
+</body>
+</html>

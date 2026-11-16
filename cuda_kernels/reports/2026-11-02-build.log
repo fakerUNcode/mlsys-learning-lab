@@ -1,0 +1,571 @@
+[  6%] Building CUDA object CMakeFiles/cuda_lab.dir/attention/反向V0-重计算梯度/kernel.cu.o
+[  6%] Building CUDA object CMakeFiles/cuda_lab.dir/attention/分页V0-逻辑物理映射/kernel.cu.o
+[  9%] Building CUDA object CMakeFiles/cuda_lab.dir/attention/版本V0-物化注意力/kernel.cu.o
+[  6%] Building CUDA object CMakeFiles/cuda_lab.dir/common/api.cu.o
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN41_GLOBAL__N__21497670_9_kernel_cu_141de4565pagedEPKfS1_S1_PKiPfiiii' for 'sm_120'
+ptxas info    : Function properties for _ZN41_GLOBAL__N__21497670_9_kernel_cu_141de4565pagedEPKfS1_S1_PKiPfiiii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 40 registers, used 0 barriers
+ptxas info    : Compile time = 14.333 ms
+ptxas info    : Compiling entry function '_ZN3lab6logsumEPKfPfi' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab6logsumEPKfPfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 21 registers, used 1 barriers, 256 bytes smem
+ptxas info    : Compile time = 11.284 ms
+ptxas info    : Compiling entry function '_ZN3lab12apply_valuesEPKfS1_Pfiii' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab12apply_valuesEPKfS1_Pfiii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 40 registers, used 0 barriers
+ptxas info    : Compile time = 6.525 ms
+ptxas info    : Compiling entry function '_ZN3lab6scoresEPKfS1_Pfiiib' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab6scoresEPKfS1_Pfiiib
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 40 registers, used 0 barriers
+ptxas info    : Compile time = 8.111 ms
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN3lab12safe_softmaxILi2EEEvPKfPfiif' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab12safe_softmaxILi2EEEvPKfPfiif
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 36 registers, used 1 barriers, 1024 bytes smem
+ptxas info    : Compile time = 17.465 ms
+ptxas info    : Compiling entry function '_ZN3lab6logsumEPKfPfi' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab6logsumEPKfPfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 21 registers, used 1 barriers, 256 bytes smem
+ptxas info    : Compile time = 10.798 ms
+ptxas info    : Compiling entry function '_ZN3lab12apply_valuesEPKfS1_Pfiii' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab12apply_valuesEPKfS1_Pfiii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 40 registers, used 0 barriers
+ptxas info    : Compile time = 6.270 ms
+ptxas info    : Compiling entry function '_ZN3lab6scoresEPKfS1_Pfiiib' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab6scoresEPKfS1_Pfiiib
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 40 registers, used 0 barriers
+ptxas info    : Compile time = 8.091 ms
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN41_GLOBAL__N__8b93b150_9_kernel_cu_cbae56ef10dkv_kernelEPKfS1_S1_S1_S1_S1_PfS2_iiiib' for 'sm_120'
+ptxas info    : Function properties for _ZN41_GLOBAL__N__8b93b150_9_kernel_cu_cbae56ef10dkv_kernelEPKfS1_S1_S1_S1_S1_PfS2_iiiib
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 48 registers, used 0 barriers
+ptxas info    : Compile time = 16.025 ms
+ptxas info    : Compiling entry function '_ZN41_GLOBAL__N__8b93b150_9_kernel_cu_cbae56ef9dq_kernelEPKfS1_S1_S1_S1_S1_Pfiiiib' for 'sm_120'
+ptxas info    : Function properties for _ZN41_GLOBAL__N__8b93b150_9_kernel_cu_cbae56ef9dq_kernelEPKfS1_S1_S1_S1_S1_Pfiiiib
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 40 registers, used 0 barriers
+ptxas info    : Compile time = 14.797 ms
+ptxas info    : Compiling entry function '_ZN3lab6logsumEPKfPfi' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab6logsumEPKfPfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 21 registers, used 1 barriers, 256 bytes smem
+ptxas info    : Compile time = 10.632 ms
+ptxas info    : Compiling entry function '_ZN3lab12apply_valuesEPKfS1_Pfiii' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab12apply_valuesEPKfS1_Pfiii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 40 registers, used 0 barriers
+ptxas info    : Compile time = 6.764 ms
+ptxas info    : Compiling entry function '_ZN3lab6scoresEPKfS1_Pfiiib' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab6scoresEPKfS1_Pfiiib
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 40 registers, used 0 barriers
+ptxas info    : Compile time = 8.398 ms
+ptxas info    : 0 bytes gmem
+[ 11%] Building CUDA object CMakeFiles/cuda_lab.dir/attention/版本V1-键值外循环/kernel.cu.o
+[ 13%] Building CUDA object CMakeFiles/cuda_lab.dir/attention/版本V2-查询并行/kernel.cu.o
+[ 16%] Building CUDA object CMakeFiles/cuda_lab.dir/attention/解码V0-分段合并/kernel.cu.o
+[ 18%] Building CUDA object CMakeFiles/cuda_lab.dir/fusion/版本V0-偏置激活分离/kernel.cu.o
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN3lab5flashILb1EEEvPKfS2_S2_PfS3_S3_iiib' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab5flashILb1EEEvPKfS2_S2_PfS3_S3_iiib
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 48 registers, used 1 barriers, 16384 bytes smem
+ptxas info    : Compile time = 21.740 ms
+ptxas info    : Compiling entry function '_ZN3lab6logsumEPKfPfi' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab6logsumEPKfPfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 21 registers, used 1 barriers, 256 bytes smem
+ptxas info    : Compile time = 10.851 ms
+ptxas info    : Compiling entry function '_ZN3lab12apply_valuesEPKfS1_Pfiii' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab12apply_valuesEPKfS1_Pfiii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 40 registers, used 0 barriers
+ptxas info    : Compile time = 6.353 ms
+ptxas info    : Compiling entry function '_ZN3lab6scoresEPKfS1_Pfiiib' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab6scoresEPKfS1_Pfiiib
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 40 registers, used 0 barriers
+ptxas info    : Compile time = 8.101 ms
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN3lab5flashILb0EEEvPKfS2_S2_PfS3_S3_iiib' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab5flashILb0EEEvPKfS2_S2_PfS3_S3_iiib
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 44 registers, used 1 barriers, 16384 bytes smem
+ptxas info    : Compile time = 22.887 ms
+ptxas info    : Compiling entry function '_ZN3lab6logsumEPKfPfi' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab6logsumEPKfPfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 21 registers, used 1 barriers, 256 bytes smem
+ptxas info    : Compile time = 10.594 ms
+ptxas info    : Compiling entry function '_ZN3lab12apply_valuesEPKfS1_Pfiii' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab12apply_valuesEPKfS1_Pfiii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 40 registers, used 0 barriers
+ptxas info    : Compile time = 6.377 ms
+ptxas info    : Compiling entry function '_ZN3lab6scoresEPKfS1_Pfiiib' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab6scoresEPKfS1_Pfiiib
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 40 registers, used 0 barriers
+ptxas info    : Compile time = 8.329 ms
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN41_GLOBAL__N__7bdea83f_9_kernel_cu_079e93707combineEPKfPfii' for 'sm_120'
+ptxas info    : Function properties for _ZN41_GLOBAL__N__7bdea83f_9_kernel_cu_079e93707combineEPKfPfii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 38 registers, used 0 barriers
+ptxas info    : Compile time = 11.689 ms
+ptxas info    : Compiling entry function '_ZN41_GLOBAL__N__7bdea83f_9_kernel_cu_079e93705splitEPKfS1_S1_Pfiii' for 'sm_120'
+ptxas info    : Function properties for _ZN41_GLOBAL__N__7bdea83f_9_kernel_cu_079e93705splitEPKfS1_S1_Pfiii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 33 registers, used 0 barriers
+ptxas info    : Compile time = 4.751 ms
+ptxas info    : Compiling entry function '_ZN3lab6logsumEPKfPfi' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab6logsumEPKfPfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 21 registers, used 1 barriers, 256 bytes smem
+ptxas info    : Compile time = 10.960 ms
+ptxas info    : Compiling entry function '_ZN3lab12apply_valuesEPKfS1_Pfiii' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab12apply_valuesEPKfS1_Pfiii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 40 registers, used 0 barriers
+ptxas info    : Compile time = 6.521 ms
+ptxas info    : Compiling entry function '_ZN3lab6scoresEPKfS1_Pfiiib' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab6scoresEPKfS1_Pfiiib
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 40 registers, used 0 barriers
+ptxas info    : Compile time = 8.155 ms
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN3lab11scale_inputEPKfPfif' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab11scale_inputEPKfPfif
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 10 registers, used 0 barriers
+ptxas info    : Compile time = 1.453 ms
+ptxas info    : Compiling entry function '_ZN3lab7dropoutEPKfPfifj' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab7dropoutEPKfPfifj
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 16 registers, used 0 barriers
+ptxas info    : Compile time = 4.023 ms
+ptxas info    : Compiling entry function '_ZN3lab15bias_activationEPKfS1_Pfiii' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab15bias_activationEPKfS1_Pfiii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 12 registers, used 0 barriers
+ptxas info    : Compile time = 2.097 ms
+ptxas info    : Compiling entry function '_ZN3lab10activationEPKfPfii' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab10activationEPKfPfii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 12 registers, used 0 barriers
+ptxas info    : Compile time = 1.375 ms
+ptxas info    : Compiling entry function '_ZN3lab4biasEPKfS1_Pfii' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab4biasEPKfS1_Pfii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 12 registers, used 0 barriers
+ptxas info    : Compile time = 1.209 ms
+[ 23%] Building CUDA object CMakeFiles/cuda_lab.dir/fusion/版本V2-偏置高斯激活分离/kernel.cu.o
+[ 23%] Building CUDA object CMakeFiles/cuda_lab.dir/fusion/版本V1-偏置激活融合/kernel.cu.o
+[ 25%] Building CUDA object CMakeFiles/cuda_lab.dir/fusion/版本V3-偏置高斯激活融合/kernel.cu.o
+[ 27%] Building CUDA object CMakeFiles/cuda_lab.dir/fusion/版本V4-层归一化丢弃分离/kernel.cu.o
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN3lab11scale_inputEPKfPfif' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab11scale_inputEPKfPfif
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 10 registers, used 0 barriers
+ptxas info    : Compile time = 1.327 ms
+ptxas info    : Compiling entry function '_ZN3lab7dropoutEPKfPfifj' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab7dropoutEPKfPfifj
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 16 registers, used 0 barriers
+ptxas info    : Compile time = 3.727 ms
+ptxas info    : Compiling entry function '_ZN3lab15bias_activationEPKfS1_Pfiii' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab15bias_activationEPKfS1_Pfiii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 12 registers, used 0 barriers
+ptxas info    : Compile time = 2.084 ms
+ptxas info    : Compiling entry function '_ZN3lab10activationEPKfPfii' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab10activationEPKfPfii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 12 registers, used 0 barriers
+ptxas info    : Compile time = 1.361 ms
+ptxas info    : Compiling entry function '_ZN3lab4biasEPKfS1_Pfii' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab4biasEPKfS1_Pfii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 12 registers, used 0 barriers
+ptxas info    : Compile time = 1.205 ms
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN3lab11scale_inputEPKfPfif' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab11scale_inputEPKfPfif
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 10 registers, used 0 barriers
+ptxas info    : Compile time = 1.084 ms
+ptxas info    : Compiling entry function '_ZN3lab7dropoutEPKfPfifj' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab7dropoutEPKfPfifj
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 16 registers, used 0 barriers
+ptxas info    : Compile time = 4.005 ms
+ptxas info    : Compiling entry function '_ZN3lab15bias_activationEPKfS1_Pfiii' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab15bias_activationEPKfS1_Pfiii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 12 registers, used 0 barriers
+ptxas info    : Compile time = 2.166 ms
+ptxas info    : Compiling entry function '_ZN3lab10activationEPKfPfii' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab10activationEPKfPfii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 12 registers, used 0 barriers
+ptxas info    : Compile time = 1.434 ms
+ptxas info    : Compiling entry function '_ZN3lab4biasEPKfS1_Pfii' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab4biasEPKfS1_Pfii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 12 registers, used 0 barriers
+ptxas info    : Compile time = 1.229 ms
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN3lab11scale_inputEPKfPfif' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab11scale_inputEPKfPfif
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 10 registers, used 0 barriers
+ptxas info    : Compile time = 1.410 ms
+ptxas info    : Compiling entry function '_ZN3lab7dropoutEPKfPfifj' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab7dropoutEPKfPfifj
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 16 registers, used 0 barriers
+ptxas info    : Compile time = 3.666 ms
+ptxas info    : Compiling entry function '_ZN3lab15bias_activationEPKfS1_Pfiii' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab15bias_activationEPKfS1_Pfiii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 12 registers, used 0 barriers
+ptxas info    : Compile time = 2.048 ms
+ptxas info    : Compiling entry function '_ZN3lab10activationEPKfPfii' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab10activationEPKfPfii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 12 registers, used 0 barriers
+ptxas info    : Compile time = 1.376 ms
+ptxas info    : Compiling entry function '_ZN3lab4biasEPKfS1_Pfii' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab4biasEPKfS1_Pfii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 12 registers, used 0 barriers
+ptxas info    : Compile time = 1.224 ms
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN3lab4normILb0EEEvPKfS2_S2_Pfifj' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab4normILb0EEEvPKfS2_S2_Pfifj
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 39 registers, used 1 barriers, 128 bytes smem
+ptxas info    : Compile time = 17.554 ms
+ptxas info    : Compiling entry function '_ZN3lab11scale_inputEPKfPfif' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab11scale_inputEPKfPfif
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 10 registers, used 0 barriers
+ptxas info    : Compile time = 0.817 ms
+ptxas info    : Compiling entry function '_ZN3lab7dropoutEPKfPfifj' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab7dropoutEPKfPfifj
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 16 registers, used 0 barriers
+ptxas info    : Compile time = 3.430 ms
+ptxas info    : Compiling entry function '_ZN3lab15bias_activationEPKfS1_Pfiii' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab15bias_activationEPKfS1_Pfiii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 12 registers, used 0 barriers
+ptxas info    : Compile time = 2.033 ms
+ptxas info    : Compiling entry function '_ZN3lab10activationEPKfPfii' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab10activationEPKfPfii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 12 registers, used 0 barriers
+ptxas info    : Compile time = 1.499 ms
+ptxas info    : Compiling entry function '_ZN3lab4biasEPKfS1_Pfii' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab4biasEPKfS1_Pfii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 12 registers, used 0 barriers
+ptxas info    : Compile time = 1.230 ms
+[ 30%] Building CUDA object CMakeFiles/cuda_lab.dir/fusion/版本V5-层归一化丢弃融合/kernel.cu.o
+[ 32%] Building CUDA object CMakeFiles/cuda_lab.dir/fusion/版本V6-缩放归一化分离/kernel.cu.o
+[ 34%] Building CUDA object CMakeFiles/cuda_lab.dir/fusion/版本V7-缩放归一化融合/kernel.cu.o
+[ 37%] Building CUDA object CMakeFiles/cuda_lab.dir/gemm/版本V0-朴素矩阵乘法/kernel.cu.o
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN3lab12safe_softmaxILi2EEEvPKfPfiif' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab12safe_softmaxILi2EEEvPKfPfiif
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 36 registers, used 1 barriers, 1024 bytes smem
+ptxas info    : Compile time = 17.227 ms
+ptxas info    : Compiling entry function '_ZN3lab11scale_inputEPKfPfif' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab11scale_inputEPKfPfif
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 10 registers, used 0 barriers
+ptxas info    : Compile time = 0.817 ms
+ptxas info    : Compiling entry function '_ZN3lab7dropoutEPKfPfifj' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab7dropoutEPKfPfifj
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 16 registers, used 0 barriers
+ptxas info    : Compile time = 3.365 ms
+ptxas info    : Compiling entry function '_ZN3lab15bias_activationEPKfS1_Pfiii' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab15bias_activationEPKfS1_Pfiii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : 0 bytes gmem
+ptxas info    : Used 12 registers, used 0 barriers
+ptxas info    : Compiling entry function '_ZN3lab4normILb1EEEvPKfS2_S2_Pfifj' for 'sm_120'
+ptxas info    : Compile time = 2.179 ms
+ptxas info    : Compiling entry function '_ZN3lab10activationEPKfPfii' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab4normILb1EEEvPKfS2_S2_Pfifj
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Function properties for _ZN3lab10activationEPKfPfii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 12 registers, used 0 barriers
+ptxas info    : Compile time = 1.416 ms
+ptxas info    : Used 40 registers, used 1 barriers, 128 bytes smem
+ptxas info    : Compiling entry function '_ZN3lab4biasEPKfS1_Pfii' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab4biasEPKfS1_Pfii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Compile time = 17.474 ms
+ptxas info    : Compiling entry function '_ZN3lab11scale_inputEPKfPfif' for 'sm_120'
+ptxas info    : Used 12 registers, used 0 barriers
+ptxas info    : Function properties for _ZN3lab11scale_inputEPKfPfif
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spilptxas info    : Compile time = 1.228 ms
+l loads
+ptxas info    : Used 10 registers, used 0 barriers
+ptxas info    : Compile time = 0.721 ms
+ptxas info    : Compiling entry function '_ZN3lab7dropoutEPKfPfifj' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab7dropoutEPKfPfifj
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 16 registers, used 0 barriers
+ptxas info    : Compile time = 3.392 ms
+ptxas info    : Compiling entry function '_ZN3lab15bias_activationEPKfS1_Pfiii' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab15bias_activationEPKfS1_Pfiii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 12 registers, used 0 barriers
+ptxas info    : Compile time = 2.084 ms
+ptxas info    : Compiling entry function '_ZN3lab10activationEPKfPfii' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab10activationEPKfPfii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 12 registers, used 0 barriers
+ptxas info    : Compile time = 1.379 ms
+ptxas info    : Compiling entry function '_ZN3lab4biasEPKfS1_Pfii' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab4biasEPKfS1_Pfii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 12 registers, used 0 barriers
+ptxas info    : Compile time = 1.181 ms
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN3lab12safe_softmaxILi2EEEvPKfPfiif' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab12safe_softmaxILi2EEEvPKfPfiif
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 36 registers, used 1 barriers, 1024 bytes smem
+ptxas info    : Compile time = 17.553 ms
+ptxas info    : Compiling entry function '_ZN3lab11scale_inputEPKfPfif' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab11scale_inputEPKfPfif
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 10 registers, used 0 barriers
+ptxas info    : Compile time = 0.821 ms
+ptxas info    : Compiling entry function '_ZN3lab7dropoutEPKfPfifj' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab7dropoutEPKfPfifj
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 16 registers, used 0 barriers
+ptxas info    : Compile time = 3.499 ms
+ptxas info    : Compiling entry function '_ZN3lab15bias_activationEPKfS1_Pfiii' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab15bias_activationEPKfS1_Pfiii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 12 registers, used 0 barriers
+ptxas info    : Compile time = 2.214 ms
+ptxas info    : Compiling entry function '_ZN3lab10activationEPKfPfii' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab10activationEPKfPfii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 12 registers, used 0 barriers
+ptxas info    : Compile time = 1.578 ms
+ptxas info    : Compiling entry function '_ZN3lab4biasEPKfS1_Pfii' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab4biasEPKfS1_Pfii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 12 registers, used 0 barriers
+ptxas info    : Compile time = 1.269 ms
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN41_GLOBAL__N__71dbe095_9_kernel_cu_ef5736885naiveEPKfS1_S1_Pfiiiff' for 'sm_120'
+ptxas info    : Function properties for _ZN41_GLOBAL__N__71dbe095_9_kernel_cu_ef5736885naiveEPKfS1_S1_Pfiiiff
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 37 registers, used 0 barriers
+ptxas info    : Compile time = 4.881 ms
+[ 41%] Building CUDA object CMakeFiles/cuda_lab.dir/gemm/版本V1-线程块分块/kernel.cu.o
+[ 41%] Building CUDA object CMakeFiles/cuda_lab.dir/gemm/版本V2-线程寄存器分块/kernel.cu.o
+[ 44%] Building CUDA object CMakeFiles/cuda_lab.dir/gemm/版本V3-线程束分块/kernel.cu.o
+[ 46%] Building CUDA object CMakeFiles/cuda_lab.dir/gemm/版本V4-向量化访存/kernel.cu.o
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN41_GLOBAL__N__fb2671ff_9_kernel_cu_68f1fdcb10block_tileEPKfS1_S1_Pfiiiff' for 'sm_120'
+ptxas info    : Function properties for _ZN41_GLOBAL__N__fb2671ff_9_kernel_cu_68f1fdcb10block_tileEPKfS1_S1_Pfiiiff
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 40 registers, used 1 barriers, 2048 bytes smem
+ptxas info    : Compile time = 7.422 ms
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN3lab10tiled_gemmILb0ELb0ELi0ELi1ELb0EEEvPKfS2_S2_Pfiiiff' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab10tiled_gemmILb0ELb0ELi0ELi1ELb0EEEvPKfS2_S2_Pfiiiff
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 56 registers, used 1 barriers, 8192 bytes smem
+ptxas info    : Compile time = 24.244 ms
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN3lab10tiled_gemmILb1ELb0ELi0ELi1ELb0EEEvPKfS2_S2_Pfiiiff' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab10tiled_gemmILb1ELb0ELi0ELi1ELb0EEEvPKfS2_S2_Pfiiiff
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 56 registers, used 1 barriers, 8192 bytes smem
+ptxas info    : Compile time = 23.746 ms
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN3lab10tiled_gemmILb1ELb1ELi0ELi1ELb0EEEvPKfS2_S2_Pfiiiff' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab10tiled_gemmILb1ELb1ELi0ELi1ELb0EEEvPKfS2_S2_Pfiiiff
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 64 registers, used 1 barriers, 8192 bytes smem
+ptxas info    : Compile time = 27.148 ms
+[ 48%] Building CUDA object CMakeFiles/cuda_lab.dir/gemm/版本V5-共享内存补齐/kernel.cu.o
+[ 51%] Building CUDA object CMakeFiles/cuda_lab.dir/gemm/版本V6-双缓冲流水线/kernel.cu.o
+[ 53%] Building CUDA object CMakeFiles/cuda_lab.dir/gemm/版本V7-异步拷贝流水线/kernel.cu.o
+[ 55%] Building CUDA object CMakeFiles/cuda_lab.dir/gemm/版本V8-cuBLAS对照/kernel.cu.o
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN3lab10tiled_gemmILb1ELb1ELi1ELi1ELb0EEEvPKfS2_S2_Pfiiiff' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab10tiled_gemmILb1ELb1ELi1ELi1ELb0EEEvPKfS2_S2_Pfiiiff
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 64 registers, used 1 barriers, 8512 bytes smem
+ptxas info    : Compile time = 28.610 ms
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN3lab10tiled_gemmILb1ELb1ELi1ELi2ELb0EEEvPKfS2_S2_Pfiiiff' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab10tiled_gemmILb1ELb1ELi1ELi2ELb0EEEvPKfS2_S2_Pfiiiff
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 72 registers, used 1 barriers, 17024 bytes smem
+ptxas info    : Compile time = 23.872 ms
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN3lab10tiled_gemmILb1ELb1ELi1ELi2ELb1EEEvPKfS2_S2_Pfiiiff' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab10tiled_gemmILb1ELb1ELi1ELi2ELb1EEEvPKfS2_S2_Pfiiiff
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 64 registers, used 1 barriers, 17024 bytes smem
+ptxas info    : Compile time = 21.223 ms
+[ 58%] Building CUDA object CMakeFiles/cuda_lab.dir/online/版本V0-单线程在线递推/kernel.cu.o
+[ 60%] Building CUDA object CMakeFiles/cuda_lab.dir/online/版本V1-并行状态合并/kernel.cu.o
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN41_GLOBAL__N__a694065a_9_kernel_cu_37052f4a5add_cEPKfPfif' for 'sm_120'
+ptxas info    : Function properties for _ZN41_GLOBAL__N__a694065a_9_kernel_cu_37052f4a5add_cEPKfPfif
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 10 registers, used 0 barriers
+ptxas info    : Compile time = 1.409 ms
+[ 62%] Building CUDA object CMakeFiles/cuda_lab.dir/online/版本V2-向量化在线递推/kernel.cu.o
+[ 65%] Building CUDA object CMakeFiles/cuda_lab.dir/online/版本V3-寄存器缓存/kernel.cu.o
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN3lab14online_softmaxILi0EEEvPKfPfiif' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab14online_softmaxILi0EEEvPKfPfiif
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 23 registers, used 0 barriers
+ptxas info    : Compile time = 13.799 ms
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN3lab14online_softmaxILi1EEEvPKfPfiif' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab14online_softmaxILi1EEEvPKfPfiif
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 31 registers, used 1 barriers, 256 bytes smem
+ptxas info    : Compile time = 20.791 ms
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN3lab14online_softmaxILi2EEEvPKfPfiif' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab14online_softmaxILi2EEEvPKfPfiif
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 39 registers, used 1 barriers, 256 bytes smem
+ptxas info    : Compile time = 40.105 ms
+[ 67%] Building CUDA object CMakeFiles/cuda_lab.dir/online/版本V4-多行跨步循环/kernel.cu.o
+[ 69%] Building CUDA object CMakeFiles/cuda_lab.dir/reduce/版本V0-朴素并行规约/kernel.cu.o
+[ 72%] Building CUDA object CMakeFiles/cuda_lab.dir/reduce/版本V1-连续线程映射/kernel.cu.o
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN3lab14online_softmaxILi3EEEvPKfPfiif' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab14online_softmaxILi3EEEvPKfPfiif
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 87 registers, used 1 barriers, 256 bytes smem
+ptxas info    : Compile time = 53.428 ms
+[ 74%] Building CUDA object CMakeFiles/cuda_lab.dir/reduce/版本V2-顺序共享规约/kernel.cu.o
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN41_GLOBAL__N__7aa9279d_9_kernel_cu_aa9db0746kernelEPKfPfi' for 'sm_120'
+ptxas info    : Function properties for _ZN41_GLOBAL__N__7aa9279d_9_kernel_cu_aa9db0746kernelEPKfPfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 12 registers, used 1 barriers, 1024 bytes smem
+ptxas info    : Compile time = 2.366 ms
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN3lab14online_softmaxILi4EEEvPKfPfiif' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab14online_softmaxILi4EEEvPKfPfiif
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 39 registers, used 1 barriers, 256 bytes smem
+ptxas info    : Compile time = 40.575 ms
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN41_GLOBAL__N__f890d077_9_kernel_cu_6637b0ea6kernelEPKfPfi' for 'sm_120'
+ptxas info    : Function properties for _ZN41_GLOBAL__N__f890d077_9_kernel_cu_6637b0ea6kernelEPKfPfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 13 registers, used 1 barriers, 1024 bytes smem
+ptxas info    : Compile time = 2.545 ms
+[ 76%] Building CUDA object CMakeFiles/cuda_lab.dir/reduce/版本V3-双元素加载/kernel.cu.o
+[ 79%] Building CUDA object CMakeFiles/cuda_lab.dir/reduce/版本V4-末线程束展开/kernel.cu.o
+[ 81%] Building CUDA object CMakeFiles/cuda_lab.dir/reduce/版本V5-编译期展开/kernel.cu.o
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN41_GLOBAL__N__ffb72323_9_kernel_cu_e8b8b7096kernelEPKfPfi' for 'sm_120'
+ptxas info    : Function properties for _ZN41_GLOBAL__N__ffb72323_9_kernel_cu_e8b8b7096kernelEPKfPfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 12 registers, used 1 barriers, 1024 bytes smem
+ptxas info    : Compile time = 2.453 ms
+[ 83%] Building CUDA object CMakeFiles/cuda_lab.dir/reduce/版本V6-线程束寄存器交换/kernel.cu.o
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN41_GLOBAL__N__6add6e3a_9_kernel_cu_2412b7976kernelEPKfPfi' for 'sm_120'
+ptxas info    : Function properties for _ZN41_GLOBAL__N__6add6e3a_9_kernel_cu_2412b7976kernelEPKfPfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 12 registers, used 1 barriers, 1024 bytes smem
+ptxas info    : Compile time = 2.488 ms
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN41_GLOBAL__N__c558f888_9_kernel_cu_2ed7be8e6kernelEPKfPfi' for 'sm_120'
+ptxas info    : Function properties for _ZN41_GLOBAL__N__c558f888_9_kernel_cu_2ed7be8e6kernelEPKfPfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 12 registers, used 1 barriers, 1024 bytes smem
+ptxas info    : Compile time = 2.547 ms
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN41_GLOBAL__N__9df4033c_9_kernel_cu_e27dbe106kernelEPKfPfi' for 'sm_120'
+ptxas info    : Function properties for _ZN41_GLOBAL__N__9df4033c_9_kernel_cu_e27dbe106kernelEPKfPfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 12 registers, used 1 barriers, 1024 bytes smem
+ptxas info    : Compile time = 2.765 ms
+[ 86%] Building CUDA object CMakeFiles/cuda_lab.dir/reduce/版本V7-向量化跨步循环/kernel.cu.o
+[ 88%] Building CUDA object CMakeFiles/cuda_lab.dir/softmax/版本V0-单线程稳定实现/kernel.cu.o
+[ 90%] Building CUDA object CMakeFiles/cuda_lab.dir/softmax/版本V1-共享内存三遍扫描/kernel.cu.o
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN41_GLOBAL__N__c6c87a37_9_kernel_cu_6cf2b9f36kernelEPKfPfi' for 'sm_120'
+ptxas info    : Function properties for _ZN41_GLOBAL__N__c6c87a37_9_kernel_cu_6cf2b9f36kernelEPKfPfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 16 registers, used 1 barriers, 1024 bytes smem
+ptxas info    : Compile time = 2.972 ms
+[ 93%] Building CUDA object CMakeFiles/cuda_lab.dir/softmax/版本V2-线程束交换规约/kernel.cu.o
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN41_GLOBAL__N__02a3ad29_9_kernel_cu_a058b96d6kernelEPKfPfi' for 'sm_120'
+ptxas info    : Function properties for _ZN41_GLOBAL__N__02a3ad29_9_kernel_cu_a058b96d6kernelEPKfPfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 20 registers, used 1 barriers, 1024 bytes smem
+ptxas info    : Compile time = 3.749 ms
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN3lab12safe_softmaxILi0EEEvPKfPfiif' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab12safe_softmaxILi0EEEvPKfPfiif
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 31 registers, used 0 barriers
+ptxas info    : Compile time = 14.285 ms
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN3lab12safe_softmaxILi1EEEvPKfPfiif' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab12safe_softmaxILi1EEEvPKfPfiif
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 34 registers, used 1 barriers, 1024 bytes smem
+ptxas info    : Compile time = 16.783 ms
+[ 95%] Building CUDA object CMakeFiles/cuda_lab.dir/softmax/版本V3-向量化加载/kernel.cu.o
+[ 97%] Building CUDA object CMakeFiles/cuda_lab.dir/softmax/版本V4-共享缓存两遍扫描/kernel.cu.o
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN3lab12safe_softmaxILi2EEEvPKfPfiif' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab12safe_softmaxILi2EEEvPKfPfiif
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 36 registers, used 1 barriers, 1024 bytes smem
+ptxas info    : Compile time = 17.648 ms
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN3lab12safe_softmaxILi3EEEvPKfPfiif' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab12safe_softmaxILi3EEEvPKfPfiif
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 40 registers, used 1 barriers, 1024 bytes smem
+ptxas info    : Compile time = 34.894 ms
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN3lab12safe_softmaxILi4EEEvPKfPfiif' for 'sm_120'
+ptxas info    : Function properties for _ZN3lab12safe_softmaxILi4EEEvPKfPfiif
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 40 registers, used 1 barriers, 1024 bytes smem
+ptxas info    : Compile time = 27.128 ms
+[100%] Linking CUDA shared library libcuda_lab.so
+[100%] Built target cuda_lab

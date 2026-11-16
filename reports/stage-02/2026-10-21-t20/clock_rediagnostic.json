@@ -1,0 +1,48 @@
+{
+ "task": "T20/clock-rediagnostic",
+ "generated_at": "2026-10-21T19:20:16",
+ "environment": {
+  "torch": "2.11.0+cu128",
+  "device": "NVIDIA GeForce RTX 5080 Laptop GPU"
+ },
+ "method": "40 次 4096³ bf16 matmul；事件夹 GPU 窗口，CPU 时钟夹 同步窗口；5 样本取 p50",
+ "samples": [
+  {
+   "perf_counter_ms": 72.143,
+   "raw_ms": 77.722,
+   "event_ms": 76.642
+  },
+  {
+   "perf_counter_ms": 72.664,
+   "raw_ms": 78.283,
+   "event_ms": 78.183
+  },
+  {
+   "perf_counter_ms": 72.662,
+   "raw_ms": 78.282,
+   "event_ms": 78.161
+  },
+  {
+   "perf_counter_ms": 72.613,
+   "raw_ms": 78.229,
+   "event_ms": 78.128
+  },
+  {
+   "perf_counter_ms": 72.6,
+   "raw_ms": 78.216,
+   "event_ms": 78.126
+  }
+ ],
+ "median": {
+  "perf_counter_ms": 72.613,
+  "raw_ms": 78.229,
+  "event_ms": 78.128
+ },
+ "raw_vs_event": 1.0013,
+ "perf_counter_vs_event": 0.9294,
+ "historical_reference": {
+  "perf_counter_vs_event": "≈0.94（2026-10-21 修复记录：约 -6%）",
+  "raw_vs_event": "≈1.00"
+ },
+ "raw_agrees_with_event_within_2pct": true
+}

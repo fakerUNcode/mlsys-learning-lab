@@ -1,0 +1,718 @@
+{
+  "date": "2026-11-02",
+  "scope": "readability/comments/notes; no algorithm, parameter or compiler-flag changes",
+  "python": "3.12.3 (main, Aug 31 2026, 10:18:26) [GCC 13.3.0]",
+  "platform": "Linux-6.18.54.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+  "numpy": "2.5.3",
+  "device": {
+    "device": "NVIDIA GeForce RTX 5080 Laptop GPU",
+    "cc": "120",
+    "sms": 60,
+    "shared_per_block": 49152,
+    "runtime": 12080,
+    "driver_api": 12080
+  },
+  "nvcc": "12.8.93",
+  "cmake": "3.28.3",
+  "library_sha256": "f74c9fc37f864e1f5ce2771caf8e144dd41bed49c1e32332e860c507cca55ae5",
+  "original_revision": "c09d316f677a3f0111d5a218da6f120bf527c40e",
+  "formatting_tools": {
+    "clang_format": "18.1.8",
+    "black": "24.10.0",
+    "location": "/tmp/cuda-readability-tools",
+    "existing_venv_dependencies_changed": false
+  },
+  "commands": [
+    [
+      "cmake",
+      "-S",
+      "cuda_kernels",
+      "-B",
+      "cuda_kernels/build",
+      "-DCMAKE_CUDA_COMPILER=/usr/local/cuda/bin/nvcc",
+      "-DCMAKE_CUDA_ARCHITECTURES=120",
+      "-DPython3_EXECUTABLE=/home/alibaba/projects/mlsys-learning-lab/.venv/bin/python"
+    ],
+    [
+      "cmake",
+      "--build",
+      "cuda_kernels/build",
+      "-j",
+      "4"
+    ],
+    [
+      ".venv/bin/python",
+      "cuda_kernels/tests/verify.py",
+      "--output",
+      "cuda_kernels/reports/2026-11-02-reviewed-correctness.json"
+    ],
+    [
+      ".venv/bin/python",
+      "cuda_kernels/tests/torch_reference.py",
+      "--output",
+      "cuda_kernels/reports/2026-11-02-reviewed-torch.json"
+    ],
+    [
+      "ctest",
+      "--test-dir",
+      "cuda_kernels/build",
+      "--output-on-failure"
+    ]
+  ],
+  "files": [
+    {
+      "file": "cuda_kernels/CMakeLists.txt",
+      "before_sha256": "c449089e3d85800eb9e4709eaee123791fa7271fdccc483e397bd54b254f506e",
+      "after_sha256": "7c1a5af1dd4264b0b7892c84ca3f3a659581950805b9c3ab627659e0cf837c1a",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/README.md",
+      "before_sha256": "f579998b9f83c95907a1789f32d7c816267129a1c8447cfa0f72ab21cff442b7",
+      "after_sha256": "b83f7b012bd6ec788a7c824f9414927ba0c9e3b6d3a435b7480a5aacf7bbae7f",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/SCOPE.md",
+      "before_sha256": "12f7db75b50491aae0556932e6beae3c0a2962e1662e00218ac77e8fdd04e0c4",
+      "after_sha256": "0106269ce18bdae4f06046bd04db972cb73657ca4e337349b1baf02a1ac15373",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/attention/README.md",
+      "before_sha256": "d9066f0914d0093cb5f7e6ce55cab8872e86e77f502ed7be6701f15bb2bc15fe",
+      "after_sha256": "fb80b9d704ddb709cf2379a0bd2a9afca1ba19a36ae9fae8497fe052204f6736",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/attention/分页V0-逻辑物理映射/README.md",
+      "before_sha256": "06c7110508f2f8befe3057be62a1cfb3e0726ba5a798c7d33602f088d316c8c8",
+      "after_sha256": "9b07df4d72a23af25fc2c4d365523677a866d8c93172c292a2a509dba5e72b65",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/attention/分页V0-逻辑物理映射/kernel.cu",
+      "before_sha256": "75d4451ce6877399a0aed8be239e52284502b9acf67f46f5cfdd100c55891501",
+      "after_sha256": "bb027e8be107bc2a60ee67dac5b1fe278f8ed668b02f186077f755d8dbeab513",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/attention/反向V0-重计算梯度/README.md",
+      "before_sha256": "8a8343ba147753ca93e3509f3679d09eb3f1002589caae12c1cea7d5c958a8ba",
+      "after_sha256": "5f945839c366c2e63e4422f9ce15e8b88c1973eff64c7b8b463951fc82068f51",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/attention/反向V0-重计算梯度/kernel.cu",
+      "before_sha256": "edb63f40924c89a2c770328b516550d69449552cb492a1c4195cd4c9339683d9",
+      "after_sha256": "9832464a0773506127750834a484d3b71880c41cf33c3f6092e033e7772f3b49",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/attention/版本V0-物化注意力/README.md",
+      "before_sha256": "0790d99ede71f2f476b0f5e7033ce6b1914b606b56b93e609802bc33619f69eb",
+      "after_sha256": "9b70812029ade3bda4400f56073d8933062a4d196b4ee100816669ba8e0d228b",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/attention/版本V0-物化注意力/kernel.cu",
+      "before_sha256": "62746d165a72c1fdf29885ba80cfe6f8dd79649eef1fb9cd28d317a6e10e18db",
+      "after_sha256": "2bcdbfffc87e75b4ac54f6f826f0a851ec3d9b8383ff90091545c12b2cec73f8",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/attention/版本V1-键值外循环/README.md",
+      "before_sha256": "631124e9368cf2ee33d0d9e020f4c477e18bc6824df9eb4c8a341fd6b504d21d",
+      "after_sha256": "1d007e8c84c180fb62ab83015e02db0a347051557d5b746b4c49f5ccaa0a0080",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/attention/版本V1-键值外循环/kernel.cu",
+      "before_sha256": "7494035f2cda320f783eb24900e180671f3cb72b923851b4542a0cb97efd7574",
+      "after_sha256": "53da0bf8ffd33405f471897672fdd753070ff0c018d240dc528d111ada093709",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/attention/版本V2-查询并行/README.md",
+      "before_sha256": "b4271228f2f52312a5eec00a07634d3bfe3998d73fa61380c0ed7f59ce8488fd",
+      "after_sha256": "dbc321b20e5f2482e395a06a5157ad351dbbd114277ffb79126bb0b2dc526e23",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/attention/版本V2-查询并行/kernel.cu",
+      "before_sha256": "37528ba3fd18b43a81f3ffce39a342eb7c420eb08381ecd0865d2509abac107c",
+      "after_sha256": "d76933f7665ae1f5c02b0056ce696a4fb96932600fc21cdf56d96d6424bd7e1f",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/attention/解码V0-分段合并/README.md",
+      "before_sha256": "e6b4a032d17fcc67a92b9ca906d1f0b0a441fa752548c1921452d9751c3d529a",
+      "after_sha256": "de8df7f11db98f697d36dde256467eda5b740e1cddb202160792cea21a0899ad",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/attention/解码V0-分段合并/kernel.cu",
+      "before_sha256": "9806ac5fe651d42820efbb9dee8047a6e69be3fca2cf39445eb1af6a83c81464",
+      "after_sha256": "1575e538cb2cd9deb15d39b3281109f1b573ee35f03409058e9d8701ccf8f75f",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/common/README.md",
+      "before_sha256": "f85f095b0135404eb8fd37b66b0cd2b79a1e1681d9a766c7d5c1f8cdbcc2199b",
+      "after_sha256": "0afeef32bc850e97913551245efadb538328916f95c7362592c2b94355002112",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/common/api.cu",
+      "before_sha256": "fc9ec6874e374270c74ea474347153fbffb4e5bdd87012bbd8edf3a0c7175750",
+      "after_sha256": "bf2572a03733356c629b4f580e9caa43df295fd3bdfe5606379c4fda78b9c954",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/common/attention.cuh",
+      "before_sha256": "385d5af6f90205e40366ba8ec3369f379e1f72a3f1ee335482d115eaa2468a4c",
+      "after_sha256": "a6cfa19250cc2c46ccaa456e0fd3d6c99e9282681535dc89332f22e0343fa203",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/common/core.cuh",
+      "before_sha256": "c8d41e49f8ea89d6edde04955f141b984b86067437c98803ffdba673c736a778",
+      "after_sha256": "753c3a5c368113cb3d480fa03032a90d203cdac3213b5059e633dc7324a91255",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/common/fusion.cuh",
+      "before_sha256": "bc5165d7ff968e3143a98ceda9ccf1ec5f331ddde441d89abcc263f55f458ab6",
+      "after_sha256": "b4cb9d2923c3e962df9e92d56bd9ea5a983e10efc2c7eff89eb89436f7f5d607",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/common/gemm.cuh",
+      "before_sha256": "5132dc19ad07f35fee5dbfcf4506acbad6856bb744e015aee20aee8994a20c25",
+      "after_sha256": "9d4a8906da47afa8221aac9d718bb92ff4770d7a0dfafd04c550e28488941728",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/common/launch.h",
+      "before_sha256": "032daa182a0d6da4871cd64fa56369c7b64ce3cb27085834c7b402d7bcf2e1b1",
+      "after_sha256": "32e7946670c742ec2cfe1642241f376b32646b2097f9423fe80fe5091b5ab8fd",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/common/softmax.cuh",
+      "before_sha256": "415bf7e68636e7286c88f04005cf4401f824788d4140260ff36a555ee11a0a7d",
+      "after_sha256": "a7009e2b97a1bf4b6c420b29c44b0b51c408c3812c8cddaab9e0ec336780e865",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/common/执行与内存.md",
+      "before_sha256": "2b9dd2762bcbea8b9eb345a168c7c0a2e121a10fc62a4fd04342b1012aec6bb3",
+      "after_sha256": "2b9dd2762bcbea8b9eb345a168c7c0a2e121a10fc62a4fd04342b1012aec6bb3",
+      "changed": false
+    },
+    {
+      "file": "cuda_kernels/common/规约原语.md",
+      "before_sha256": "71501e2804d538931a3b92d9b1d5585940cce31b1b96f8c177665cbd7f4b0be7",
+      "after_sha256": "71501e2804d538931a3b92d9b1d5585940cce31b1b96f8c177665cbd7f4b0be7",
+      "changed": false
+    },
+    {
+      "file": "cuda_kernels/fusion/README.md",
+      "before_sha256": "09c1a484cf3a685a24c4b7c6989f3a6d357f40d3f8bf5b6dcd30122cdd7b6823",
+      "after_sha256": "90947cec8ba187ca7c3abe759c45080cd86ecae21598a1a82c34228e85bfb783",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/fusion/版本V0-偏置激活分离/README.md",
+      "before_sha256": "362067bc0827ff7c20ddf6913bcd2b373970542abe26f40ff2178a82534cd503",
+      "after_sha256": "f8ee4db9c3c433339e0701df275e28faa510d13e6b403fc90aa9fce5283c6986",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/fusion/版本V0-偏置激活分离/kernel.cu",
+      "before_sha256": "f0109882d9622e337fd309fe9b49451ccd450f8c6e004c21d1e606c2ca3f069d",
+      "after_sha256": "ed01f0f863ef95ffa121a7cd6794bc98c5554a34f04c004265df708a4235c6d9",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/fusion/版本V1-偏置激活融合/README.md",
+      "before_sha256": "7327906d0c7e2ef61f0ac72ed3bb1be9a81cb4d2dbe8ebbff77e83dfa49ebd29",
+      "after_sha256": "0ed574d86013574db06f423b14f190f74906f847be005fac7fbff022b0ee8ac5",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/fusion/版本V1-偏置激活融合/kernel.cu",
+      "before_sha256": "def4da979c80e0746a0915290a081971dc94a988484ec47bb031e944e0e2049b",
+      "after_sha256": "0f848d338d4235e2cd7117b2946634fbea7d146af1959078bfcfd214fbc8bab7",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/fusion/版本V2-偏置高斯激活分离/README.md",
+      "before_sha256": "7b5e47b5c39d948daaec11adaa71ba24905417f0990edd873b5de652c78c82cb",
+      "after_sha256": "d566f1927e43ca030e58b3a6fdd873b8395d561aa7fefc70cf11d1dd9663cded",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/fusion/版本V2-偏置高斯激活分离/kernel.cu",
+      "before_sha256": "3f1125f0c172312f65168796e4ccbe799c502bd6ff3e37440eed5572e8e2f48d",
+      "after_sha256": "1930e38e89435f5d2c13e75987791ff71dc8a57eb9c23f746fe0cf3bed4bbb15",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/fusion/版本V3-偏置高斯激活融合/README.md",
+      "before_sha256": "0801bdeeb89ebb930f83d8c4b0dbbabe9286a528180e166a7a5ef13cdd86657c",
+      "after_sha256": "f03d529d88a8edc1dc60c80f92812b10edfeb4929ef8741286054ebba89db72c",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/fusion/版本V3-偏置高斯激活融合/kernel.cu",
+      "before_sha256": "5fd3a3dda7a104199f6c319813c2a1c02dd3c9ada552e93338b76d329561e2ae",
+      "after_sha256": "3f7492bfcde06f027dfec5a22645dcf626fb212e27f8b6897d9d88d7b884eed2",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/fusion/版本V4-层归一化丢弃分离/README.md",
+      "before_sha256": "0bc4a149ff837cb5c759d25fcd79dcf24af1e4c70fdc5ec5278aaa6a040cc242",
+      "after_sha256": "5dd1bc4aa63c0d03428190776e593ea84576d000d9ffa7750fea8451c8e565d2",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/fusion/版本V4-层归一化丢弃分离/kernel.cu",
+      "before_sha256": "c95e31194d84557ecc2415f0b2ab0791997b09c7214a629d5f9aac4e800fa5f9",
+      "after_sha256": "c5c34a82f021832cbdd1570503a9f2386d3406739ddefd1240d06436ced3e50b",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/fusion/版本V5-层归一化丢弃融合/README.md",
+      "before_sha256": "bbf6b342f32be4c8c0968681593563fa581698ea8a420e0ea85204c758cac5bf",
+      "after_sha256": "0fe0b11c40e8a458d717baad1c310df3bc1ded7101784132da5af869b1d7e731",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/fusion/版本V5-层归一化丢弃融合/kernel.cu",
+      "before_sha256": "e43a7b3ebf40162917fea46831bd121341190c5e88a302fa4de6b33711540ef8",
+      "after_sha256": "67c9f028f5782f717eed17ad71adac76435fe08ef0e0bc731afe4243a399b350",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/fusion/版本V6-缩放归一化分离/README.md",
+      "before_sha256": "fac818f140083a3052fb076d83b5876c3b7ca65ace447658d01151eb08600b6f",
+      "after_sha256": "0101056a0da05e80f3b2e0bf8816734c16c2fe1ee430b2e81dd80d1190e3b567",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/fusion/版本V6-缩放归一化分离/kernel.cu",
+      "before_sha256": "e53d1f6d24cf547896e9b7fa1a2001c9eed9374cd844e1dfac3177d058621a5a",
+      "after_sha256": "1843d11b88ba5a996f877ddede567d00bca76c7d697ae2cdfc8221dd3dc82d10",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/fusion/版本V7-缩放归一化融合/README.md",
+      "before_sha256": "22f0f99311d4cd60a5a52d6c436da365d8bf3f85140b18a04a497cb1e2c15c4b",
+      "after_sha256": "5a74e8d21afd529efe24448ee443e8604223888ca4200aee0b66dd0f65eea6a4",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/fusion/版本V7-缩放归一化融合/kernel.cu",
+      "before_sha256": "2ed0e38e04454b849e1ea4982ffcd0fbe43e74439e41f24b1f5e6e6641a1c9e9",
+      "after_sha256": "e90d202a762d4aa575ecd24d040a2e09d3a99bcccaef24f1047cbc92dc998188",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/gemm/README.md",
+      "before_sha256": "3c8bad4c2789cfe43d7b2bc1a504b22406182ba46430c3521d45b4cd165471af",
+      "after_sha256": "62e8f2cc0ef8a836f05f42d32ea2cca14ba029917d879c37fbb925018800abf2",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/gemm/版本V0-朴素矩阵乘法/README.md",
+      "before_sha256": "98b512ee033ca97e312bccfdaa958a7b167455fcbc488b8165cb3e982111d6e6",
+      "after_sha256": "920c0b61478add9dde68fdfe2bfd319e4437cdfac4d058d358e5c2e66b2e9619",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/gemm/版本V0-朴素矩阵乘法/kernel.cu",
+      "before_sha256": "6a48900647e2fdce437c3bd5e362a06646d4b771eea1e78a0dcd121eaef89ef1",
+      "after_sha256": "070b7fb6ff7f1e21bda592681f2901ef6107e0327e627788baa772b2c4f114cf",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/gemm/版本V1-线程块分块/README.md",
+      "before_sha256": "c36b8cf3f63d3cb0c1de700c490e54eea16db247729e0cfcde30460b74abc94c",
+      "after_sha256": "7df374bd325379b2835da357bf0611fd8a10815895df9e75e972d1e765ea58aa",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/gemm/版本V1-线程块分块/kernel.cu",
+      "before_sha256": "af59995786da1f408a74e0af825897514b6c2031e20bb472cfa0260071b1c140",
+      "after_sha256": "492ee6c3013218429cf1eba71fbccccce2ec784df384f3f3f153cc007401548e",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/gemm/版本V2-线程寄存器分块/README.md",
+      "before_sha256": "fb8ac99016c199d9ae678425bfeeef668ca5f22a32a212d4838cec9ff23d84c3",
+      "after_sha256": "37fa43c535e5b1b456cb8e386e006c0c93187623d7c304e482a716c88fff59a6",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/gemm/版本V2-线程寄存器分块/kernel.cu",
+      "before_sha256": "f3ac2d1b803e08baea3c7722901c2acf9a763c4ab4521769db154d6e29da7a55",
+      "after_sha256": "941f2605f0b96d0050eb72bbf9f88dac90908e293bd77ee61026eec0326f3da3",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/gemm/版本V3-线程束分块/README.md",
+      "before_sha256": "20ab8a033195832ceb06475b19765cedd81bf3aa4d33591543e5649b4eac48bb",
+      "after_sha256": "01198c042002ae4a40dc5ce772bb0881be2a5ac0826bcf36916536c37bb7d0dd",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/gemm/版本V3-线程束分块/kernel.cu",
+      "before_sha256": "586d6a7421212607f57804232749deb59e2f649f401ff6eeae2c4dfd8a53d0ff",
+      "after_sha256": "cb909b8459fda9937ed587829f4b45d5426cc37d083d0fa9993bd4af9cb62204",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/gemm/版本V4-向量化访存/README.md",
+      "before_sha256": "d887f264330d0b3a17fd76d914e96a685668b99f2ead1815225e00cb7207071f",
+      "after_sha256": "67ea0e112284e47e1b58853a559893962eb3d6c6b0fa6d94d7c2351ba7aaef82",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/gemm/版本V4-向量化访存/kernel.cu",
+      "before_sha256": "985c97aa107857968c3f0b593ab11d94486215f52bc13254ecb1a0783ff9bc2b",
+      "after_sha256": "c4002f3bfc94ac7fecd6e99e5d1bc450ce0662f82d82af7a8add841701004b36",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/gemm/版本V5-共享内存补齐/README.md",
+      "before_sha256": "961750d335e7ed0626ad4db0077071cd8fd3e889128251233212dc1489035069",
+      "after_sha256": "fc253da31e4736207b20b96f8d7ed53d6c85f1505d7b15d0159fa867767b70f5",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/gemm/版本V5-共享内存补齐/kernel.cu",
+      "before_sha256": "3887458271ce1add3605d2dedbdbe08abd5454f87343da540b534a52200b5149",
+      "after_sha256": "ba413e025d3ff7334ff4fe0cddf417178856e8ae97f5f9f49effaf5bf63d49d9",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/gemm/版本V6-双缓冲流水线/README.md",
+      "before_sha256": "9ef7a75c200ad3742bea1b89d4590321bcb2c48c8b81cc74657af19e70f2540d",
+      "after_sha256": "de18c2a378069daf91a8e82a689a7fa010bd939738cf78b50c027e5d20b0085c",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/gemm/版本V6-双缓冲流水线/kernel.cu",
+      "before_sha256": "5034de0fbe65a9a01c9055e1ef5e637fe078802839848aa47f3a58c6cce5d7c9",
+      "after_sha256": "a95d3c855a5c169fdffd33dd3b489a3428df8cda33502e973033196eb8530db3",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/gemm/版本V7-异步拷贝流水线/README.md",
+      "before_sha256": "f89e96b67e01cd473a8e9ec7dd34827bbb19bb5422d36d620503a2eb56fb0412",
+      "after_sha256": "bea8ba540b0313960d3c13c982bf5153ad81d4136c003dfdcf3b37adda1b1e17",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/gemm/版本V7-异步拷贝流水线/kernel.cu",
+      "before_sha256": "104338864e8833fe8201423275316d0127d9e5fb714f868215a35fbd3e07d8f7",
+      "after_sha256": "b81a4a845fcf67070f83cb9ec513d4c7befcdc4fcbe20deb89f213362a551a20",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/gemm/版本V8-cuBLAS对照/README.md",
+      "before_sha256": "c16bcb104f6eb66841f74760aef7562ce009c117d7a1a16a5c15e4cf840b9ade",
+      "after_sha256": "7a1942cb4ae520e164f0be80b430c7a110db2f4b220e175318c1ea64be161088",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/gemm/版本V8-cuBLAS对照/kernel.cu",
+      "before_sha256": "543141e9d181a00f6fe4942653a61bbd23fee7484bf22c14404bdc7cae35465b",
+      "after_sha256": "8c827d84471a2630ad6dbf69808153619dbccd5363a96deb35abd7a0f99fabe1",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/online/README.md",
+      "before_sha256": "e0e03ca8ab4cccf96bf1804e6f91c8bb1a3cb0eb3b412484e6e64c03fa772dd0",
+      "after_sha256": "1c9546ecbc7e61bfff3e5f94c57d9fbabeea12cf33dce97ac1e0200fa121b982",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/online/版本V0-单线程在线递推/README.md",
+      "before_sha256": "fd2364f2131d40dcc2dd3614d50ed644e906b1a988a015cd311462ee493f4d7e",
+      "after_sha256": "1a29d415224049b589b91254f1300529a989503d128e423a3345b948d69ce3fa",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/online/版本V0-单线程在线递推/kernel.cu",
+      "before_sha256": "4b73b45e43bb5e9b778f5f0b0c12c9c591e0cafa1ff5eba46c028c89c1bbd029",
+      "after_sha256": "40465d20c2d3d7107783768b34c44c03c47abae222bb438e15fff4e27869254f",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/online/版本V1-并行状态合并/README.md",
+      "before_sha256": "d89c992e60dfeace03078b2e610ce49f5bb123e0b0c27e82f05653787d2146f9",
+      "after_sha256": "31002effcb3df514fa84175646a727e60e4b8c1f50100be36885bc9e213b7720",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/online/版本V1-并行状态合并/kernel.cu",
+      "before_sha256": "389cfe80602ca58327302ca9e23873bc9d866a0a689d87911f6d7248135ceb9c",
+      "after_sha256": "c5e8cfd4c7cb5b3de596a61dc164cd96e1443758ea5bf2fad4b369083b30a2e9",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/online/版本V2-向量化在线递推/README.md",
+      "before_sha256": "2c5513da41fbe3ad28a173ae80440be8c5d0e88c2fd5fd94632504e2a1218096",
+      "after_sha256": "b0e04e1080cbeac043f2def27b947d4630b908abd6f457f5c791b7d15d739fac",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/online/版本V2-向量化在线递推/kernel.cu",
+      "before_sha256": "8bee46b0c7211628e8683329623796103dc0138cdd0a35e3cbae96cd45555cbe",
+      "after_sha256": "90d7b6b826d9e4da4bd66f39d684d166ffa01d1e0294b880f614d349bd55271d",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/online/版本V3-寄存器缓存/README.md",
+      "before_sha256": "534c1d05cc7cf2d1ba0b55a68793426695713fcaac4440a7dc1ee0ff0e9c88c1",
+      "after_sha256": "8b217daf0a1814acce27cbafbf923f670dcad05b6754e5d0aa4575cfb741bca0",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/online/版本V3-寄存器缓存/kernel.cu",
+      "before_sha256": "5fd233a6bf4c432733b493b3e740bcf676bad27c8443172339213f519c356a36",
+      "after_sha256": "2bdd190d93aad919c960071716f5e29af059b1a03a1806a5969bd360a4aa9c47",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/online/版本V4-多行跨步循环/README.md",
+      "before_sha256": "812057c84f2a844a14d1a1f748d7d0f0ad734be84576ff80cef2fdf38f7f093b",
+      "after_sha256": "a5f7313921ffabd018c9d563d41a730d717b14304dda471a7244b5bcd389473b",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/online/版本V4-多行跨步循环/kernel.cu",
+      "before_sha256": "279861c8e09de9dc393ac377e36b251611b5070217912178b20a5305ec74a47c",
+      "after_sha256": "e816217f566d961a9c501fb5667b88a90c4c4541a4b9ba2f46edd4f14acf6ffd",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/reduce/README.md",
+      "before_sha256": "23b7cafae94454180ee41832eac5ce0988396afdfd045c8cbfebee07c16b9086",
+      "after_sha256": "8b67eb35e16b5905a56d0caab845c23925fa453976b017ed29122476749c8422",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/reduce/版本V0-朴素并行规约/README.md",
+      "before_sha256": "98de4a23898148e06eb7abf54f5074b2adae3e985cf36ecf1f50fb211d5eccfd",
+      "after_sha256": "5997b06a3cc30863e4e56cb3470f009851ae7335df81736978f7843e5c7b3a0c",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/reduce/版本V0-朴素并行规约/kernel.cu",
+      "before_sha256": "4232f447b25352b89a0815d3b2800559cddaaa4c0942b46c6403339a0da26b92",
+      "after_sha256": "b51991e2db1cfcc6861bc4ec2dc154438a8fe4864273967f73850e7c2b709185",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/reduce/版本V1-连续线程映射/README.md",
+      "before_sha256": "222faabbb82cd996dff96302ecff917e28366da542d53c45d4b3f735749198aa",
+      "after_sha256": "825ce61222b1518c5153a61e0f624e9548ccfd2a12eccf17b923ef686af55d9e",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/reduce/版本V1-连续线程映射/kernel.cu",
+      "before_sha256": "8c923e82503514581b25a9ebf432552f485a6b47afc93c1be3f1a63414bcb4e6",
+      "after_sha256": "6a3f1014208a8f2e163b2a52b1228a5c71ff54af6a6abf3446038ad46fdecd7e",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/reduce/版本V2-顺序共享规约/README.md",
+      "before_sha256": "e79e2be4fc14eb179186801f153c0c8d350d51ba6ecfe7102ffabe097a43d6dd",
+      "after_sha256": "2da1f982aab0e4af50eacee1422c33c048b0bd8abbf09e92d9412e4470b9036d",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/reduce/版本V2-顺序共享规约/kernel.cu",
+      "before_sha256": "15787e5afc1afab8f36b9fe666b624a370a54f441c212a6b162dec6ff5cd2b62",
+      "after_sha256": "5ce6df3f311c2e74ce5a0956b1f8c9c4ebc6d81a4f1097b4741cf1a42292ee27",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/reduce/版本V3-双元素加载/README.md",
+      "before_sha256": "4cc837d3f04b332fc0c0ab76c0ef0475a11741952ad5809a3721c92f513ee6fc",
+      "after_sha256": "1b0c09328250d89955c855d26e9c0bb24e8310e51b2af7faaf294c487fafe538",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/reduce/版本V3-双元素加载/kernel.cu",
+      "before_sha256": "c90e00ef33a9e053f2d282bc181f7369506452ec6090c6bcf0a3c1c78362032d",
+      "after_sha256": "22c11701022093d11a26d96ce2ff896cf929f0af4241ef42eee1eed5bb7bb819",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/reduce/版本V4-末线程束展开/README.md",
+      "before_sha256": "0d6dc12c0946207712ca066501adab553e0df8c0ec74ef2ee4a2802555c65c66",
+      "after_sha256": "71fddacb7e357d1d77a37fd7f2f9c8d905e0a2deec733ea9ddaa815d40e46ef3",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/reduce/版本V4-末线程束展开/kernel.cu",
+      "before_sha256": "6688cb66eaf387aa131dfc7366cc78fe5db3b8c8285d1517a50f14502deedc68",
+      "after_sha256": "6afde15cf4cb6cb5d1d9d929a47e6cabc72161902c86f934260408babea48312",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/reduce/版本V5-编译期展开/README.md",
+      "before_sha256": "51377878b6544e71ac60bb185ff252757b04e6d58079e26b563899f39dc12744",
+      "after_sha256": "8908dcf567a0c00153fb7e94a1714a2cf0b530a7355fa2d691cf8c69a5be0140",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/reduce/版本V5-编译期展开/kernel.cu",
+      "before_sha256": "af50f06bf26a9e3253235b2f03e814d2a025951085a8cef4e1bbc83bb513a1bb",
+      "after_sha256": "6925b9cc9565d2883e98f335468cd845d52b2fa485fcce466e50beeda015bcba",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/reduce/版本V6-线程束寄存器交换/README.md",
+      "before_sha256": "0c4576b83c180a2a94f4b58b2711da103f93523d4fb94d1067824a7923465dc1",
+      "after_sha256": "2c1c1a7732f75696a7074caa873044ba015fb86956792a4b0ef8b6c4a3e974d8",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/reduce/版本V6-线程束寄存器交换/kernel.cu",
+      "before_sha256": "d851d426b23a1e75af30ba22b9acea69f13719fa01bbc83e19c84e8514de23f7",
+      "after_sha256": "df946998ed1212ac5a7e72965de8a7fca07d232be36a0eb711c98af8bd5005e5",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/reduce/版本V7-向量化跨步循环/README.md",
+      "before_sha256": "6c2e6a362bf68d3ffb00273bfa30005aa2a95fc717d3658b8c8ec412d21cdaaa",
+      "after_sha256": "2c0cb6276a9042594e2410bcf7e0d4ee2b3891b2b13d319ab80d23843cd41906",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/reduce/版本V7-向量化跨步循环/kernel.cu",
+      "before_sha256": "15a0e4ef41bce912a4c8a48e1dd7cc9dc2159aeecaeda7e4d70a8e1f418096ee",
+      "after_sha256": "277c95357938b3873fec8334c8cf34dd5cbd0ea9671b45449deacd081f8fa7e2",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/softmax/README.md",
+      "before_sha256": "da235cf1032b1e27640d6bd2b0685722006d647d441e8337fe67a69ef68588a6",
+      "after_sha256": "e2d9044c51905c31f31f9def4daf20018b683daec7d3fd9a456179b65ade25cf",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/softmax/版本V0-单线程稳定实现/README.md",
+      "before_sha256": "e3e5acc323143f1f0e2cca4f46a8718b629081018c12a43e93cdd84a00623e2c",
+      "after_sha256": "1dc6751b14be163da82aade892c26e67f4af57850ace3cec326126c41c758238",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/softmax/版本V0-单线程稳定实现/kernel.cu",
+      "before_sha256": "728955a2b65b340bc298e5b263535ecb75e5044bc9536018404fa25ddbbe55d6",
+      "after_sha256": "a823711209f1a909f6bc8db84469e1b9dc28cb76a393cfe1a95469923d6764d0",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/softmax/版本V1-共享内存三遍扫描/README.md",
+      "before_sha256": "e90fed53b29bd97ea1096eedb450471a3ae31e982b5d8f7c182032ea85cff730",
+      "after_sha256": "39b551abf8d43bd74d61450bd546adc5010da2ce90de292d6affaccf0ef4d43e",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/softmax/版本V1-共享内存三遍扫描/kernel.cu",
+      "before_sha256": "16c3e0f52ab8d89b20872b7543d609d54f31c45666856f3d2965a53ba1c1b544",
+      "after_sha256": "bb3adb695d3dd0a50f14b7b0bb07abc3dae078b43ebd830c452ede869972aad2",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/softmax/版本V2-线程束交换规约/README.md",
+      "before_sha256": "2d6311c388bea16480b3120684188b81e2169d4311498a449fbfcf5459272a72",
+      "after_sha256": "44aea1e35478ddd0fbda5e3998ba9050125f0ce62b521d77930a24e236e07884",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/softmax/版本V2-线程束交换规约/kernel.cu",
+      "before_sha256": "c8c1eb4c39c839a03c73bfe7eb58b25002e136134931b941c0fd4839f2c1d21c",
+      "after_sha256": "48d2e1678dcec10abf2aaf08faedf37571524053e136c76c5cee1647ce97b995",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/softmax/版本V3-向量化加载/README.md",
+      "before_sha256": "68071b8a483f8c82b125b5912a29db70526857bb45b527ba0139e4d8a719a070",
+      "after_sha256": "f8c46cc9a78fdd98b5e15b8f318f8b0b20321416412adecadc66c6c68c7f0a51",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/softmax/版本V3-向量化加载/kernel.cu",
+      "before_sha256": "a61b7eda3cfc429194a43a7d6e106ec4f08eb172075e7e5752f7b535a4b55b69",
+      "after_sha256": "a036ee9a1e96cec738d1e48c84e914e69602927bbbc667512a89b42c890817dd",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/softmax/版本V4-共享缓存两遍扫描/README.md",
+      "before_sha256": "5925a34c97500d6cf2eec0374e7f6b4b8ef6336f8fa916ee4f11ae668b843405",
+      "after_sha256": "a850ce281d27dbe079ff68b7733c5a597ef53d71976be0efc0fced10511ea79b",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/softmax/版本V4-共享缓存两遍扫描/kernel.cu",
+      "before_sha256": "300b92dbe17c53c99ea2bd512fa35330008c141be9b49298c513c346f230f803",
+      "after_sha256": "d2e7408af1f865ddcf7806065e84096eb7fed73aee348e4fd6a591e1671e6149",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/tests/README.md",
+      "before_sha256": "d5908188b697186e1ad8e383141477713edfec32f27f68cef7cbf284b54f3330",
+      "after_sha256": "0d72ed7b9a6e2631493293e0b9ab8b2ee157692685379f9305e5afe6f5db2721",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/tests/audit_docs.py",
+      "before_sha256": "dda6227b4a4d4a14aa9da39d57482fc2c663ab317f2574e2af71b63039da67d7",
+      "after_sha256": "709b09f1f95c3ca07a7f3b154ad899c1f8bd6d419525b8b8d77392467b5488c5",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/tests/benchmark.py",
+      "before_sha256": "4172d49db275abb4332d730be8c99e4df28702425690a5cc2e952d479253029e",
+      "after_sha256": "c70a92ff323eac6f85b219d42755145e6b2bd19aa56271d71463f5973664c037",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/tests/demo.py",
+      "before_sha256": "11b87bf76348981f7afa92662da0266631c64129842121370f81c3218cb45c8c",
+      "after_sha256": "150838cf393a3759f09147ed4b42cf9dbbc8808d386c5cf7c32edd5299a08722",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/tests/lab.py",
+      "before_sha256": "84b0597c55c2daa32a86543c7e13ce2d3719649c69f6827ac1cb310f422df4da",
+      "after_sha256": "19cd09bdab4b436a35245b2116e73bb53938d44b04811d2b9b8b192b1c974f16",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/tests/torch_reference.py",
+      "before_sha256": "f1f76b2e42d016e03aa7472460cd56828bf35d64ea3af509c4822055a9511b42",
+      "after_sha256": "516fe7dcfdcadba84c5120cc95e8e44bfeec183c628417115c994a8fe5e52c42",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/tests/verify.py",
+      "before_sha256": "9e442732bf77fa70b15f8f7cb97dae7a9671b22d9119411b1ab9bd7f98833070",
+      "after_sha256": "4c32dcfd80ef2798d38838045c3fc0cffee13dd27c2ca27579d8d5ba9632a0bf",
+      "changed": true
+    },
+    {
+      "file": "cuda_kernels/原文对照.md",
+      "before_sha256": null,
+      "after_sha256": "068747cb79f64dac06b8c69def3351a28cce461f8c78302810349c287d3c7fbe",
+      "changed": true
+    }
+  ]
+}

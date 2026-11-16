@@ -1,0 +1,248 @@
+[
+  {
+    "family": "reduce",
+    "version": 0,
+    "directory": "reduce/版本V0-朴素并行规约",
+    "source_section": "3.1"
+  },
+  {
+    "family": "reduce",
+    "version": 1,
+    "directory": "reduce/版本V1-连续线程映射",
+    "source_section": "3.1"
+  },
+  {
+    "family": "reduce",
+    "version": 2,
+    "directory": "reduce/版本V2-顺序共享规约",
+    "source_section": "3.1"
+  },
+  {
+    "family": "reduce",
+    "version": 3,
+    "directory": "reduce/版本V3-双元素加载",
+    "source_section": "3.1"
+  },
+  {
+    "family": "reduce",
+    "version": 4,
+    "directory": "reduce/版本V4-末线程束展开",
+    "source_section": "3.1"
+  },
+  {
+    "family": "reduce",
+    "version": 5,
+    "directory": "reduce/版本V5-编译期展开",
+    "source_section": "3.1"
+  },
+  {
+    "family": "reduce",
+    "version": 6,
+    "directory": "reduce/版本V6-线程束寄存器交换",
+    "source_section": "3.1"
+  },
+  {
+    "family": "reduce",
+    "version": 7,
+    "directory": "reduce/版本V7-向量化跨步循环",
+    "source_section": "3.1"
+  },
+  {
+    "family": "gemm",
+    "version": 0,
+    "directory": "gemm/版本V0-朴素矩阵乘法",
+    "source_section": "4.1"
+  },
+  {
+    "family": "gemm",
+    "version": 1,
+    "directory": "gemm/版本V1-线程块分块",
+    "source_section": "4.1"
+  },
+  {
+    "family": "gemm",
+    "version": 2,
+    "directory": "gemm/版本V2-线程寄存器分块",
+    "source_section": "4.1"
+  },
+  {
+    "family": "gemm",
+    "version": 3,
+    "directory": "gemm/版本V3-线程束分块",
+    "source_section": "4.1"
+  },
+  {
+    "family": "gemm",
+    "version": 4,
+    "directory": "gemm/版本V4-向量化访存",
+    "source_section": "4.1"
+  },
+  {
+    "family": "gemm",
+    "version": 5,
+    "directory": "gemm/版本V5-共享内存补齐",
+    "source_section": "4.1"
+  },
+  {
+    "family": "gemm",
+    "version": 6,
+    "directory": "gemm/版本V6-双缓冲流水线",
+    "source_section": "4.1"
+  },
+  {
+    "family": "gemm",
+    "version": 7,
+    "directory": "gemm/版本V7-异步拷贝流水线",
+    "source_section": "4.1"
+  },
+  {
+    "family": "gemm",
+    "version": 8,
+    "directory": "gemm/版本V8-cuBLAS对照",
+    "source_section": "4.1"
+  },
+  {
+    "family": "softmax",
+    "version": 0,
+    "directory": "softmax/版本V0-单线程稳定实现",
+    "source_section": "5.1"
+  },
+  {
+    "family": "softmax",
+    "version": 1,
+    "directory": "softmax/版本V1-共享内存三遍扫描",
+    "source_section": "5.1"
+  },
+  {
+    "family": "softmax",
+    "version": 2,
+    "directory": "softmax/版本V2-线程束交换规约",
+    "source_section": "5.1"
+  },
+  {
+    "family": "softmax",
+    "version": 3,
+    "directory": "softmax/版本V3-向量化加载",
+    "source_section": "5.1"
+  },
+  {
+    "family": "softmax",
+    "version": 4,
+    "directory": "softmax/版本V4-共享缓存两遍扫描",
+    "source_section": "5.1"
+  },
+  {
+    "family": "online",
+    "version": 0,
+    "directory": "online/版本V0-单线程在线递推",
+    "source_section": "5.2"
+  },
+  {
+    "family": "online",
+    "version": 1,
+    "directory": "online/版本V1-并行状态合并",
+    "source_section": "5.2"
+  },
+  {
+    "family": "online",
+    "version": 2,
+    "directory": "online/版本V2-向量化在线递推",
+    "source_section": "5.2"
+  },
+  {
+    "family": "online",
+    "version": 3,
+    "directory": "online/版本V3-寄存器缓存",
+    "source_section": "5.2"
+  },
+  {
+    "family": "online",
+    "version": 4,
+    "directory": "online/版本V4-多行跨步循环",
+    "source_section": "5.2"
+  },
+  {
+    "family": "fusion",
+    "version": 0,
+    "directory": "fusion/版本V0-偏置激活分离",
+    "source_section": "5"
+  },
+  {
+    "family": "fusion",
+    "version": 1,
+    "directory": "fusion/版本V1-偏置激活融合",
+    "source_section": "5"
+  },
+  {
+    "family": "fusion",
+    "version": 2,
+    "directory": "fusion/版本V2-偏置高斯激活分离",
+    "source_section": "5"
+  },
+  {
+    "family": "fusion",
+    "version": 3,
+    "directory": "fusion/版本V3-偏置高斯激活融合",
+    "source_section": "5"
+  },
+  {
+    "family": "fusion",
+    "version": 4,
+    "directory": "fusion/版本V4-层归一化丢弃分离",
+    "source_section": "5"
+  },
+  {
+    "family": "fusion",
+    "version": 5,
+    "directory": "fusion/版本V5-层归一化丢弃融合",
+    "source_section": "5"
+  },
+  {
+    "family": "fusion",
+    "version": 6,
+    "directory": "fusion/版本V6-缩放归一化分离",
+    "source_section": "5"
+  },
+  {
+    "family": "fusion",
+    "version": 7,
+    "directory": "fusion/版本V7-缩放归一化融合",
+    "source_section": "5"
+  },
+  {
+    "family": "paged",
+    "version": 0,
+    "directory": "attention/分页V0-逻辑物理映射",
+    "source_section": "6.1/6.2"
+  },
+  {
+    "family": "backward",
+    "version": 0,
+    "directory": "attention/反向V0-重计算梯度",
+    "source_section": "6.1/6.2"
+  },
+  {
+    "family": "attention",
+    "version": 0,
+    "directory": "attention/版本V0-物化注意力",
+    "source_section": "6.1/6.2"
+  },
+  {
+    "family": "attention",
+    "version": 1,
+    "directory": "attention/版本V1-键值外循环",
+    "source_section": "6.1/6.2"
+  },
+  {
+    "family": "attention",
+    "version": 2,
+    "directory": "attention/版本V2-查询并行",
+    "source_section": "6.1/6.2"
+  },
+  {
+    "family": "decode",
+    "version": 0,
+    "directory": "attention/解码V0-分段合并",
+    "source_section": "6.1/6.2"
+  }
+]

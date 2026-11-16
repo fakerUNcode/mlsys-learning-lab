@@ -1,0 +1,389 @@
+{
+  "summary": {
+    "generated_at": "2026-10-21T17:03:34",
+    "git_head": "edcea49c27ce31937c4d2fddae005ba9fc299841",
+    "git_dirty_at_generation": true,
+    "total": 47,
+    "ok": 44,
+    "warn": 0,
+    "miss": 3
+  },
+  "entries": [
+    {
+      "task": "T01",
+      "kind": "chapter",
+      "path": "learning/batches/b01-environment-tensor-layout/t01-environment-verification/README.md",
+      "note": "环境验收章节：分层检查目的与执行路径",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "T01",
+      "kind": "report",
+      "path": "reports/stage-02/2026-09-27-t01-environment.md",
+      "note": "T01 历史验收报告（GPU/Toolkit 12.8 通过；临时 kernel 源码未入库）",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "T05",
+      "kind": "report",
+      "path": "reports/stage-02/2026-10-08-t05-validation.md",
+      "note": "链式法则/有限差分验证报告",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "T06",
+      "kind": "report",
+      "path": "reports/stage-02/2026-10-09-t06-validation.md",
+      "note": "梯度累积/推理模式对照报告",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "T07",
+      "kind": "script",
+      "path": "learning/batches/b02-gradients-training-loop/t07-mlp-training-loop/train_mlp.py",
+      "note": "MLP 训练脚本（在库，可重跑）",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "T07",
+      "kind": "report",
+      "path": "reports/stage-02/2026-10-10-t07-validation.md",
+      "note": "训练循环验证报告",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "T08",
+      "kind": "report",
+      "path": "reports/stage-02/2026-10-11-t08-validation.md",
+      "note": "单头 SDPA 对照报告（CPU float64）",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "T09",
+      "kind": "report",
+      "path": "reports/stage-02/2026-10-11-t09-validation.md",
+      "note": "因果 mask/多头 6 项检查报告",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "T10",
+      "kind": "report",
+      "path": "reports/stage-02/2026-10-12-t10-validation.md",
+      "note": "数值稳定性与成本报告（含 GPU float64 检查）",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "T11",
+      "kind": "report",
+      "path": "reports/stage-02/2026-10-13-t11-validation.md",
+      "note": "四模块 CPU reference 检查报告",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "T12",
+      "kind": "report",
+      "path": "reports/stage-02/2026-10-14-t12-validation.md",
+      "note": "RoPE/GQA/位置语义验证报告",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "T12",
+      "kind": "raw",
+      "path": "reports/stage-02/2026-10-14-t12",
+      "note": "T12 原始数据目录",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "T13",
+      "kind": "report",
+      "path": "reports/stage-02/2026-10-14-t13-validation.md",
+      "note": "小型 decoder 前向数据流报告",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "T14",
+      "kind": "report",
+      "path": "reports/stage-02/2026-10-15-t14-validation.md",
+      "note": "玩具 LM 训练/生成验证报告",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "T15",
+      "kind": "report",
+      "path": "reports/stage-02/2026-10-17-t15-validation.md",
+      "note": "KV Cache reference 51 步对照报告",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "T16",
+      "kind": "report",
+      "path": "reports/stage-02/2026-10-17-t16-validation.md",
+      "note": "权重/KV/激活预算与 CUDA 审计报告",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "T17",
+      "kind": "manifest",
+      "path": "learning/batches/b06-target-only-baseline/t17-model-selection/frozen_manifest.json",
+      "note": "冻结 manifest：Qwen3-4B 40 位 revision",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "T17",
+      "kind": "report",
+      "path": "reports/stage-02/2026-10-19-t17-model-selection.md",
+      "note": "选型与冻结验收报告",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "T18",
+      "kind": "script",
+      "path": "learning/batches/b06-target-only-baseline/t18-real-forward-cache-sampling/target_runner.py",
+      "note": "真实模型运行器（含修复后的采样接线与缓存记账）",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "T18",
+      "kind": "script",
+      "path": "learning/batches/b06-target-only-baseline/t18-real-forward-cache-sampling/sampling_contract.py",
+      "note": "采样契约实现（temperature→top-k→top-p）",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "T18",
+      "kind": "raw",
+      "path": "reports/stage-02/2026-10-20-t18/t18_measurements.json",
+      "note": "T18 历史测量（旧 11 项，采样接线缺口的更正见 10-21 报告）",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "T18",
+      "kind": "raw",
+      "path": "reports/2026-10-21-program-fixes/t18_measurements.json",
+      "note": "T18 修复后测量：GPU/CPU 12 项全过",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "T18",
+      "kind": "fixlog",
+      "path": "reports/2026-10-21-program-fixes/regressions-final.log",
+      "note": "15 项离线回归通过日志（修复证据）",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "T19",
+      "kind": "script",
+      "path": "learning/batches/b06-target-only-baseline/t19-initial-benchmark/run_t19.py",
+      "note": "benchmark 脚本（T18 runner 为唯一执行入口）",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "T19",
+      "kind": "raw",
+      "path": "reports/stage-02/2026-10-20-t19/t19_benchmark.json",
+      "note": "T19 初始 benchmark（旧时钟，21 项历史通过）",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "T19",
+      "kind": "raw",
+      "path": "reports/2026-10-21-program-fixes/t19_benchmark_rawclock.json",
+      "note": "T19 RAW 时钟修复复测：21 项全过",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "T19",
+      "kind": "raw",
+      "path": "reports/2026-10-21-program-fixes/t19_benchmark.json",
+      "note": "T19 首轮失败样本（all_passed=false 被保留，不美化历史）",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "T20",
+      "kind": "report",
+      "path": "reports/stage-02/2026-10-21-t20-stage-evidence-review.md",
+      "note": "本阶段报告（自引用：脚本运行时可能尚未写完，缺失只警告）",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "01",
+      "kind": "record",
+      "path": "plan/completed/T01.md",
+      "note": "完成记录（plan/completed）",
+      "status": "miss",
+      "detail": "文件不存在"
+    },
+    {
+      "task": "02",
+      "kind": "record",
+      "path": "plan/completed/T02.md",
+      "note": "完成记录（plan/completed）",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "03",
+      "kind": "record",
+      "path": "plan/completed/T03.md",
+      "note": "完成记录（plan/completed）",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "04",
+      "kind": "record",
+      "path": "plan/completed/T04.md",
+      "note": "完成记录（plan/completed）",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "05",
+      "kind": "record",
+      "path": "plan/completed/T05.md",
+      "note": "完成记录（plan/completed）",
+      "status": "miss",
+      "detail": "文件不存在"
+    },
+    {
+      "task": "06",
+      "kind": "record",
+      "path": "plan/completed/T06.md",
+      "note": "完成记录（plan/completed）",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "07",
+      "kind": "record",
+      "path": "plan/completed/T07.md",
+      "note": "完成记录（plan/completed）",
+      "status": "miss",
+      "detail": "文件不存在"
+    },
+    {
+      "task": "08",
+      "kind": "record",
+      "path": "plan/completed/T08.md",
+      "note": "完成记录（plan/completed）",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "09",
+      "kind": "record",
+      "path": "plan/completed/T09.md",
+      "note": "完成记录（plan/completed）",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "10",
+      "kind": "record",
+      "path": "plan/completed/T10.md",
+      "note": "完成记录（plan/completed）",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "11",
+      "kind": "record",
+      "path": "plan/completed/T11.md",
+      "note": "完成记录（plan/completed）",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "12",
+      "kind": "record",
+      "path": "plan/completed/T12.md",
+      "note": "完成记录（plan/completed）",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "13",
+      "kind": "record",
+      "path": "plan/completed/T13.md",
+      "note": "完成记录（plan/completed）",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "14",
+      "kind": "record",
+      "path": "plan/completed/T14.md",
+      "note": "完成记录（plan/completed）",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "15",
+      "kind": "record",
+      "path": "plan/completed/T15.md",
+      "note": "完成记录（plan/completed）",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "16",
+      "kind": "record",
+      "path": "plan/completed/T16.md",
+      "note": "完成记录（plan/completed）",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "17",
+      "kind": "record",
+      "path": "plan/completed/T17.md",
+      "note": "完成记录（plan/completed）",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "18",
+      "kind": "record",
+      "path": "plan/completed/T18.md",
+      "note": "完成记录（plan/completed）",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "task": "19",
+      "kind": "record",
+      "path": "plan/completed/T19.md",
+      "note": "完成记录（plan/completed）",
+      "status": "ok",
+      "detail": null
+    }
+  ]
+}

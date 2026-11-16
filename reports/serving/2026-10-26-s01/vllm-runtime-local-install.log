@@ -1,0 +1,12 @@
+Using Python 3.12.3 environment at: /home/alibaba/projects/vllm-serving-lab/.venv
+Resolved 22 packages in 16ms
+Prepared 8 packages in 11.61s
+Installed 8 packages in 1.16s
+ + cupy-cuda12x==14.2.0 (from file:///home/alibaba/.cache/s01-wheelhouse/cupy_cuda12x-14.2.0-cp312-cp312-manylinux2014_x86_64.whl)
+ + llvmlite==0.44.0 (from file:///home/alibaba/.cache/s01-wheelhouse/llvmlite-0.44.0-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl)
+ + nvidia-cudnn-cu12==9.10.2.21 (from file:///home/alibaba/.cache/s01-wheelhouse/nvidia_cudnn_cu12-9.10.2.21-py3-none-manylinux_2_27_x86_64.whl)
+ + nvidia-nccl-cu12==2.27.3 (from file:///home/alibaba/.cache/s01-wheelhouse/nvidia_nccl_cu12-2.27.3-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl)
+ + ray==2.59.0 (from file:///home/alibaba/.cache/s01-wheelhouse/ray-2.59.0-cp312-cp312-manylinux2014_x86_64.whl)
+ + torch==2.8.0+cu128 (from file:///home/alibaba/.cache/s01-wheelhouse/torch-2.8.0+cu128-cp312-cp312-manylinux_2_28_x86_64.whl)
+ + triton==3.4.0 (from file:///home/alibaba/.cache/s01-wheelhouse/triton-3.4.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl)
+ + xformers==0.0.32.post1 (from file:///home/alibaba/.cache/s01-wheelhouse/xformers-0.0.32.post1-cp39-abi3-manylinux_2_28_x86_64.whl)

@@ -1,0 +1,5 @@
+Using Python 3.12.3 environment at: /home/alibaba/projects/vllm-serving-lab/.venv
+Resolved 1 package in 2ms
+Prepared 1 package in 883ms
+Installed 1 package in 483ms
+ + vllm==0.10.2 (from file:///home/alibaba/.cache/s01-wheelhouse/vllm-0.10.2-cp38-abi3-manylinux1_x86_64.whl)

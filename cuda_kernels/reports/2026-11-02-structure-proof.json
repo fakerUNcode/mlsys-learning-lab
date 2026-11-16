@@ -1,0 +1,390 @@
+{
+  "status": "passed",
+  "records": [
+    {
+      "file": "cuda_kernels/CMakeLists.txt",
+      "method": "CMake commands excluding full-line comments/whitespace",
+      "before_hash": "8c7e0cb251ccb79df524f0db36dc53ca8f9edffc3aacf62c1a02aa565f61b850",
+      "after_hash": "8c7e0cb251ccb79df524f0db36dc53ca8f9edffc3aacf62c1a02aa565f61b850",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/attention/分页V0-逻辑物理映射/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "2c284694ab6ab16f53ab0efc520f29e82060e947935da59b3e6476af2905a9f3",
+      "after_hash": "2c284694ab6ab16f53ab0efc520f29e82060e947935da59b3e6476af2905a9f3",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/attention/反向V0-重计算梯度/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "5652f6a3ab795582b7be79063efcff00e0cfaf872b3c9aa57747202b02f9b24a",
+      "after_hash": "5652f6a3ab795582b7be79063efcff00e0cfaf872b3c9aa57747202b02f9b24a",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/attention/版本V0-物化注意力/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "9697dda789b7b98d0290ca3190cbf141ea24296099fd4ac3b7b9f6b3cd0bae1f",
+      "after_hash": "9697dda789b7b98d0290ca3190cbf141ea24296099fd4ac3b7b9f6b3cd0bae1f",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/attention/版本V1-键值外循环/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "fe62c862a688f2768de4440a9346ef95ba317e05310425f8da808286f0330e16",
+      "after_hash": "fe62c862a688f2768de4440a9346ef95ba317e05310425f8da808286f0330e16",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/attention/版本V2-查询并行/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "281e4503ea0d3e8c0c5c981ee575781720bce5380b1692b6922f3aab65454b33",
+      "after_hash": "281e4503ea0d3e8c0c5c981ee575781720bce5380b1692b6922f3aab65454b33",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/attention/解码V0-分段合并/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "cca0b52adf7ae01f39345c0fdc39c03034e35a370f53fa8556fae579375a1cb5",
+      "after_hash": "cca0b52adf7ae01f39345c0fdc39c03034e35a370f53fa8556fae579375a1cb5",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/common/api.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "00ca6352fd5e6e6c8e3f10d41144a6c940c18e5b5fff763a1a69d413bff8c1ea",
+      "after_hash": "00ca6352fd5e6e6c8e3f10d41144a6c940c18e5b5fff763a1a69d413bff8c1ea",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/common/attention.cuh",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "af8d71ed45cf51f465322b72f92d5921d3cad34e32f8a447a3f9b65a2f3cbf3d",
+      "after_hash": "af8d71ed45cf51f465322b72f92d5921d3cad34e32f8a447a3f9b65a2f3cbf3d",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/common/core.cuh",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "2310508bc90c0bbf8a07f23ddd81a51fa0fc0dc0ebcefc0d7151ce7321d68206",
+      "after_hash": "2310508bc90c0bbf8a07f23ddd81a51fa0fc0dc0ebcefc0d7151ce7321d68206",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/common/fusion.cuh",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "6c38f50e89654d5aca9d65343cf13aec9dcc007a21dbe5807c2d73b50dd22e21",
+      "after_hash": "6c38f50e89654d5aca9d65343cf13aec9dcc007a21dbe5807c2d73b50dd22e21",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/common/gemm.cuh",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "edae5419adcce245b93a942aa83e398bed0186bbe01df4fe7c6d6be2e614025c",
+      "after_hash": "edae5419adcce245b93a942aa83e398bed0186bbe01df4fe7c6d6be2e614025c",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/common/launch.h",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "2b00ebe35c62fb51672cad8b2c021289797709856b4b11da9efad0c486e0d567",
+      "after_hash": "2b00ebe35c62fb51672cad8b2c021289797709856b4b11da9efad0c486e0d567",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/common/softmax.cuh",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "ad86833a0b2b2980d48ef966ed86e5edb3a6dbdced089195d7d27ea92aed0b01",
+      "after_hash": "ad86833a0b2b2980d48ef966ed86e5edb3a6dbdced089195d7d27ea92aed0b01",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/fusion/版本V0-偏置激活分离/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "1b51f4669b74256cf9bfdca1625b797722b1f1a4c590026e7b3874303c60eab2",
+      "after_hash": "1b51f4669b74256cf9bfdca1625b797722b1f1a4c590026e7b3874303c60eab2",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/fusion/版本V1-偏置激活融合/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "3fa36eab50e49c525b90fb2c19e6474442de0c1b9ef7ddab613bcf75de6de352",
+      "after_hash": "3fa36eab50e49c525b90fb2c19e6474442de0c1b9ef7ddab613bcf75de6de352",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/fusion/版本V2-偏置高斯激活分离/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "0bb9ac61a2990c803cbf92a76fa12c8c158bae31f32b966425b82fc72186b98d",
+      "after_hash": "0bb9ac61a2990c803cbf92a76fa12c8c158bae31f32b966425b82fc72186b98d",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/fusion/版本V3-偏置高斯激活融合/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "32d210b4a24f2c95e1aeea9ec9c4517519d7c04c952123211ec6b51f4129bb94",
+      "after_hash": "32d210b4a24f2c95e1aeea9ec9c4517519d7c04c952123211ec6b51f4129bb94",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/fusion/版本V4-层归一化丢弃分离/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "7acc1d77e3012fa02bafc2d374a34f79ee1f5aa763384ad9846b1bc7d2e59dfa",
+      "after_hash": "7acc1d77e3012fa02bafc2d374a34f79ee1f5aa763384ad9846b1bc7d2e59dfa",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/fusion/版本V5-层归一化丢弃融合/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "5991a9d5c21e78858e2f6465f428f7ded19d10f02ff2f6d05301fe8749b4f186",
+      "after_hash": "5991a9d5c21e78858e2f6465f428f7ded19d10f02ff2f6d05301fe8749b4f186",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/fusion/版本V6-缩放归一化分离/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "e05f34681181611ea42456735b5e1ea9b8851ed4a3ea3df411f9199bedc0386d",
+      "after_hash": "e05f34681181611ea42456735b5e1ea9b8851ed4a3ea3df411f9199bedc0386d",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/fusion/版本V7-缩放归一化融合/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "9f2ac35a3002249c368b8ee3f8c9d60cef14ca43a07d9a74b8819669d33ddf14",
+      "after_hash": "9f2ac35a3002249c368b8ee3f8c9d60cef14ca43a07d9a74b8819669d33ddf14",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/gemm/版本V0-朴素矩阵乘法/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "10638865420bef03fa10e6ad6ba062c3bde677a5480943b4de52ad7c1f538e71",
+      "after_hash": "10638865420bef03fa10e6ad6ba062c3bde677a5480943b4de52ad7c1f538e71",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/gemm/版本V1-线程块分块/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "fb057f5336d5d08b106151316b776d2e1cc0e034cd999db5d79d1eeef815d0e2",
+      "after_hash": "fb057f5336d5d08b106151316b776d2e1cc0e034cd999db5d79d1eeef815d0e2",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/gemm/版本V2-线程寄存器分块/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "63ea84babceb465ea675123bcfb4ffc54d75289f145dfff98a0c62c7874160e5",
+      "after_hash": "63ea84babceb465ea675123bcfb4ffc54d75289f145dfff98a0c62c7874160e5",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/gemm/版本V3-线程束分块/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "4202f12669b1cdaaa6513440625efdec5ef60ef4079c4a16e409eb124293eb8b",
+      "after_hash": "4202f12669b1cdaaa6513440625efdec5ef60ef4079c4a16e409eb124293eb8b",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/gemm/版本V4-向量化访存/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "ccf56273fef095d8c342e10ff3b07138c29ff3c8e08914201482f2e44d3b447d",
+      "after_hash": "ccf56273fef095d8c342e10ff3b07138c29ff3c8e08914201482f2e44d3b447d",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/gemm/版本V5-共享内存补齐/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "ddc59aff5cd00288696f26e5c1aa77e707e2b0a6d1aa25de68fae54138429152",
+      "after_hash": "ddc59aff5cd00288696f26e5c1aa77e707e2b0a6d1aa25de68fae54138429152",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/gemm/版本V6-双缓冲流水线/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "4f3a9673cb0763cac371ccb3684e5aeb2f1f75c7d9707c540c37dd4e6ab4641e",
+      "after_hash": "4f3a9673cb0763cac371ccb3684e5aeb2f1f75c7d9707c540c37dd4e6ab4641e",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/gemm/版本V7-异步拷贝流水线/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "6e8616e7e80ed1a95b75fa42fbd9a1262f73f2de1100c23e844bb98ebcfdc1ba",
+      "after_hash": "6e8616e7e80ed1a95b75fa42fbd9a1262f73f2de1100c23e844bb98ebcfdc1ba",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/gemm/版本V8-cuBLAS对照/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "6c590c86fbf58e2bd3ad7a94d2b219124f68cf51962a4478cc2d8a31f1a51012",
+      "after_hash": "6c590c86fbf58e2bd3ad7a94d2b219124f68cf51962a4478cc2d8a31f1a51012",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/online/版本V0-单线程在线递推/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "144636d2426631cffa683dc41ca0e9b0be7f9403db5d49aa7e2be1eb0bbaefab",
+      "after_hash": "144636d2426631cffa683dc41ca0e9b0be7f9403db5d49aa7e2be1eb0bbaefab",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/online/版本V1-并行状态合并/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "4801db24a04e0770bdcae0cc6647012f99d80cff6e171b7da0f8e44acc8895d7",
+      "after_hash": "4801db24a04e0770bdcae0cc6647012f99d80cff6e171b7da0f8e44acc8895d7",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/online/版本V2-向量化在线递推/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "e34f4c47930e234a030658cf143e310ba538bd318026977b9c75555c51cdcd05",
+      "after_hash": "e34f4c47930e234a030658cf143e310ba538bd318026977b9c75555c51cdcd05",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/online/版本V3-寄存器缓存/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "11cb5b7fbee65ba9540db7c676ff505ce23f93246ca2cd54ac7e2e8d1d9303a9",
+      "after_hash": "11cb5b7fbee65ba9540db7c676ff505ce23f93246ca2cd54ac7e2e8d1d9303a9",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/online/版本V4-多行跨步循环/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "d8ae8a85f4e28466935840b6f8fa05627cd657df5b44f6265413a099a369b379",
+      "after_hash": "d8ae8a85f4e28466935840b6f8fa05627cd657df5b44f6265413a099a369b379",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/reduce/版本V0-朴素并行规约/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "1f6330cefa8b92ce7bf1b4e35a63e7a53d4f1b102cebb38159bca09d6934d44a",
+      "after_hash": "1f6330cefa8b92ce7bf1b4e35a63e7a53d4f1b102cebb38159bca09d6934d44a",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/reduce/版本V1-连续线程映射/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "550337a86f0f29f8f3638b70a4e9aba709180ccd73ff6a9ea1f55af0b2bf11cd",
+      "after_hash": "550337a86f0f29f8f3638b70a4e9aba709180ccd73ff6a9ea1f55af0b2bf11cd",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/reduce/版本V2-顺序共享规约/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "1f63f373beb95d818dc3c3fee3a3d9f9703cb1215d35cb08ed3227b42d808379",
+      "after_hash": "1f63f373beb95d818dc3c3fee3a3d9f9703cb1215d35cb08ed3227b42d808379",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/reduce/版本V3-双元素加载/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "ea70b089e4415eb5600a87a27a0911dba3aed4f92264d1adf872bfb9d91a7259",
+      "after_hash": "ea70b089e4415eb5600a87a27a0911dba3aed4f92264d1adf872bfb9d91a7259",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/reduce/版本V4-末线程束展开/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "a935379a4793454d70a4e2ff1b0122e66cc2be7922ac164c741b824cf4d50dac",
+      "after_hash": "a935379a4793454d70a4e2ff1b0122e66cc2be7922ac164c741b824cf4d50dac",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/reduce/版本V5-编译期展开/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "d11264268fe324814a5baa7b528c1b6051db1526d42389cab8da968f3f04164e",
+      "after_hash": "d11264268fe324814a5baa7b528c1b6051db1526d42389cab8da968f3f04164e",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/reduce/版本V6-线程束寄存器交换/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "c1bbdc34aea69e4ff9aab3c449201c97b5614c592260e24d2509fd41fc7ac93a",
+      "after_hash": "c1bbdc34aea69e4ff9aab3c449201c97b5614c592260e24d2509fd41fc7ac93a",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/reduce/版本V7-向量化跨步循环/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "3b1765c69fe5a447f7e57136dd19e3fdb6f042d61c7be526076b33e5a006bf36",
+      "after_hash": "3b1765c69fe5a447f7e57136dd19e3fdb6f042d61c7be526076b33e5a006bf36",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/softmax/版本V0-单线程稳定实现/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "4ae2f58d76e97b5b3ea49b028e25bce96137f80370e14fc77df703b105305404",
+      "after_hash": "4ae2f58d76e97b5b3ea49b028e25bce96137f80370e14fc77df703b105305404",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/softmax/版本V1-共享内存三遍扫描/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "54b376c9e28d82f12a37663f0659d758272519604b17ff7f93824d67c3f490af",
+      "after_hash": "54b376c9e28d82f12a37663f0659d758272519604b17ff7f93824d67c3f490af",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/softmax/版本V2-线程束交换规约/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "ae13410ec2ebaa29a043fa4b942e0e4fe033b4be2fb615fe6b10cffa16d5b1df",
+      "after_hash": "ae13410ec2ebaa29a043fa4b942e0e4fe033b4be2fb615fe6b10cffa16d5b1df",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/softmax/版本V3-向量化加载/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "d503f844074082bb0bf75ee1516e55411b8df94bfa617413eeebcfaa608ae016",
+      "after_hash": "d503f844074082bb0bf75ee1516e55411b8df94bfa617413eeebcfaa608ae016",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/softmax/版本V4-共享缓存两遍扫描/kernel.cu",
+      "method": "C++ tokens excluding comments/whitespace",
+      "before_hash": "8af085332001e08702a0bf15e2a2d7f491a82db7294cb4d4d562ba7d6a6e979c",
+      "after_hash": "8af085332001e08702a0bf15e2a2d7f491a82db7294cb4d4d562ba7d6a6e979c",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/tests/audit_docs.py",
+      "method": "Python AST excluding locations/comments",
+      "before_hash": "6a5c5ce3fd635618c40ceb1eb7334bdbc4b03fc9d7be4c2c4310c7d1e6a92049",
+      "after_hash": "6a5c5ce3fd635618c40ceb1eb7334bdbc4b03fc9d7be4c2c4310c7d1e6a92049",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/tests/benchmark.py",
+      "method": "Python AST excluding locations/comments",
+      "before_hash": "41971c1e23b7b142b77336dfb0ea38f76def4614bb3cd88fb1fb95d27ec2ffa3",
+      "after_hash": "41971c1e23b7b142b77336dfb0ea38f76def4614bb3cd88fb1fb95d27ec2ffa3",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/tests/demo.py",
+      "method": "Python AST excluding locations/comments",
+      "before_hash": "a5d922c0a7b86d38d10f1b1c06e3c24655468f2976c7fd4187f0d71a0bb3cd52",
+      "after_hash": "a5d922c0a7b86d38d10f1b1c06e3c24655468f2976c7fd4187f0d71a0bb3cd52",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/tests/lab.py",
+      "method": "Python AST excluding locations/comments",
+      "before_hash": "22632eef9ec73e7d2c9da6aa7b8183dd6aa9c842f91106eda9d07e09d7243bf8",
+      "after_hash": "22632eef9ec73e7d2c9da6aa7b8183dd6aa9c842f91106eda9d07e09d7243bf8",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/tests/torch_reference.py",
+      "method": "Python AST excluding locations/comments",
+      "before_hash": "c4e0c9181d1be67493662ac45f226534090a3345b84e76db06f192686d8fb598",
+      "after_hash": "c4e0c9181d1be67493662ac45f226534090a3345b84e76db06f192686d8fb598",
+      "unchanged": true
+    },
+    {
+      "file": "cuda_kernels/tests/verify.py",
+      "method": "Python AST excluding locations/comments",
+      "before_hash": "5557e6f5ec3c6e51408c21416ab35382d491ff5f536eecf519bffcab3fa065db",
+      "after_hash": "5557e6f5ec3c6e51408c21416ab35382d491ff5f536eecf519bffcab3fa065db",
+      "unchanged": true
+    }
+  ]
+}

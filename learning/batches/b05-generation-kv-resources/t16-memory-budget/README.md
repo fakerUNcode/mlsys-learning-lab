@@ -2,156 +2,146 @@
 
 ## 问题
 
-T15 已验证单层 KV Cache 的 logits 正确性。T16 把问题扩展到资源容量：模型权重常驻多少、target/draft 两套模型分别保存多少 KV、一次 prefill 或验证前向需要多少临时空间，以及 PyTorch 显示的 allocated 和 reserved 如何解释。
+T15 结束时，我们手里有了一个**算得对**的 KV Cache：在单层玩具模型上，缓存路径与完整重算的输出一致。但"算得对"和"放得下"是两回事。
 
-本章分开做两件事：一是用 T13 小模型在 GPU 上实测两个模型、K/V 张量和前向峰值；二是用明确标注的假设模型配置计算双模型容量场景。小模型实测验证计量路径，不用于推断 7B 模型的显存峰值。
+本章的问题非常具体：这台笔记本的显卡整卡 15.92 GiB，而我们的目标是将来跑一套"7B 主模型 + 1B 草稿模型"的组合。装得下吗？装下之后还剩多少活动空间？
 
-## 基础
+最直接的验证办法是把模型加载进去试。但显存不足（OOM，Out of Memory，显存耗尽报错）是最贵的老师：每次试错都要下载数 GB 权重、等它加载、失败了再重来。本章把顺序反过来——先在纸面上算账，再用一个小实验确认"算账用的秤"本身是准的，最后把账本代进目标配置，直接读出结论。
 
-| 名词 | 本章含义 |
-| --- | --- |
-| 参数（Parameter） | 模型权重中可训练或已训练的数值。推理时参数通常保持常驻 GPU。 |
-| KV Cache | 每层按 token 保存的 Key（键）和 Value（值）。T15 的单层缓存沿用该定义。 |
-| dtype | Tensor 数据类型。float32 每元素 4 byte，float16/bfloat16 每元素 2 byte；实际参数和 cache dtype 可能不同，因此公式应分别传入字节数。 |
-| allocated | PyTorch caching allocator 当前分配给存活 Tensor 的显存字节数。 |
-| reserved | PyTorch caching allocator 向 CUDA 申请并仍管理的内存池总量，其中包含 allocated 的活动区和可复用的空闲区。它与 allocated 是包含关系，不能相加。 |
-| free / total | CUDA 设备当前可用显存及设备总显存。它受其他进程、桌面显示和 CUDA context 影响；与 PyTorch 进程内 allocator 指标不是同一口径。 |
-| activation | 一次前向在算子之间产生的隐藏状态、注意力分数、MLP 中间结果和输出等临时 Tensor。它通常随执行阶段而变化，并非所有中间 Tensor 同时存活。 |
-| GiB / GB | GiB 使用 $2^{30}$ byte，GB 使用 $10^9$ byte。本章容量表使用 GiB，原始审计数据保留 byte。 |
+## 显存里住着谁
 
-## 预算式
+把一次推理占用的显存想成一间房里住着的三类住户，外加两个隐形住户。每一类都要单独记账，因为它们的**变化规律完全不同**。
 
-### 权重
+**权重是家具。** 模型参数一经加载就常驻显存，对话再长它也不变大，不加载模型它就是零。7B（70 亿参数）模型用 BF16（Brain Floating Point 16，16 位脑浮点格式，每数值 2 字节）存放，光家具就约 13 GiB。
 
-设 $P$ 为参数个数，$b_w$ 为每个参数的字节数：
+**KV Cache 是文件柜。** 每个 token（文本离散单元）进门，每一层都要为它添一张 K（键）卡片和一张 V（值）卡片，对话越长柜子越满。它和权重相反：不加载数据就没有，一旦开始对话就持续增长，所以预算要按"最长对话"而不是"平均长度"来算。
+
+**激活是厨房台面。** 一次前向计算中，层与层之间会临时出现隐藏状态、注意力分数、前馈中间结果，算完就腾给下一步。台面只在做饭时被占，峰值取决于 batch（一次处理几条序列）、序列长度和算子实现，**没有一个只由参数量决定的公式**——后面会用实测代替估算。
+
+两个隐形住户：**runtime**（CUDA 上下文、kernel 工作区、框架内部状态——房子本身的水电管线）和 **headroom**（余量——故意空着不租的房间，留给波动和意外）。它们不装你的数据，但没有它们程序起不来。
+
+## 三个数不能混
+
+看显存时会遇到三个口径，混用它们是最常见的账目错误：
+
+| 口径 | 是什么 | 类比 |
+| --- | --- | --- |
+| `allocated` | PyTorch 分配器台账上、此刻被存活张量占用的字节 | 你手里正拿着的行李 |
+| `reserved` | 分配器向 CUDA 整批租下的内存池，含空闲块 | 你租下的整个储物间，空位也算你占了 |
+| `free / total` | CUDA 驱动看到的设备级余量/总量，含其他进程 | 整栋楼的情况，还有别的住客 |
+
+储物间已经包含行李，所以 `allocated` 和 `reserved` **不能相加**；楼的空房和你储物间的空位也是两本账。下面所有实测都会标明用的是哪个口径。
+
+## 三张账单
+
+**权重账。** 设 $P$ 为参数个数，$b_w$ 为每个参数占的字节数：
 
 $$
 M_{\mathrm{weight}}
-\overset{\text{参数逐个占 }b_w\text{ 字节}}{=}
-P b_w
+\overset{\text{每个参数在显存里占 } b_w \text{ 字节}}{=}
+P\, b_w
 $$
 
-target 和 draft 是两套独立参数时，必须分别计数后相加，不能因为它们处理同一个请求而共用权重预算。本章的容量例子只按未量化 BF16 参数计算，不包含 optimizer 状态、梯度或训练显存。
+target 和 draft 是两套独立参数，处理同一个请求也不共享家具，必须各算各的再相加。
 
-### KV Cache
-
-设 $L$ 为层数、$B$ 为 batch size、$H_{kv}$ 为 KV 头数、$d_h$ 为每头宽度、$S$ 为本次预算的最大 cache 长度、$b_{kv}$ 为每个 KV 元素字节数。每个 token、每层、每个 KV 头都保存一条 K 和一条 V：
+**KV 账。** 设 $L$ 为层数、$B$ 为 batch、$H_{kv}$ 为 KV 头数、$d_h$ 为每头宽度、$S$ 为预算的缓存长度、$b_{kv}$ 为每元素字节。每个 token、每层、每个 KV 头都要存 K 和 V 两份：
 
 $$
 M_{\mathrm{KV}}
-\overset{\text{K 与 V 两份}}{=}
-2 L B H_{kv} S d_h b_{kv}
+\overset{\text{K、V 各一份，逐层逐头逐 token 存储}}{=}
+2\, L\, B\, H_{kv}\, S\, d_h\, b_{kv}
 $$
-
-若 target 和 draft 的架构、精度或 cache 长度不同，则分别代入各自配置：
 
 $$
 M_{\mathrm{KV,total}}
-\overset{\text{两套状态各自驻留}}{=}
+\overset{\text{两套缓存各自驻留}}{=}
 M_{\mathrm{KV,target}}+M_{\mathrm{KV,draft}}
 $$
 
-`S` 应取峰值而不是平均长度。Speculative Decoding（推测解码）中，draft 可能先产生一组候选，target 在验证期间需要历史上下文和候选位置；预算可把 `context + verify_tokens` 作为保守 cache 长度。实际系统是否保留被拒绝的候选、如何裁剪缓存，取决于具体实现，本例只做容量预留。
+$S$ 要取峰值：推测解码里 draft 会先产出一组候选，target 验证时历史上下文和候选位置同时在柜子里，本例按 `context + verify_tokens` 预留。
 
-### 激活
-
-激活没有一个只由参数量决定的统一常数。它还依赖 batch、上下文长度、验证 token 数、query heads、前馈宽度、attention 实现、dtype 和临时 Tensor 是否融合。显式 attention 的分数矩阵单项字节数可用下面的形状量级检查：
+**激活账。** 唯一能闭眼写的是注意力分数矩阵单项的量级：
 
 $$
 M_{\mathrm{scores}}
 \overset{\text{元素数乘每元素字节}}{=}
-B H_q T_q T_k b_s
+B\, H_q\, T_q\, T_k\, b_s
 $$
 
-其中 $T_q$ 是当前 query token 数，$T_k$ 是可见 key 长度，$b_s$ 是分数矩阵实际 dtype 的字节数。对逐层执行的模型，不应把所有层的分数矩阵都默认当成同时存活；融合 attention 又可能根本不显式 materialize 完整矩阵。故本实验通过 `max_memory_allocated()` 测量实际 reference 前向峰值，并把它称作本 workload 的实测额外 active peak，不声称是通用 activation 公式。
+其中 $T_q$ 是本次查询的 token 数，$T_k$ 是可见的历史长度。但它只是单项量级检查：逐层执行时各层分数并不同时存活，融合注意力实现可能根本不显式展开完整矩阵。所以激活不设公式，改用 `max_memory_allocated()` 实测一次真实前向的峰值，并如实称之为"本工作负载的实测额外峰值"。
 
-## 账本
-
-显存预算把运行模型需要的占用分为可解释的组成：
+把五项合起来就是本章的账本：
 
 $$
 M_{\mathrm{budget}}
-\overset{\text{固定状态加峰值临时区与预留}}{=}
+\overset{\text{常驻家具 + 最高水位临时区 + 隐形住户}}{=}
 M_{w,t}+M_{w,d}+M_{kv,t}+M_{kv,d}+M_{act}+M_{runtime}+M_{headroom}
 $$
 
-这里 `runtime` 留给 CUDA context、kernel/workspace 和框架状态；`headroom` 是防止设备被填满的容量余量。`memory_reserved` 用于观察 allocator 池的实际规模，不是要再加在上式上的独立 Tensor 类别。PyTorch 文档明确区分 live tensor 的 allocated 与 allocator 管理的 reserved；`nvidia-smi` 还会显示 allocator 留存的空闲块和其他进程占用。
+账本里 `reserved` 不占一行——它是储物间的租约尺寸，已经涵盖在前几项里，只用来观察，不参与求和。
 
-完整数据路径如下：
+## 实验：先校秤，再称货
 
-```mermaid
-flowchart LR
-    A[模型配置<br/>参数数与 dtype] --> W[权重字节数]
-    B[层数 KV heads<br/>head dim batch 长度] --> K[KV 字节数]
-    C[prefill / target verify<br/>B 与序列形状] --> X[实测激活峰值]
-    W --> T[双模型资源账本]
-    K --> T
-    X --> T
-    R[CUDA runtime 与 safety headroom] --> T
-    T --> Q[对照设备 total / free]
-    Q --> O[可行性与缺口]
-```
+公式写在纸上，PyTorch 实际怎么分配、分配器怎么记账，中间隔着一层看不见的机制。直接拿 7B 模型校这杆秤是不行的：7B 的"真实重量"没有独立答案，加载失败了都分不清是公式错还是秤错。
 
-## 实验
+校秤要用砝码。玩具模型的每个张量都能被公式精确预言——所以实验用两个 T13 单层小模型（target 配置 `V=17,D=8,Hq=4,Hkv=2,F=12`，draft 只把 `Hkv` 改成 1，都是 float32）模拟双模型，分配 `B=2,S=128` 的 K/V 张量，然后逐项对三本账：**公式算的字节、张量自己的 `nbytes`、分配器台账新增的字节**。三处对上，"公式 → PyTorch 张量 → 分配器台账"这条计量路径才算验证通过。砝码校秤，不是称大象：小模型验证的是计量方法，架构、层数、注意力实现全不同的 7B 峰值不能从这里按比例外推。
 
-### 设备与 workload
+测量激活峰值还有一个容易踩的坑：第一次跑前向时，CUDA 后端会初始化句柄和工作区——这是"开业装修费"，属于常驻开销。脚本先空跑一次把装修费花掉、清理输出、重置峰值统计，然后才正式测，否则一次性初始化会被误记成每次前向的激活成本。
 
-执行脚本在当前设备 `NVIDIA GeForce RTX 5080 Laptop GPU` 上工作。使用两个独立的 T13 小模型模拟 target 与 draft：target 配置 `V=17,D=8,Hq=4,Hkv=2,F=12`，draft 只把 `Hkv` 改为 1；两者均为单层 float32 推理模型。KV 样本使用 `B=2,S=128`，分别按两个模型的 KV head 数分配 K 和 V。
+### 秤准不准：逐项对账
 
-脚本先记录设备 free/total，然后把双模型放到 CUDA；随后分配两组 K/V；最后测 target 的 `B=2,S=128` prefill，以及 `B=2,S=133` 的完整前缀验证参考。测 activation 时先 warm up 一次 CUDA backend，再清理输出，之后重置 peak 统计。这样 persistent workspace 留在 steady baseline 中，不把首次初始化全部算成单次 activation。
+完整 byte 级数据见[原始 JSON](../../../../reports/stage-02/2026-10-17-t16/budget_measurements.json)。设备余量随其他进程波动，以下是本次运行采样：
 
-`S=133` 表示 128 个 context 加 5 个候选位置。这次验证调用仍是 T13 的 full-prefix reference，并没有实现“读取历史 cache、只对 5 个候选做 target forward”的多 token cache 验证路径；它仅提供一个可实测的上界 proxy。
-
-### 观测
-
-完整 byte 级数据保存于[原始 JSON](../../../../reports/stage-02/2026-10-17-t16/budget_measurements.json)。设备可用量会随其他进程变化，以下是本次运行采样，不是固定机器规格承诺。
-
-| 观测项 | 公式/张量逻辑字节 | 实测 allocator 或设备值 | 解释 |
+| 对账项 | 公式算出 | 实际观测 | 读出了什么 |
 | --- | ---: | ---: | --- |
-| 双模型参数 | 6,080 B | model load 后 allocated 14,336 B | 参数 Tensor 本身为 3,104 + 2,976 B；另有 8,256 B 活动分配未能从参数张量归属。不能把差额伪称为权重。 |
-| 双模型 K/V | 12,288 B | 新增 allocated 12,288 B；K/V Tensor `nbytes` 也为 12,288 B | target 8,192 B，draft 4,096 B，公式与实际 Tensor 大小相等。 |
-| allocator reserved | 不由模型公式推导 | 权重后 2 MiB；K/V 后 2 MiB；前向 peak 22 MiB | reserved 是 allocator 池尺寸，包含活动分配并有粒度/空闲块，不能加到 allocated 上。 |
-| Prefill 前向峰值 | 不采用单一理论数 | steady baseline 上增加 1,163,264 B（约 1.108 MiB） | B=2、S=128 的测量，含输出 logits 和该调用仍活跃的临时值。 |
-| Verifier reference 峰值 | 不采用单一理论数 | steady baseline 上增加 1,256,960 B（约 1.199 MiB） | B=2、S=133 full-prefix reference；不等价于真实 speculative cache verifier。 |
-| CUDA 设备容量 | — | total 17,094,475,776 B；开始时 free 15,685,648,384 B | 其余显存当时由其他进程/context 等占用；后续读取的 free 值会波动。 |
+| 双模型权重 | 6,080 B | 台账新增 14,336 B | 参数张量 3,104 + 2,976 B；多出的 8,256 B 是框架初始化留下的活账，公式没算、也说不清归属 |
+| 双模型 K/V | 12,288 B | 台账新增 12,288 B；张量 `nbytes` 也是 12,288 B | 三本账分毫不差，KV 公式与实际存储完全一致 |
+| `reserved` | 不由公式推出 | 加载权重后 2 MiB，此时 `allocated` 仅约 14 KiB | 分配器整批租下储物间，空位远大于行李——所以 `reserved` 不能加进 `allocated` |
+| prefill 前向峰值 | 不设公式 | 稳态基线上增加 1,163,264 B（约 1.108 MiB） | B=2、S=128 实测，含输出 logits 与调用期间仍存活的临时张量 |
+| 验证参考前向峰值 | 不设公式 | 稳态基线上增加 1,256,960 B（约 1.199 MiB） | B=2、S=133 的完整前缀前向，只作上界参考 |
+| 设备容量 | — | total 17,094,475,776 B；开始时 free 15,685,648,384 B | 剩余部分被其他进程和 CUDA 上下文占用，后续 free 会波动 |
 
-小模型中参数公式只算出了权重 Tensor 的逻辑字节数，而 active allocated 高出 8,256 B。运行时额外分配可能来自 CUDA/PyTorch backend 初始化或工作区；本脚本没有按指针归因，所以保留为“未归属 active bytes”。CUDA allocator 在权重加载后已保留 2 MiB，而活动 Tensor 仅约 14 KiB；这反映了 allocator 块粒度和复用机制，不是实际权重突然扩大了数百倍。
+这张表最值得看的是两处"不完全一致"。权重账差 8,256 B：公式只算参数张量，但分配器台账上还有框架自己的活跃分配——这正是账本里必须有 runtime 一项的原因，显存里住的不只是你的张量。验证参考比 prefill 只多 92.5 KiB：`S=133` 表示 128 个历史位置加 5 个候选位置，玩具模型各项都太小，这个差值**不能**按比例放大去猜 7B 模型的验证开销——它只说明测量方法能捕捉长度变化。
 
-Verifier reference 比 prefill 多约 92.5 KiB 的 steady peak。它的序列只多 5 个位置，且 toy model 的参数和 attention 矩阵都很小；不能据此按固定比例外推到真实 7B 模型。R19 第 3 章强调 prefill 与 decode 的输入行数、调用顺序和状态驻留不同；这里的双模型、长 cache 和 target 验证激活必须分别计入，而不能把一次 token 的成本当成整条请求峰值。
+还要说明：`S=133` 的验证参考仍是"把 133 个位置完整重算一遍"，不是"读历史缓存、只对 5 个候选做前向"的真实验证 kernel。它提供的是一个可实测的保守上界，真实推测解码的验证成本要等对应实现出现后另测。
 
-## 双模型例
+## 称大象：装得下吗
 
-为说明容量预算，另计算一个**纯假设配置**：target 7B 参数、32 层、8 个 KV heads、`d_head=128`；draft 1B 参数、24 层、8 个 KV heads、`d_head=64`；权重与 KV 均按 BF16（每元素 2 B），context 为 4,096 token，验证空间预留 5 token。该配置不是实际加载或验证过的模型。设备 total 使用本次 RTX 5080 读数 15.920 GiB。
+秤已校准，把账本代进目标配置。**这是纯纸面计算**：target 按 7B 参数、32 层、8 个 KV 头、每头 128 宽；draft 按 1B、24 层、8 个 KV 头、每头 64 宽；权重和 KV 都按 BF16（每元素 2 字节）；上下文 4,096 token，验证空间预留 5 个位置。设备 total 用本次实测的 15.920 GiB。
 
-| Batch | Target 权重 | Draft 权重 | Target KV | Draft KV | 验证激活预留 | Runtime + safety 预留 | 预算合计 | 对本机 total 的缺口 |
+| Batch | Target 权重 | Draft 权重 | Target KV | Draft KV | 激活预留 | Runtime+安全预留 | 账面合计 | 对整卡 total |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 13.039 GiB | 1.863 GiB | 0.501 GiB | 0.188 GiB | 2.000 GiB | 1.592 GiB | 19.182 GiB | 3.261 GiB |
-| 2 | 13.039 GiB | 1.863 GiB | 1.001 GiB | 0.375 GiB | 2.000 GiB | 1.592 GiB | 19.870 GiB | 3.949 GiB |
-| 4 | 13.039 GiB | 1.863 GiB | 2.002 GiB | 0.751 GiB | 2.000 GiB | 1.592 GiB | 21.247 GiB | 5.326 GiB |
+| 1 | 13.039 GiB | 1.863 GiB | 0.501 GiB | 0.188 GiB | 2.000 GiB | 1.592 GiB | **19.182 GiB** | **超 3.261 GiB** |
+| 2 | 13.039 GiB | 1.863 GiB | 1.001 GiB | 0.375 GiB | 2.000 GiB | 1.592 GiB | 19.870 GiB | 超 3.949 GiB |
+| 4 | 13.039 GiB | 1.863 GiB | 2.002 GiB | 0.751 GiB | 2.000 GiB | 1.592 GiB | 21.247 GiB | 超 5.326 GiB |
 
-`Runtime + safety` 取设备 total 的 10%（1.592 GiB），`验证激活`另设 2 GiB 工作预算。2 GiB 不是 toy forward 的外推值，也不是硬件实测；它是要为 target 批量验证的临时 Tensor、backend workspace 和未建模框架占用留下独立空间的显式规划输入。目标模型结构/attention backend 确定后，应用相同峰值方法实测替换。即使 batch=1，预算也超过整张卡 total；按审计开始时 free 14.608 GiB 计算，缺口更大。因此这组双模型+上下文+余量不能装入当前设备。
+结论读一行就够：**batch=1 时账面就要 19.182 GiB，比整卡 total 还多 3.261 GiB**——家具还没进门，房间已经小了 20%。对比审计开始时的 free（14.608 GiB）缺口更大。这不是"挤一挤能放下"的差距，是配置本身在这张卡上不成立的差距。如果按当时 free 14.608 GiB 计算，缺口还会扩大到 4.573 GiB。
+
+表中"激活预留 2 GiB"和"runtime+安全预留 1.592 GiB（整卡的 10%）"是显式的规划输入，不是任何实测：它们是先占位、等目标模型的架构和注意力后端确定后再用 T18/T19 同款峰值方法替换的数字。但结论对这两个数不敏感——就算把两项预留全砍到零，19.182 − 2 − 1.592 = 15.59 GiB 也已经贴着 total，没有任何活动空间。
+
+这个结论直接决定了后续走向：B06 批次放弃双模型起步，先建立单模型基线。选哪个单模型、怎么固定它的版本，是[T17](../../b06-target-only-baseline/t17-model-selection/README.md)的事。
 
 ## 复现
 
-从仓库根目录运行：
+从仓库根目录运行（需要 CUDA 可用）：
 
 ```bash
 .venv/bin/python learning/batches/b05-generation-kv-resources/t16-memory-budget/budget_experiment.py
 ```
 
-脚本会检查 CUDA 是否可用，输出模型参数逻辑字节、实际 active allocated/reserved、K/V 公式和实际 Tensor 字节、prefill/verifier forward 峰值，以及假设双模型容量表。原始输出可按同一命令重建。
+脚本输出模型参数逻辑字节、实际 allocated/reserved、K/V 公式与实际张量字节的对账、prefill/验证前向峰值，以及假设双模型容量表。原始输出可用同一命令重建。
 
-## 边界
+## 这份账管多远
 
-- 小型实测是 T13 单层 float32 模型、batch 2、长度 128/133；只用于验证公式与 PyTorch/CUDA 观测口径。
-- toy verifier 是完整前缀前向，不是多 token cache 验证 kernel；峰值不能直接代表真实 target/draft 引擎。
-- hypothetical 7B+1B 表格仅是输入假设的容量计算，不是加载模型的实验结果，也不意味着特定模型具备该层数/head 配置。
-- 不含量化元数据、权重 staging、optimizer/梯度、CUDA Graph 私有池、通信缓冲、分页 KV 碎片或其他应用工作负载；这些需要按目标运行时补测。
-- `reserved` 是 allocator 池口径，不与 `allocated` 求和；设备 free/total 口径含共享 GPU 上其他进程影响。
+- 小模型实测只校准计量路径：单层 float32 玩具模型、batch 2、长度 128/133，不用于推断任何真实模型的峰值。
+- `S=133` 验证参考是完整前缀前向，不是多 token 缓存验证 kernel；其峰值不能代表真实 target/draft 引擎。
+- 7B+1B 容量表是输入假设的纸面计算，未加载任何模型；也不代表这些模型真有对应的层数/头数配置。
+- 账本不含量化元数据、权重装载暂存、optimizer/梯度、CUDA Graph 私有池、通信缓冲、分页 KV 碎片等；换目标运行时要补测。
+- `reserved` 是分配器池口径，不与 `allocated` 相加；设备 free/total 受共享 GPU 上其他进程影响，是时点读数。
 
 ## 资料
 
 - R06：[Cache explanation](https://huggingface.co/docs/transformers/main/en/cache_explanation)、[Cache strategies](https://huggingface.co/docs/transformers/main/en/kv_cache)。核对每层 K/V cache、随 token 增长、mask 覆盖 past+current 的维度关系；在线 `main` 文档于 2026-10-17 查看，API 版本会变化。
 - R19：[第 1 章](https://bojieli.github.io/ai-infra-book/manuscripts/01-%E5%88%9D%E8%AF%86%20AI%20Infra.html)的容量/带宽/单次执行估算；[第 3 章](https://bojieli.github.io/ai-infra-book/zh-tw/chapter03.html)的 prefill/decode 负载、上下文长度和状态驻留。于 2026-10-17 核对，书稿持续修订。
-- R21 本地回查：[03-显存三分账](../../../LLM推理服务技术详解/03-显存三分账.md)。复核参数字节、KV 逐层逐 token 公式、GQA 的 KV head 影响及 GB/GiB 换算；本章在此基础上补入双模型、激活、allocator 和设备余量。
-- PyTorch：[CUDA memory management](https://docs.pytorch.org/docs/stable/notes/cuda.html)及 [`memory_allocated`](https://docs.pytorch.org/docs/stable/generated/torch.cuda.memory_allocated.html)、[`memory_reserved`](https://docs.pytorch.org/docs/stable/generated/torch.cuda.memory_reserved.html)。用于区分 live tensor 与缓存 allocator 管理量；核对日期 2026-10-17，stable 文档随版本更新。
+- R21 本地回查：[03-显存三分账](../../../LLM推理服务技术详解/03-显存三分账.md)。复核参数字节、KV 逐层逐 token 公式、GQA 对 KV 头数的影响及 GB/GiB 换算。
+- PyTorch：[CUDA memory management](https://docs.pytorch.org/docs/stable/notes/cuda.html)及 [`memory_allocated`](https://docs.pytorch.org/docs/stable/generated/torch.cuda.memory_allocated.html)、[`memory_reserved`](https://docs.pytorch.org/docs/stable/generated/torch.cuda.memory_reserved.html)。用于区分存活张量与分配器池两个口径；核对日期 2026-10-17。

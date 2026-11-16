@@ -1,0 +1,36 @@
+6. Warp 级分块优化
+6.1 动机
+在线程分块的基础上，进一步考虑：一个 warp 的 32 个线程在 Shared Memory 上的访问模式如何最优化？
+如果 warp 内线程排列为 1×321 \times 321×32（一行 32 个），那么读取 AAA 时 32 个线程都需要同一个元素（可以 Broadcast），但读取 BBB 时需要 32 个不同元素。反过来 32×132 \times 132×1 则对 BBB 友好但 AAA 不友好。
+6.2 Warp Tile 形状与计算访存比推导
+假设 warp 在 M 方向有 xxx 个线程、N 方向有 yyy 个线程（x×y=32x \times y = 32x×y=32），每个线程负责 TM×TNTM \times TNTM×TN 的子块。在一次 p-Loop（K 方向一步）中：
+
+利用 Shared Memory 广播，warp 实际从 tileA 读取 x×TMx \times TMx×TM 个不同元素（同一 M 位置的 yyy 个线程共享相同的 TMTMTM 个值）
+从 tileB 读取 y×TNy \times TNy×TN 个不同元素（同一 N 位置的 xxx 个线程共享相同的 TNTNTN 个值）
+每个线程计算 TM×TNTM \times TNTM×TN 次 FMA，整个 warp 计算 32×TM×TN×232 \times TM \times TN \times 232×TM×TN×2 FLOPs
+
+Warp 级计算-访存比（令 TM=TNTM = TNTM=TN，此时分母 (x⋅TM+y⋅TN)=(x+y)⋅TM(x \cdot TM + y \cdot TN) = (x + y) \cdot TM(x⋅TM+y⋅TN)=(x+y)⋅TM）：
+ratio=32×TM×TN×2(x⋅TM+y⋅TN)×4=TM=TN32×TM2×2(x+y)×TM×4=16×TMx+y\text{ratio} = \frac{32 \times TM \times TN \times 2}{(x \cdot TM + y \cdot TN) \times 4} \xlongequal{TM=TN} \frac{32 \times TM^2 \times 2}{(x + y) \times TM \times 4} = \frac{16 \times TM}{x + y}ratio=(x⋅TM+y⋅TN)×432×TM×TN×2​TM=TN(x+y)×TM×432×TM2×2​=x+y16×TM​
+比值与 1/(x+y)1/(x + y)1/(x+y) 成正比。在 x×y=32x \times y = 32x×y=32 约束下，x+yx + yx+y 取最小值时比值最大。由均值不等式，x+y≥2xy=232≈11.3x + y \geq 2\sqrt{xy} = 2\sqrt{32} \approx 11.3x+y≥2xy​=232​≈11.3。整数解中 4×84 \times 84×8（x+y=12x+y=12x+y=12）和 8×48 \times 48×4（x+y=12x+y=12x+y=12）是最优选择。
+
+6.3 Warp 内线程位置计算
+BM=128,BN=128BM = 128, BN = 128BM=128,BN=128，一个 Block 有 256 / 32 = 8 个 warp。
+取 4×84 \times 84×8 warp 布局、TM=TN=8TM = TN = 8TM=TN=8：每个 warp 计算 32×6432 \times 6432×64 的 C 子块。
+确定了 4×84 \times 84×8 的 warp 内布局后，需要精确计算每个线程在 Block Tile 中的起始坐标。设 tid 为线程在 Block 内的全局 ID：
+int warp_id = tid >> 5;            // tid / 32
+int lane_id = tid &#x26; 31;           // tid % 32
+
+// warp 在 Block 中的位置（4×2 排列）
+int warp_row = warp_id >> 1;      // M 方向：0~3
+int warp_col = warp_id &#x26; 1;       // N 方向：0~1
+
+// lane 在 warp 内的位置（4×8 排列，行主序）
+int lane_row = lane_id >> 3;      // M 方向：0~3
+int lane_col = lane_id &#x26; 7;       // N 方向：0~7
+
+// 线程负责的 TM×TN 子块在 Block Tile 中的起始行列
+int row_c = (warp_row * 4 + lane_row) * TM;  // = (warp_row*4 + lane_row) * 8
+int col_c = (warp_col * 8 + lane_col) * TN;  // = (warp_col*8 + lane_col) * 8
+
+以 tid = 18 为例：warp_id = 0, lane_id = 18, warp_row = 0, warp_col = 0, lane_row = 18 >> 3 = 2, lane_col = 18 &#x26; 7 = 2。该线程的起始坐标为 row_c = 16, col_c = 16，负责计算 Block Tile 中第 16~23 行、第 16~23 列的 8×88 \times 88×8 子块。
+

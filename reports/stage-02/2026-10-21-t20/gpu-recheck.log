@@ -1,0 +1,6 @@
+python: 3.12.3
+torch: 2.11.0+cu128
+cuda_available: True
+device: NVIDIA GeForce RTX 5080 Laptop GPU, total_bytes: 17094475776
+gpu_add_exactly_matches_cpu_reference: True
+max_abs_diff: 0.0

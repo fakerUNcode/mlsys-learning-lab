@@ -1,0 +1,47 @@
+{
+  "source": {
+    "project_id": "appgprj_6ad858f9e3d48191b4133b54ae6cdae5",
+    "checkout_path": "/tmp/mlsys-learning-room-publish",
+    "commit_sha": "42c12fa86f2c7e31063e8114052f26d5399f384c",
+    "archive": "/tmp/mlsys-learning-room-public-20261021.tar.gz"
+  },
+  "version": {
+    "id": "appgprj_6ad858f9e3d48191b4133b54ae6cdae5~appgver_c90af8b25f6c8191bc358bf99ef2e1dc",
+    "project_id": "appgprj_6ad858f9e3d48191b4133b54ae6cdae5",
+    "version_number": 2,
+    "source": {
+      "commit_sha": "42c12fa86f2c7e31063e8114052f26d5399f384c"
+    },
+    "archive_storage": {
+      "archive_format": "tar",
+      "sediment_file_id": "file_000000003890820b82f16d60f520ffcd",
+      "content_hash": "sha256:82e326a013ff1dc2f2940c889761b45dc3be74df85bc1044a1f3e4a65b02d3ea",
+      "size_bytes": 12431360,
+      "file_count": 204
+    },
+    "screenshot_url": null,
+    "deployment_id": null
+  },
+  "deployment": {
+    "id": "appgdep_6ad874da6b2c819180b5d27d56e2c682",
+    "project_id": "appgprj_6ad858f9e3d48191b4133b54ae6cdae5",
+    "title": "MLSys 交互复习室",
+    "version_id": "appgprj_6ad858f9e3d48191b4133b54ae6cdae5~appgver_c90af8b25f6c8191bc358bf99ef2e1dc",
+    "type": "publish",
+    "status": "succeeded",
+    "url": "https://mlsys-learning-room.sweetpuppy129.chatgpt.site",
+    "has_mcp": false,
+    "screenshot_asset_pointer": null,
+    "provider_deployment_id": "site---6ad858f9e3d48191b4133b54ae6cdae5",
+    "failure_message": null,
+    "env_set_revision": 0,
+    "updated_at": "2026-10-21T08:16:42.117047+00:00"
+  },
+  "access": {
+    "project_id": "appgprj_6ad858f9e3d48191b4133b54ae6cdae5",
+    "access_mode": "public",
+    "status": "active",
+    "current_live_url": "https://mlsys-learning-room.sweetpuppy129.chatgpt.site",
+    "access_revision": 2
+  }
+}

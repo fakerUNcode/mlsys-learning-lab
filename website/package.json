@@ -1,0 +1,20 @@
+{
+  "name": "mlsys-learning-room",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "serve": "python3 -m http.server 4173 --directory dist",
+    "test:browser": "playwright test"
+  },
+  "dependencies": {
+    "marked": "15.0.12",
+    "katex": "0.19.0",
+    "dompurify": "3.4.17"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.56.1"
+  }
+}

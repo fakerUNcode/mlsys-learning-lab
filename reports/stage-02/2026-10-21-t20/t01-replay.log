@@ -1,0 +1,14 @@
+== 1. Triton JIT 向量加法（N=10003, block=256）==
+n=10003 block=256 grid=40 max_abs_diff=0.0
+exit=0
+
+== 2. 原生 nvcc 编译与运行（-O2 -arch=sm_120）==
+device: NVIDIA GeForce RTX 5080 Laptop GPU (sm_120)
+n=10003 grid=40 mismatches=0
+exit=0
+
+== 3. profiler CPU+CUDA 双侧捕获 ==
+cuda_kernel_events: 1 ['void at::native::vectorized_elementwise_kernel<4, at::native::CUDAFunctor_add<float>, std::array<char*, 3ul> >(int, at::native::CUDAFunctor_add<float>, std::array<char*, 3ul>)']
+aten_add_on_cpu: ['aten::add']
+PASS
+exit=0

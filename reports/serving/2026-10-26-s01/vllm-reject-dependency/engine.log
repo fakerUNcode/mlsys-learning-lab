@@ -1,0 +1,11 @@
+Traceback (most recent call last):
+  File "/home/alibaba/projects/vllm-serving-lab/smoke.py", line 182, in <module>
+    main()
+  File "/home/alibaba/projects/vllm-serving-lab/smoke.py", line 139, in main
+    worker(manifest, args.output)
+  File "/home/alibaba/projects/vllm-serving-lab/smoke.py", line 62, in worker
+    snapshot = verify_snapshot(manifest)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/alibaba/projects/vllm-serving-lab/smoke.py", line 56, in verify_snapshot
+    raise ValueError(f"dependency mismatch: {package}")
+ValueError: dependency mismatch: torch

@@ -1,0 +1,48 @@
+{
+  "status": "passed",
+  "method": "fetch pinned revision using connected GitHub file tool and compare SHA256",
+  "records": [
+    {
+      "section": "3.1",
+      "path": "docs/guides/模块二-CUDA编程与算子优化/3.1-CUDA Reduce算子优化.md",
+      "revision": "c09d316f677a3f0111d5a218da6f120bf527c40e",
+      "sha256": "00224537917cd0659b1ca39b3e07b3ef48cf214a1ca30a3d63fcb2cf64b402d7",
+      "matched_recorded_source": true
+    },
+    {
+      "section": "4.1",
+      "path": "docs/guides/模块二-CUDA编程与算子优化/4.1-CUDA GEMM算子性能优化.md",
+      "revision": "c09d316f677a3f0111d5a218da6f120bf527c40e",
+      "sha256": "7f2534ceca433e4726c16a0100cdd7ffead1a4bbe776c0f3ef1b892beac23bfb",
+      "matched_recorded_source": true
+    },
+    {
+      "section": "5.1",
+      "path": "docs/guides/模块二-CUDA编程与算子优化/5.1-CUDA Softmax朴素实现优化.md",
+      "revision": "c09d316f677a3f0111d5a218da6f120bf527c40e",
+      "sha256": "5f34330309ed2efbceb065ffad621a8cb092cdbc6885b1b4abad4b4e4984f237",
+      "matched_recorded_source": true
+    },
+    {
+      "section": "5.2",
+      "path": "docs/guides/模块二-CUDA编程与算子优化/5.2-CUDA Online Softmax实现.md",
+      "revision": "c09d316f677a3f0111d5a218da6f120bf527c40e",
+      "sha256": "6a89de1d330a501db506faac1116970b205bfb0ee6740a82acb08a6b6300e095",
+      "matched_recorded_source": true
+    },
+    {
+      "section": "6.1",
+      "path": "docs/guides/模块二-CUDA编程与算子优化/6.1-FlashAttention V1详解.md",
+      "revision": "c09d316f677a3f0111d5a218da6f120bf527c40e",
+      "sha256": "c737aa2d9bf78b6437e129a646ffd38ad6cc7da9f51998157ee5f27cdde87979",
+      "matched_recorded_source": true
+    },
+    {
+      "section": "6.2",
+      "path": "docs/guides/模块二-CUDA编程与算子优化/6.2-FlashAttention V2详解.md",
+      "revision": "c09d316f677a3f0111d5a218da6f120bf527c40e",
+      "sha256": "2ac95b458336fd61373bd50ce9c05bf7cd39a981529045ef837a11c8b7e1723c",
+      "matched_recorded_source": true
+    }
+  ]
+}

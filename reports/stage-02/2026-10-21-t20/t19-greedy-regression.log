@@ -1,0 +1,50 @@
+加载模型（revision 冻结，见 T17 manifest）…… 19:07:15
+Loading weights:   0%|          | 0/398 [00:00<?, ?it/s]Loading weights: 100%|██████████| 398/398 [00:00<00:00, 9847.24it/s]
+权重驻留 7.545 GiB | {'driver_version': '572.84', 'sm_clock_mhz': 1500, 'temperature_c': 40, 'power_w': 37.28}
+
+=== 上下文 64 token ===
+  [PASS] P1 prompt[64]
+  phased #0: prefill 37.7 ms | decode 3303.0 ms (128 步, p50 23.91 ms/步) | e2e 3359.1 ms | peak 7.619 GiB
+  phased #1: prefill 35.3 ms | decode 3308.6 ms (128 步, p50 23.31 ms/步) | e2e 3363.3 ms | peak 7.619 GiB
+  phased #2: prefill 34.2 ms | decode 3536.8 ms (128 步, p50 26.72 ms/步) | e2e 3590.7 ms | peak 7.619 GiB
+  phased #3: prefill 34.2 ms | decode 3180.6 ms (128 步, p50 22.50 ms/步) | e2e 3233.4 ms | peak 7.619 GiB
+  phased #4: prefill 37.6 ms | decode 3798.8 ms (128 步, p50 30.84 ms/步) | e2e 3854.9 ms | peak 7.619 GiB
+  full   #0: e2e 3914.0 ms (wall 3914.1 ms) | 输出 128 token (max_new_tokens) | 32.7 tok/s
+  full   #1: e2e 3396.6 ms (wall 3396.5 ms) | 输出 128 token (max_new_tokens) | 37.7 tok/s
+  full   #2: e2e 3319.5 ms (wall 3319.4 ms) | 输出 128 token (max_new_tokens) | 38.6 tok/s
+  full   #3: e2e 3591.9 ms (wall 3591.8 ms) | 输出 128 token (max_new_tokens) | 35.6 tok/s
+  full   #4: e2e 3665.4 ms (wall 3665.3 ms) | 输出 128 token (max_new_tokens) | 34.9 tok/s
+  [PASS] P2 位置/缓存/KV[64]
+  [PASS] P3 phased 确定性[64]
+  [PASS] P4 桥接[64]
+  [PASS] P5 完整请求确定性[64]
+  [PASS] P6 阶段和[64]
+  [PASS] P7 事件vs墙钟[64]
+
+=== 上下文 1024 token ===
+  [PASS] P1 prompt[1024]
+  phased #0: prefill 167.6 ms | decode 3375.5 ms (128 步, p50 23.35 ms/步) | e2e 3561.7 ms | peak 8.587 GiB
+  phased #1: prefill 167.0 ms | decode 3655.3 ms (128 步, p50 27.49 ms/步) | e2e 3841.2 ms | peak 8.587 GiB
+  phased #2: prefill 169.0 ms | decode 3842.4 ms (128 步, p50 32.08 ms/步) | e2e 4030.2 ms | peak 8.587 GiB
+  phased #3: prefill 167.5 ms | decode 3900.0 ms (128 步, p50 32.08 ms/步) | e2e 4086.7 ms | peak 8.587 GiB
+  phased #4: prefill 167.8 ms | decode 3619.3 ms (128 步, p50 27.84 ms/步) | e2e 3806.8 ms | peak 8.587 GiB
+  full   #0: e2e 3747.1 ms (wall 3747.2 ms) | 输出 128 token (max_new_tokens) | 34.2 tok/s
+  full   #1: e2e 3547.1 ms (wall 3547.1 ms) | 输出 128 token (max_new_tokens) | 36.1 tok/s
+  full   #2: e2e 3889.5 ms (wall 3889.4 ms) | 输出 128 token (max_new_tokens) | 32.9 tok/s
+  full   #3: e2e 4032.6 ms (wall 4032.6 ms) | 输出 128 token (max_new_tokens) | 31.7 tok/s
+  full   #4: e2e 3696.2 ms (wall 3696.2 ms) | 输出 128 token (max_new_tokens) | 34.6 tok/s
+  [PASS] P2 位置/缓存/KV[1024]
+  [PASS] P3 phased 确定性[1024]
+  [PASS] P4 桥接[1024]
+  [PASS] P5 完整请求确定性[1024]
+  [PASS] P6 阶段和[1024]
+  [PASS] P7 事件vs墙钟[1024]
+
+原始样本已写入 reports/stage-02/2026-10-21-t20/t19_greedy_regression.json
+
+=== 摘要（p50 [min,max]，phased 5 次 / full 5 次）===
+ctx64: prefill 35.3 ms (1815 tok/s) | decode 24.54 ms/步 → 40.8 tok/s | full 3591.9 ms / 35.6 tok/s | peak 7.619 GiB
+ctx1024: prefill 167.6 ms (6111 tok/s) | decode 29.06 ms/步 → 34.4 tok/s | full 3747.1 ms / 34.2 tok/s | peak 8.587 GiB
+
+ALL PASSED（用时 91 s）
+exit=0

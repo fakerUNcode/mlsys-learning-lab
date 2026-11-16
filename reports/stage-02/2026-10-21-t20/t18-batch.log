@@ -1,0 +1,19 @@
+Loading weights:   0%|          | 0/398 [00:00<?, ?it/s]Loading weights: 100%|██████████| 398/398 [00:00<00:00, 9199.56it/s]
+prompt 长度：长 31 / 短 17；pad id 151643
+
+=== ① B=2 相同 prompt（无 padding）===
+  [PASS] C1 相同 prompt 批量：行0 流==单跑参照
+  [PASS] C2 相同 prompt 批量：行1 流==单跑参照
+
+=== ② B=2 左 padding（长+短）===
+  [PASS] C3 左 padding 批量：短序列行（含 pad）流==其无 pad 单跑
+  [PASS] C4 左 padding 批量：长序列行（无 pad）流==单跑
+  [PASS] C5 批量 KV 字节 == 公式（2 行 × 38 token）
+
+=== ③ 离线多请求吞吐（相同 prompt 批）===
+  B=1: decode p50 21.767 ms → 聚合 45.94 tok/s
+  B=2: decode p50 26.608 ms → 聚合 75.17 tok/s
+  B=4: decode p50 22.412 ms → 聚合 178.48 tok/s
+
+结果已写入 reports/stage-02/2026-10-21-t20/t18_batch.json
+exit=0

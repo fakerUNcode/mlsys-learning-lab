@@ -6,6 +6,8 @@
 
 根目录测试套件尚在建设中。旧 C++ 学习目录的示例已有独立 CTest，位于 [`learning/stage-01/examples`](../learning/stage-01/examples/)。T04 的 CPU Buffer 所有权验证也有[独立 CTest 入口](../learning/batches/b01-environment-tensor-layout/t04-cpp-buffer-ownership/README.md)，保持在练习目录中。
 
+CUDA 算子的局部验证位于[cuda_kernels/tests](../cuda_kernels/tests/README.md)，覆盖完整设备调用与64位浮点参考；独立构建后可运行`.venv/bin/python cuda_kernels/tests/verify.py`或对应CTest。动态内存/同步检查的限制见[算子报告](../cuda_kernels/reports/README.md)。
+
 ## 运行方式
 
 Python 测试：

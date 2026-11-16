@@ -1,0 +1,12 @@
+[A1] 变换顺序 vs 安装版 HF warper 组合（200 组随机 logits）
+  [PASS] A1 transform == HF warper pipeline
+[A2] 顺序敏感性：top-p 先行 vs 契约顺序（temperature→top-k→top-p）
+  [PASS] A2 order is not commutative
+[A3] greedy 单独语义：变换必须为恒等，与采样参数取值无关
+  [PASS] A3 greedy ignores sampling params
+[A4] EOS 列表语义：任一 id 命中即停
+  [PASS] A4 any-of EOS list
+[A5] 配置校验：非法字段必须带字段名报错
+  [PASS] A5 invalid configs rejected with field name
+CPU 单元与真实循环接线回归通过；三章示例已运行；历史复现保留。
+reports/2026-10-21-program-fixes/audit-results.json

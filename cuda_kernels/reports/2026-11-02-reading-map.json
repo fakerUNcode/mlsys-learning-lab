@@ -1,0 +1,2898 @@
+{
+  "status": "generated",
+  "source_excerpts_refreshed": 97,
+  "versions": [
+    {
+      "directory": "reduce/版本V0-朴素并行规约",
+      "source_section": "3.1",
+      "reference_label": "版本V0（正文第2节）",
+      "reading_points": [
+        {
+          "file": "reduce/版本V0-朴素并行规约/kernel.cu",
+          "line": 17,
+          "code": "__shared__ float sm[256]; // 每块独享，生命周期到该块结束。"
+        },
+        {
+          "file": "reduce/版本V0-朴素并行规约/kernel.cu",
+          "line": 19,
+          "code": "int t = threadIdx.x;"
+        },
+        {
+          "file": "reduce/版本V0-朴素并行规约/kernel.cu",
+          "line": 21,
+          "code": "int gid = blockIdx.x * 256 + t;"
+        },
+        {
+          "file": "reduce/版本V0-朴素并行规约/kernel.cu",
+          "line": 23,
+          "code": "float value = gid < n ? x[gid] : 0.f;"
+        },
+        {
+          "file": "reduce/版本V0-朴素并行规约/kernel.cu",
+          "line": 25,
+          "code": "sm[t] = value;"
+        },
+        {
+          "file": "reduce/版本V0-朴素并行规约/kernel.cu",
+          "line": 27,
+          "code": "__syncthreads();"
+        },
+        {
+          "file": "reduce/版本V0-朴素并行规约/kernel.cu",
+          "line": 29,
+          "code": "for (int step = 1; step < 256; step *= 2) {"
+        },
+        {
+          "file": "reduce/版本V0-朴素并行规约/kernel.cu",
+          "line": 31,
+          "code": "if (t % (2 * step) == 0)"
+        },
+        {
+          "file": "reduce/版本V0-朴素并行规约/kernel.cu",
+          "line": 33,
+          "code": "sm[t] += sm[t + step];"
+        },
+        {
+          "file": "reduce/版本V0-朴素并行规约/kernel.cu",
+          "line": 35,
+          "code": "__syncthreads();"
+        },
+        {
+          "file": "reduce/版本V0-朴素并行规约/kernel.cu",
+          "line": 38,
+          "code": "if (t == 0)"
+        },
+        {
+          "file": "reduce/版本V0-朴素并行规约/kernel.cu",
+          "line": 40,
+          "code": "y[blockIdx.x] = sm[0];"
+        }
+      ]
+    },
+    {
+      "directory": "reduce/版本V1-连续线程映射",
+      "source_section": "3.1",
+      "reference_label": "版本V1（正文第3节）",
+      "reading_points": [
+        {
+          "file": "reduce/版本V1-连续线程映射/kernel.cu",
+          "line": 17,
+          "code": "__shared__ float sm[256]; // 每块独享，生命周期到该块结束。"
+        },
+        {
+          "file": "reduce/版本V1-连续线程映射/kernel.cu",
+          "line": 19,
+          "code": "int t = threadIdx.x;"
+        },
+        {
+          "file": "reduce/版本V1-连续线程映射/kernel.cu",
+          "line": 21,
+          "code": "int gid = blockIdx.x * 256 + t;"
+        },
+        {
+          "file": "reduce/版本V1-连续线程映射/kernel.cu",
+          "line": 23,
+          "code": "float value = gid < n ? x[gid] : 0.f;"
+        },
+        {
+          "file": "reduce/版本V1-连续线程映射/kernel.cu",
+          "line": 25,
+          "code": "sm[t] = value;"
+        },
+        {
+          "file": "reduce/版本V1-连续线程映射/kernel.cu",
+          "line": 27,
+          "code": "__syncthreads();"
+        },
+        {
+          "file": "reduce/版本V1-连续线程映射/kernel.cu",
+          "line": 29,
+          "code": "for (int step = 1; step < 256; step *= 2) {"
+        },
+        {
+          "file": "reduce/版本V1-连续线程映射/kernel.cu",
+          "line": 31,
+          "code": "int i = 2 * step * t;"
+        },
+        {
+          "file": "reduce/版本V1-连续线程映射/kernel.cu",
+          "line": 33,
+          "code": "if (i < 256)"
+        },
+        {
+          "file": "reduce/版本V1-连续线程映射/kernel.cu",
+          "line": 35,
+          "code": "sm[i] += sm[i + step];"
+        },
+        {
+          "file": "reduce/版本V1-连续线程映射/kernel.cu",
+          "line": 37,
+          "code": "__syncthreads();"
+        },
+        {
+          "file": "reduce/版本V1-连续线程映射/kernel.cu",
+          "line": 40,
+          "code": "if (t == 0)"
+        },
+        {
+          "file": "reduce/版本V1-连续线程映射/kernel.cu",
+          "line": 42,
+          "code": "y[blockIdx.x] = sm[0];"
+        }
+      ]
+    },
+    {
+      "directory": "reduce/版本V2-顺序共享规约",
+      "source_section": "3.1",
+      "reference_label": "版本V2（正文第4节）",
+      "reading_points": [
+        {
+          "file": "reduce/版本V2-顺序共享规约/kernel.cu",
+          "line": 17,
+          "code": "__shared__ float sm[256]; // 每块独享，生命周期到该块结束。"
+        },
+        {
+          "file": "reduce/版本V2-顺序共享规约/kernel.cu",
+          "line": 19,
+          "code": "int t = threadIdx.x;"
+        },
+        {
+          "file": "reduce/版本V2-顺序共享规约/kernel.cu",
+          "line": 21,
+          "code": "int gid = blockIdx.x * 256 + t;"
+        },
+        {
+          "file": "reduce/版本V2-顺序共享规约/kernel.cu",
+          "line": 23,
+          "code": "float value = gid < n ? x[gid] : 0.f;"
+        },
+        {
+          "file": "reduce/版本V2-顺序共享规约/kernel.cu",
+          "line": 25,
+          "code": "sm[t] = value;"
+        },
+        {
+          "file": "reduce/版本V2-顺序共享规约/kernel.cu",
+          "line": 27,
+          "code": "__syncthreads();"
+        },
+        {
+          "file": "reduce/版本V2-顺序共享规约/kernel.cu",
+          "line": 29,
+          "code": "for (int step = 128; step; step /= 2) {"
+        },
+        {
+          "file": "reduce/版本V2-顺序共享规约/kernel.cu",
+          "line": 31,
+          "code": "if (t < step)"
+        },
+        {
+          "file": "reduce/版本V2-顺序共享规约/kernel.cu",
+          "line": 33,
+          "code": "sm[t] += sm[t + step];"
+        },
+        {
+          "file": "reduce/版本V2-顺序共享规约/kernel.cu",
+          "line": 35,
+          "code": "__syncthreads();"
+        },
+        {
+          "file": "reduce/版本V2-顺序共享规约/kernel.cu",
+          "line": 38,
+          "code": "if (t == 0)"
+        },
+        {
+          "file": "reduce/版本V2-顺序共享规约/kernel.cu",
+          "line": 40,
+          "code": "y[blockIdx.x] = sm[0];"
+        }
+      ]
+    },
+    {
+      "directory": "reduce/版本V3-双元素加载",
+      "source_section": "3.1",
+      "reference_label": "版本V3（正文第5节）",
+      "reading_points": [
+        {
+          "file": "reduce/版本V3-双元素加载/kernel.cu",
+          "line": 17,
+          "code": "__shared__ float sm[256]; // 每块独享，生命周期到该块结束。"
+        },
+        {
+          "file": "reduce/版本V3-双元素加载/kernel.cu",
+          "line": 19,
+          "code": "int t = threadIdx.x;"
+        },
+        {
+          "file": "reduce/版本V3-双元素加载/kernel.cu",
+          "line": 21,
+          "code": "int gid = blockIdx.x * 512 + t;"
+        },
+        {
+          "file": "reduce/版本V3-双元素加载/kernel.cu",
+          "line": 23,
+          "code": "float value = gid < n ? x[gid] : 0.f;"
+        },
+        {
+          "file": "reduce/版本V3-双元素加载/kernel.cu",
+          "line": 25,
+          "code": "if (gid + 256 < n)"
+        },
+        {
+          "file": "reduce/版本V3-双元素加载/kernel.cu",
+          "line": 27,
+          "code": "value += x[gid + 256];"
+        },
+        {
+          "file": "reduce/版本V3-双元素加载/kernel.cu",
+          "line": 29,
+          "code": "sm[t] = value;"
+        },
+        {
+          "file": "reduce/版本V3-双元素加载/kernel.cu",
+          "line": 31,
+          "code": "__syncthreads();"
+        },
+        {
+          "file": "reduce/版本V3-双元素加载/kernel.cu",
+          "line": 33,
+          "code": "for (int step = 128; step; step /= 2) {"
+        },
+        {
+          "file": "reduce/版本V3-双元素加载/kernel.cu",
+          "line": 35,
+          "code": "if (t < step)"
+        },
+        {
+          "file": "reduce/版本V3-双元素加载/kernel.cu",
+          "line": 37,
+          "code": "sm[t] += sm[t + step];"
+        },
+        {
+          "file": "reduce/版本V3-双元素加载/kernel.cu",
+          "line": 39,
+          "code": "__syncthreads();"
+        },
+        {
+          "file": "reduce/版本V3-双元素加载/kernel.cu",
+          "line": 42,
+          "code": "if (t == 0)"
+        },
+        {
+          "file": "reduce/版本V3-双元素加载/kernel.cu",
+          "line": 44,
+          "code": "y[blockIdx.x] = sm[0];"
+        }
+      ]
+    },
+    {
+      "directory": "reduce/版本V4-末线程束展开",
+      "source_section": "3.1",
+      "reference_label": "版本V4（正文第6节）",
+      "reading_points": [
+        {
+          "file": "reduce/版本V4-末线程束展开/kernel.cu",
+          "line": 17,
+          "code": "__shared__ float sm[256]; // 每块独享，生命周期到该块结束。"
+        },
+        {
+          "file": "reduce/版本V4-末线程束展开/kernel.cu",
+          "line": 19,
+          "code": "int t = threadIdx.x;"
+        },
+        {
+          "file": "reduce/版本V4-末线程束展开/kernel.cu",
+          "line": 21,
+          "code": "int gid = blockIdx.x * 512 + t;"
+        },
+        {
+          "file": "reduce/版本V4-末线程束展开/kernel.cu",
+          "line": 23,
+          "code": "float value = gid < n ? x[gid] : 0.f;"
+        },
+        {
+          "file": "reduce/版本V4-末线程束展开/kernel.cu",
+          "line": 25,
+          "code": "if (gid + 256 < n)"
+        },
+        {
+          "file": "reduce/版本V4-末线程束展开/kernel.cu",
+          "line": 27,
+          "code": "value += x[gid + 256];"
+        },
+        {
+          "file": "reduce/版本V4-末线程束展开/kernel.cu",
+          "line": 29,
+          "code": "sm[t] = value;"
+        },
+        {
+          "file": "reduce/版本V4-末线程束展开/kernel.cu",
+          "line": 31,
+          "code": "__syncthreads();"
+        },
+        {
+          "file": "reduce/版本V4-末线程束展开/kernel.cu",
+          "line": 33,
+          "code": "for (int step = 128; step > 32; step /= 2) {"
+        },
+        {
+          "file": "reduce/版本V4-末线程束展开/kernel.cu",
+          "line": 35,
+          "code": "if (t < step)"
+        },
+        {
+          "file": "reduce/版本V4-末线程束展开/kernel.cu",
+          "line": 37,
+          "code": "sm[t] += sm[t + step];"
+        },
+        {
+          "file": "reduce/版本V4-末线程束展开/kernel.cu",
+          "line": 39,
+          "code": "__syncthreads();"
+        },
+        {
+          "file": "reduce/版本V4-末线程束展开/kernel.cu",
+          "line": 43,
+          "code": "if (t < 32) {"
+        },
+        {
+          "file": "reduce/版本V4-末线程束展开/kernel.cu",
+          "line": 45,
+          "code": "sm[t] += sm[t + 32];"
+        },
+        {
+          "file": "reduce/版本V4-末线程束展开/kernel.cu",
+          "line": 47,
+          "code": "__syncwarp();"
+        },
+        {
+          "file": "reduce/版本V4-末线程束展开/kernel.cu",
+          "line": 49,
+          "code": "if (t < 16)"
+        },
+        {
+          "file": "reduce/版本V4-末线程束展开/kernel.cu",
+          "line": 51,
+          "code": "sm[t] += sm[t + 16];"
+        },
+        {
+          "file": "reduce/版本V4-末线程束展开/kernel.cu",
+          "line": 53,
+          "code": "__syncwarp();"
+        },
+        {
+          "file": "reduce/版本V4-末线程束展开/kernel.cu",
+          "line": 55,
+          "code": "if (t < 8)"
+        },
+        {
+          "file": "reduce/版本V4-末线程束展开/kernel.cu",
+          "line": 57,
+          "code": "sm[t] += sm[t + 8];"
+        },
+        {
+          "file": "reduce/版本V4-末线程束展开/kernel.cu",
+          "line": 59,
+          "code": "__syncwarp();"
+        },
+        {
+          "file": "reduce/版本V4-末线程束展开/kernel.cu",
+          "line": 61,
+          "code": "if (t < 4)"
+        },
+        {
+          "file": "reduce/版本V4-末线程束展开/kernel.cu",
+          "line": 63,
+          "code": "sm[t] += sm[t + 4];"
+        },
+        {
+          "file": "reduce/版本V4-末线程束展开/kernel.cu",
+          "line": 65,
+          "code": "__syncwarp();"
+        },
+        {
+          "file": "reduce/版本V4-末线程束展开/kernel.cu",
+          "line": 67,
+          "code": "if (t < 2)"
+        },
+        {
+          "file": "reduce/版本V4-末线程束展开/kernel.cu",
+          "line": 69,
+          "code": "sm[t] += sm[t + 2];"
+        },
+        {
+          "file": "reduce/版本V4-末线程束展开/kernel.cu",
+          "line": 71,
+          "code": "__syncwarp();"
+        },
+        {
+          "file": "reduce/版本V4-末线程束展开/kernel.cu",
+          "line": 73,
+          "code": "if (t < 1)"
+        },
+        {
+          "file": "reduce/版本V4-末线程束展开/kernel.cu",
+          "line": 75,
+          "code": "sm[t] += sm[t + 1];"
+        },
+        {
+          "file": "reduce/版本V4-末线程束展开/kernel.cu",
+          "line": 77,
+          "code": "__syncwarp();"
+        }
+      ]
+    },
+    {
+      "directory": "reduce/版本V5-编译期展开",
+      "source_section": "3.1",
+      "reference_label": "版本V5（正文第7节）",
+      "reading_points": [
+        {
+          "file": "reduce/版本V5-编译期展开/kernel.cu",
+          "line": 17,
+          "code": "__shared__ float sm[256]; // 每块独享，生命周期到该块结束。"
+        },
+        {
+          "file": "reduce/版本V5-编译期展开/kernel.cu",
+          "line": 19,
+          "code": "int t = threadIdx.x;"
+        },
+        {
+          "file": "reduce/版本V5-编译期展开/kernel.cu",
+          "line": 21,
+          "code": "int gid = blockIdx.x * 512 + t;"
+        },
+        {
+          "file": "reduce/版本V5-编译期展开/kernel.cu",
+          "line": 23,
+          "code": "float value = gid < n ? x[gid] : 0.f;"
+        },
+        {
+          "file": "reduce/版本V5-编译期展开/kernel.cu",
+          "line": 25,
+          "code": "if (gid + 256 < n)"
+        },
+        {
+          "file": "reduce/版本V5-编译期展开/kernel.cu",
+          "line": 27,
+          "code": "value += x[gid + 256];"
+        },
+        {
+          "file": "reduce/版本V5-编译期展开/kernel.cu",
+          "line": 29,
+          "code": "sm[t] = value;"
+        },
+        {
+          "file": "reduce/版本V5-编译期展开/kernel.cu",
+          "line": 31,
+          "code": "__syncthreads();"
+        },
+        {
+          "file": "reduce/版本V5-编译期展开/kernel.cu",
+          "line": 33,
+          "code": "if (t < 128)"
+        },
+        {
+          "file": "reduce/版本V5-编译期展开/kernel.cu",
+          "line": 35,
+          "code": "sm[t] += sm[t + 128];"
+        },
+        {
+          "file": "reduce/版本V5-编译期展开/kernel.cu",
+          "line": 37,
+          "code": "__syncthreads();"
+        },
+        {
+          "file": "reduce/版本V5-编译期展开/kernel.cu",
+          "line": 39,
+          "code": "if (t < 64)"
+        },
+        {
+          "file": "reduce/版本V5-编译期展开/kernel.cu",
+          "line": 41,
+          "code": "sm[t] += sm[t + 64];"
+        },
+        {
+          "file": "reduce/版本V5-编译期展开/kernel.cu",
+          "line": 43,
+          "code": "__syncthreads();"
+        },
+        {
+          "file": "reduce/版本V5-编译期展开/kernel.cu",
+          "line": 46,
+          "code": "if (t < 32) {"
+        },
+        {
+          "file": "reduce/版本V5-编译期展开/kernel.cu",
+          "line": 48,
+          "code": "sm[t] += sm[t + 32];"
+        },
+        {
+          "file": "reduce/版本V5-编译期展开/kernel.cu",
+          "line": 50,
+          "code": "__syncwarp();"
+        },
+        {
+          "file": "reduce/版本V5-编译期展开/kernel.cu",
+          "line": 52,
+          "code": "if (t < 16)"
+        },
+        {
+          "file": "reduce/版本V5-编译期展开/kernel.cu",
+          "line": 54,
+          "code": "sm[t] += sm[t + 16];"
+        },
+        {
+          "file": "reduce/版本V5-编译期展开/kernel.cu",
+          "line": 56,
+          "code": "__syncwarp();"
+        },
+        {
+          "file": "reduce/版本V5-编译期展开/kernel.cu",
+          "line": 58,
+          "code": "if (t < 8)"
+        },
+        {
+          "file": "reduce/版本V5-编译期展开/kernel.cu",
+          "line": 60,
+          "code": "sm[t] += sm[t + 8];"
+        },
+        {
+          "file": "reduce/版本V5-编译期展开/kernel.cu",
+          "line": 62,
+          "code": "__syncwarp();"
+        },
+        {
+          "file": "reduce/版本V5-编译期展开/kernel.cu",
+          "line": 64,
+          "code": "if (t < 4)"
+        },
+        {
+          "file": "reduce/版本V5-编译期展开/kernel.cu",
+          "line": 66,
+          "code": "sm[t] += sm[t + 4];"
+        },
+        {
+          "file": "reduce/版本V5-编译期展开/kernel.cu",
+          "line": 68,
+          "code": "__syncwarp();"
+        },
+        {
+          "file": "reduce/版本V5-编译期展开/kernel.cu",
+          "line": 70,
+          "code": "if (t < 2)"
+        },
+        {
+          "file": "reduce/版本V5-编译期展开/kernel.cu",
+          "line": 72,
+          "code": "sm[t] += sm[t + 2];"
+        },
+        {
+          "file": "reduce/版本V5-编译期展开/kernel.cu",
+          "line": 74,
+          "code": "__syncwarp();"
+        },
+        {
+          "file": "reduce/版本V5-编译期展开/kernel.cu",
+          "line": 76,
+          "code": "if (t < 1)"
+        }
+      ]
+    },
+    {
+      "directory": "reduce/版本V6-线程束寄存器交换",
+      "source_section": "3.1",
+      "reference_label": "版本V6（正文第8节）",
+      "reading_points": [
+        {
+          "file": "reduce/版本V6-线程束寄存器交换/kernel.cu",
+          "line": 17,
+          "code": "__shared__ float sm[256]; // 每块独享，生命周期到该块结束。"
+        },
+        {
+          "file": "reduce/版本V6-线程束寄存器交换/kernel.cu",
+          "line": 19,
+          "code": "int t = threadIdx.x;"
+        },
+        {
+          "file": "reduce/版本V6-线程束寄存器交换/kernel.cu",
+          "line": 21,
+          "code": "int gid = blockIdx.x * 512 + t;"
+        },
+        {
+          "file": "reduce/版本V6-线程束寄存器交换/kernel.cu",
+          "line": 23,
+          "code": "float value = gid < n ? x[gid] : 0.f;"
+        },
+        {
+          "file": "reduce/版本V6-线程束寄存器交换/kernel.cu",
+          "line": 25,
+          "code": "if (gid + 256 < n)"
+        },
+        {
+          "file": "reduce/版本V6-线程束寄存器交换/kernel.cu",
+          "line": 27,
+          "code": "value += x[gid + 256];"
+        },
+        {
+          "file": "reduce/版本V6-线程束寄存器交换/kernel.cu",
+          "line": 29,
+          "code": "float sum = lab::block_reduce(value, sm);"
+        },
+        {
+          "file": "reduce/版本V6-线程束寄存器交换/kernel.cu",
+          "line": 31,
+          "code": "if (t == 0)"
+        },
+        {
+          "file": "reduce/版本V6-线程束寄存器交换/kernel.cu",
+          "line": 33,
+          "code": "y[blockIdx.x] = sum;"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 151,
+          "code": "int lane = threadIdx.x % 32, wid = threadIdx.x / 32;"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 153,
+          "code": "v = warp_reduce<Max>(v);"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 155,
+          "code": "if (lane == 0)"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 157,
+          "code": "scratch[wid] = v;"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 159,
+          "code": "__syncthreads();"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 161,
+          "code": "float total = (threadIdx.x < blockDim.x / 32) ? scratch[lane] : (Max ? -INFINITY : 0.f);"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 163,
+          "code": "if (wid == 0)"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 165,
+          "code": "total = warp_reduce<Max>(total);"
+        }
+      ]
+    },
+    {
+      "directory": "reduce/版本V7-向量化跨步循环",
+      "source_section": "3.1",
+      "reference_label": "版本V7（正文第9节）",
+      "reading_points": [
+        {
+          "file": "reduce/版本V7-向量化跨步循环/kernel.cu",
+          "line": 17,
+          "code": "__shared__ float sm[256]; // 每块独享，生命周期到该块结束。"
+        },
+        {
+          "file": "reduce/版本V7-向量化跨步循环/kernel.cu",
+          "line": 19,
+          "code": "int t = threadIdx.x;"
+        },
+        {
+          "file": "reduce/版本V7-向量化跨步循环/kernel.cu",
+          "line": 21,
+          "code": "float value = 0.f;"
+        },
+        {
+          "file": "reduce/版本V7-向量化跨步循环/kernel.cu",
+          "line": 24,
+          "code": "const float4 *packed = reinterpret_cast<const float4 *>(x);"
+        },
+        {
+          "file": "reduce/版本V7-向量化跨步循环/kernel.cu",
+          "line": 26,
+          "code": "for (int i = blockIdx.x * 256 + t; i < n / 4; i += gridDim.x * 256) {"
+        },
+        {
+          "file": "reduce/版本V7-向量化跨步循环/kernel.cu",
+          "line": 28,
+          "code": "float4 q = packed[i];"
+        },
+        {
+          "file": "reduce/版本V7-向量化跨步循环/kernel.cu",
+          "line": 30,
+          "code": "value += q.x + q.y + q.z + q.w;"
+        },
+        {
+          "file": "reduce/版本V7-向量化跨步循环/kernel.cu",
+          "line": 33,
+          "code": "for (int i = (n / 4) * 4 + blockIdx.x * 256 + t; i < n; i += gridDim.x * 256)"
+        },
+        {
+          "file": "reduce/版本V7-向量化跨步循环/kernel.cu",
+          "line": 35,
+          "code": "value += x[i];"
+        },
+        {
+          "file": "reduce/版本V7-向量化跨步循环/kernel.cu",
+          "line": 37,
+          "code": "float sum = lab::block_reduce(value, sm);"
+        },
+        {
+          "file": "reduce/版本V7-向量化跨步循环/kernel.cu",
+          "line": 39,
+          "code": "if (t == 0)"
+        },
+        {
+          "file": "reduce/版本V7-向量化跨步循环/kernel.cu",
+          "line": 41,
+          "code": "y[blockIdx.x] = sum;"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 151,
+          "code": "int lane = threadIdx.x % 32, wid = threadIdx.x / 32;"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 153,
+          "code": "v = warp_reduce<Max>(v);"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 155,
+          "code": "if (lane == 0)"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 157,
+          "code": "scratch[wid] = v;"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 159,
+          "code": "__syncthreads();"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 161,
+          "code": "float total = (threadIdx.x < blockDim.x / 32) ? scratch[lane] : (Max ? -INFINITY : 0.f);"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 163,
+          "code": "if (wid == 0)"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 165,
+          "code": "total = warp_reduce<Max>(total);"
+        }
+      ]
+    },
+    {
+      "directory": "gemm/版本V0-朴素矩阵乘法",
+      "source_section": "4.1",
+      "reference_label": "§3朴素",
+      "reading_points": [
+        {
+          "file": "gemm/版本V0-朴素矩阵乘法/kernel.cu",
+          "line": 18,
+          "code": "int r = blockIdx.y * 16 + threadIdx.y, c = blockIdx.x * 16 + threadIdx.x;"
+        },
+        {
+          "file": "gemm/版本V0-朴素矩阵乘法/kernel.cu",
+          "line": 20,
+          "code": "if (r >= M || c >= N)"
+        },
+        {
+          "file": "gemm/版本V0-朴素矩阵乘法/kernel.cu",
+          "line": 22,
+          "code": "return;"
+        },
+        {
+          "file": "gemm/版本V0-朴素矩阵乘法/kernel.cu",
+          "line": 24,
+          "code": "float sum = 0;"
+        },
+        {
+          "file": "gemm/版本V0-朴素矩阵乘法/kernel.cu",
+          "line": 26,
+          "code": "for (int k = 0; k < K; ++k)"
+        },
+        {
+          "file": "gemm/版本V0-朴素矩阵乘法/kernel.cu",
+          "line": 28,
+          "code": "sum = fmaf(A[size_t(r) * K + k], B[size_t(k) * N + c], sum);"
+        },
+        {
+          "file": "gemm/版本V0-朴素矩阵乘法/kernel.cu",
+          "line": 30,
+          "code": "Y[size_t(r) * N + c] = alpha * sum + (beta == 0 ? 0.f : beta * C[size_t(r) * N + c]);"
+        }
+      ]
+    },
+    {
+      "directory": "gemm/版本V1-线程块分块",
+      "source_section": "4.1",
+      "reference_label": "§4线程块分块",
+      "reading_points": [
+        {
+          "file": "gemm/版本V1-线程块分块/kernel.cu",
+          "line": 18,
+          "code": "__shared__ float a[16][16], b[16][16];"
+        },
+        {
+          "file": "gemm/版本V1-线程块分块/kernel.cu",
+          "line": 20,
+          "code": "int x = threadIdx.x, y = threadIdx.y, r = blockIdx.y * 16 + y, c = blockIdx.x * 16 + x;"
+        },
+        {
+          "file": "gemm/版本V1-线程块分块/kernel.cu",
+          "line": 22,
+          "code": "float sum = 0;"
+        },
+        {
+          "file": "gemm/版本V1-线程块分块/kernel.cu",
+          "line": 25,
+          "code": "for (int base = 0; base < K; base += 16) {"
+        },
+        {
+          "file": "gemm/版本V1-线程块分块/kernel.cu",
+          "line": 27,
+          "code": "a[y][x] = (r < M && base + x < K) ? A[size_t(r) * K + base + x] : 0.f;"
+        },
+        {
+          "file": "gemm/版本V1-线程块分块/kernel.cu",
+          "line": 29,
+          "code": "b[y][x] = (base + y < K && c < N) ? B[size_t(base + y) * N + c] : 0.f;"
+        },
+        {
+          "file": "gemm/版本V1-线程块分块/kernel.cu",
+          "line": 31,
+          "code": "__syncthreads();"
+        },
+        {
+          "file": "gemm/版本V1-线程块分块/kernel.cu",
+          "line": 33,
+          "code": "for (int k = 0; k < 16; ++k)"
+        },
+        {
+          "file": "gemm/版本V1-线程块分块/kernel.cu",
+          "line": 35,
+          "code": "sum = fmaf(a[y][k], b[k][x], sum);"
+        },
+        {
+          "file": "gemm/版本V1-线程块分块/kernel.cu",
+          "line": 37,
+          "code": "__syncthreads();"
+        },
+        {
+          "file": "gemm/版本V1-线程块分块/kernel.cu",
+          "line": 40,
+          "code": "if (r < M && c < N)"
+        },
+        {
+          "file": "gemm/版本V1-线程块分块/kernel.cu",
+          "line": 42,
+          "code": "Y[size_t(r) * N + c] = alpha * sum + (beta == 0 ? 0.f : beta * C[size_t(r) * N + c]);"
+        }
+      ]
+    },
+    {
+      "directory": "gemm/版本V2-线程寄存器分块",
+      "source_section": "4.1",
+      "reference_label": "§5线程寄存器分块",
+      "reading_points": [
+        {
+          "file": "gemm/版本V2-线程寄存器分块/kernel.cu",
+          "line": 17,
+          "code": "lab::tiled_gemm<false, false, 0, 1, false>"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 61,
+          "code": "constexpr int BM = 64, BN = 64, BK = 16;"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 77,
+          "code": "float acc[4][4] = {}; // 每线程独占16个累加器，线程间无需原子操作。"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 71,
+          "code": "int tr = WarpMap ? (warp / 2) * 16 + (lane / 8) * 4 : (tid / 16) * 4;"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 73,
+          "code": "int tc = WarpMap ? (warp % 2) * 32 + (lane % 8) * 4 : (tid % 16) * 4;"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 200,
+          "code": "for (int base = 0, stage = 0; base < K; base += BK, stage = (stage + 1) % Stages) {"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 241,
+          "code": "float ar[2][4], br[2][4];"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 273,
+          "code": "acc[i][j] = fmaf(ar[f][i], br[f][j], acc[i][j]);"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 336,
+          "code": "Y[size_t(r) * N + c + j] = f[j];"
+        }
+      ]
+    },
+    {
+      "directory": "gemm/版本V3-线程束分块",
+      "source_section": "4.1",
+      "reference_label": "§6线程束分块",
+      "reading_points": [
+        {
+          "file": "gemm/版本V3-线程束分块/kernel.cu",
+          "line": 17,
+          "code": "lab::tiled_gemm<true, false, 0, 1, false>"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 67,
+          "code": "int tid = threadIdx.x, lane = tid % 32, warp = tid / 32;"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 71,
+          "code": "int tr = WarpMap ? (warp / 2) * 16 + (lane / 8) * 4 : (tid / 16) * 4;"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 73,
+          "code": "int tc = WarpMap ? (warp % 2) * 32 + (lane % 8) * 4 : (tid % 16) * 4;"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 75,
+          "code": "int row0 = blockIdx.y * BM, col0 = blockIdx.x * BN;"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 77,
+          "code": "float acc[4][4] = {}; // 每线程独占16个累加器，线程间无需原子操作。"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 273,
+          "code": "acc[i][j] = fmaf(ar[f][i], br[f][j], acc[i][j]);"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 336,
+          "code": "Y[size_t(r) * N + c + j] = f[j];"
+        }
+      ]
+    },
+    {
+      "directory": "gemm/版本V4-向量化访存",
+      "source_section": "4.1",
+      "reference_label": "§7向量访存",
+      "reading_points": [
+        {
+          "file": "gemm/版本V4-向量化访存/kernel.cu",
+          "line": 17,
+          "code": "lab::tiled_gemm<true, true, 0, 1, false>"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 106,
+          "code": "} else if constexpr (Vector) {"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 110,
+          "code": "int r = i / (BK / 4), k = (i % (BK / 4)) * 4;"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 115,
+          "code": "size_t pos = size_t(row0 + r) * K + base + k;"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 117,
+          "code": "if (row0 + r < M && base + k + 3 < K && pos % 4 == 0)"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 119,
+          "code": "q = *reinterpret_cast<const float4 *>(A + pos);"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 326,
+          "code": "*reinterpret_cast<float4 *>(Y + size_t(r) * N + c) = q;"
+        }
+      ]
+    },
+    {
+      "directory": "gemm/版本V5-共享内存补齐",
+      "source_section": "4.1",
+      "reference_label": "§8共享布局",
+      "reading_points": [
+        {
+          "file": "gemm/版本V5-共享内存补齐/kernel.cu",
+          "line": 17,
+          "code": "lab::tiled_gemm<true, true, 1, 1, false>"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 63,
+          "code": "__shared__ float sa[Stages][BM][BK + Pad];"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 65,
+          "code": "__shared__ float sb[Stages][BK][BN + Pad];"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 71,
+          "code": "int tr = WarpMap ? (warp / 2) * 16 + (lane / 8) * 4 : (tid / 16) * 4;"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 73,
+          "code": "int tc = WarpMap ? (warp % 2) * 32 + (lane % 8) * 4 : (tid % 16) * 4;"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 131,
+          "code": "sa[stage][r][k] = q.x;"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 273,
+          "code": "acc[i][j] = fmaf(ar[f][i], br[f][j], acc[i][j]);"
+        }
+      ]
+    },
+    {
+      "directory": "gemm/版本V6-双缓冲流水线",
+      "source_section": "4.1",
+      "reference_label": "§9双缓冲",
+      "reading_points": [
+        {
+          "file": "gemm/版本V6-双缓冲流水线/kernel.cu",
+          "line": 17,
+          "code": "lab::tiled_gemm<true, true, 1, 2, false>"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 192,
+          "code": "load(0, 0);"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 200,
+          "code": "for (int base = 0, stage = 0; base < K; base += BK, stage = (stage + 1) % Stages) {"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 202,
+          "code": "int next = (stage + 1) % Stages;"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 204,
+          "code": "float aheadA[4], aheadB[4];"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 206,
+          "code": "if constexpr (Stages == 2 && !Async) {"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 215,
+          "code": "aheadA[j] = (row0 + r < M && base + BK + k < K)"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 241,
+          "code": "float ar[2][4], br[2][4];"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 292,
+          "code": "sa[next][i / BK][i % BK] = aheadA[j];"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 294,
+          "code": "sb[next][i / BN][i % BN] = aheadB[j];"
+        }
+      ]
+    },
+    {
+      "directory": "gemm/版本V7-异步拷贝流水线",
+      "source_section": "4.1",
+      "reference_label": "§10异步复制",
+      "reading_points": [
+        {
+          "file": "gemm/版本V7-异步拷贝流水线/kernel.cu",
+          "line": 17,
+          "code": "lab::tiled_gemm<true, true, 1, 2, true>"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 90,
+          "code": "copy_async(&sa[stage][r][k], ok ? A + (size_t(row0 + r) * K + base + k) : A,"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 104,
+          "code": "commit_async();"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 192,
+          "code": "load(0, 0);"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 237,
+          "code": "load(base + BK, next);"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 196,
+          "code": "wait_async();"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 273,
+          "code": "acc[i][j] = fmaf(ar[f][i], br[f][j], acc[i][j]);"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 19,
+          "code": "#if __CUDA_ARCH__ >= 800"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 21,
+          "code": "unsigned addr = static_cast<unsigned>(__cvta_generic_to_shared(dst));"
+        },
+        {
+          "file": "common/gemm.cuh",
+          "line": 23,
+          "code": "asm volatile(\"cp.async.ca.shared.global [%0], [%1], 4, %2;\" ::\"r\"(addr), \"l\"(src),"
+        }
+      ]
+    },
+    {
+      "directory": "gemm/版本V8-cuBLAS对照",
+      "source_section": "4.1",
+      "reference_label": "库对照讨论",
+      "reading_points": [
+        {
+          "file": "gemm/版本V8-cuBLAS对照/kernel.cu",
+          "line": 29,
+          "code": "float zero = 0;"
+        },
+        {
+          "file": "gemm/版本V8-cuBLAS对照/kernel.cu",
+          "line": 31,
+          "code": "auto status ="
+        },
+        {
+          "file": "gemm/版本V8-cuBLAS对照/kernel.cu",
+          "line": 33,
+          "code": "cublasSgemm(handle, CUBLAS_OP_N, CUBLAS_OP_N, N, M, K, &alpha, b, N, a, K, &zero, y, N);"
+        },
+        {
+          "file": "gemm/版本V8-cuBLAS对照/kernel.cu",
+          "line": 35,
+          "code": "if (status != CUBLAS_STATUS_SUCCESS)"
+        },
+        {
+          "file": "gemm/版本V8-cuBLAS对照/kernel.cu",
+          "line": 37,
+          "code": "throw std::runtime_error(\"cublasSgemm failed: \" + std::to_string(status));"
+        },
+        {
+          "file": "gemm/版本V8-cuBLAS对照/kernel.cu",
+          "line": 40,
+          "code": "if (beta != 0)"
+        },
+        {
+          "file": "gemm/版本V8-cuBLAS对照/kernel.cu",
+          "line": 42,
+          "code": "add_c<<<lab::ceil_div(M * N, 256), 256>>>(c, y, M * N, beta);"
+        }
+      ]
+    },
+    {
+      "directory": "softmax/版本V0-单线程稳定实现",
+      "source_section": "5.1",
+      "reference_label": "原文版本V0",
+      "reading_points": [
+        {
+          "file": "softmax/版本V0-单线程稳定实现/kernel.cu",
+          "line": 15,
+          "code": "lab::safe_softmax<0><<<lab::ceil_div(rows, 256), 256, 0>>>(x, y, rows, n, scale);"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 94,
+          "code": "row = blockIdx.x * blockDim.x + threadIdx.x;"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 104,
+          "code": "float m = -INFINITY, d = 0;"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 108,
+          "code": "m = fmaxf(m, scaled(x[j], scale));"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 112,
+          "code": "d += expf(scaled(x[j], scale) - m);"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 116,
+          "code": "y[j] = expf(scaled(x[j], scale) - m) / d;"
+        }
+      ]
+    },
+    {
+      "directory": "softmax/版本V1-共享内存三遍扫描",
+      "source_section": "5.1",
+      "reference_label": "原文版本V1",
+      "reading_points": [
+        {
+          "file": "softmax/版本V1-共享内存三遍扫描/kernel.cu",
+          "line": 15,
+          "code": "lab::safe_softmax<1><<<rows, 256, 0>>>(x, y, rows, n, scale);"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 119,
+          "code": "__shared__ float scratch[256];"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 131,
+          "code": "float m = -INFINITY;"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 137,
+          "code": "m = tree<true>(m, scratch);"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 143,
+          "code": "float d = 0;"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 158,
+          "code": "d = tree<false>(d, scratch);"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 25,
+          "code": "int t = threadIdx.x;"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 27,
+          "code": "shared[t] = v;"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 29,
+          "code": "__syncthreads();"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 31,
+          "code": "for (int s = 128; s; s /= 2) {"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 33,
+          "code": "if (t < s)"
+        }
+      ]
+    },
+    {
+      "directory": "softmax/版本V2-线程束交换规约",
+      "source_section": "5.1",
+      "reference_label": "原文版本V2",
+      "reading_points": [
+        {
+          "file": "softmax/版本V2-线程束交换规约/kernel.cu",
+          "line": 15,
+          "code": "lab::safe_softmax<2><<<rows, 256, 0>>>(x, y, rows, n, scale);"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 140,
+          "code": "m = block_reduce<true>(m, scratch);"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 161,
+          "code": "d = block_reduce(d, scratch);"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 173,
+          "code": "x, n, [&](int j, float v) { y[j] = expf(scaled(v, scale) - m) / d; });"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 151,
+          "code": "int lane = threadIdx.x % 32, wid = threadIdx.x / 32;"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 153,
+          "code": "v = warp_reduce<Max>(v);"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 155,
+          "code": "if (lane == 0)"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 157,
+          "code": "scratch[wid] = v;"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 159,
+          "code": "__syncthreads();"
+        }
+      ]
+    },
+    {
+      "directory": "softmax/版本V3-向量化加载",
+      "source_section": "5.1",
+      "reference_label": "原文版本V3",
+      "reading_points": [
+        {
+          "file": "softmax/版本V3-向量化加载/kernel.cu",
+          "line": 15,
+          "code": "lab::safe_softmax<3><<<rows, 256, 0>>>(x, y, rows, n, scale);"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 133,
+          "code": "visit<(Version >= 3)>(x, n, [&](int, float v) { m = fmaxf(m, scaled(v, scale)); });"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 140,
+          "code": "m = block_reduce<true>(m, scratch);"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 161,
+          "code": "d = block_reduce(d, scratch);"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 52,
+          "code": "int t = threadIdx.x;"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 54,
+          "code": "if constexpr (Vector) {"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 56,
+          "code": "if (reinterpret_cast<size_t>(row) % 16 == 0) {"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 58,
+          "code": "for (int j = t; j < n / 4; j += 256) {"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 60,
+          "code": "float4 q = reinterpret_cast<const float4 *>(row)[j];"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 62,
+          "code": "f(4 * j, q.x);"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 64,
+          "code": "f(4 * j + 1, q.y);"
+        }
+      ]
+    },
+    {
+      "directory": "softmax/版本V4-共享缓存两遍扫描",
+      "source_section": "5.1",
+      "reference_label": "原文版本V4",
+      "reading_points": [
+        {
+          "file": "softmax/版本V4-共享缓存两遍扫描/kernel.cu",
+          "line": 15,
+          "code": "lab::safe_softmax<4><<<rows, 256, n * sizeof(float)>>>(x, y, rows, n, scale);"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 123,
+          "code": "extern __shared__ float cached[];"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 147,
+          "code": "float e = expf(scaled(v, scale) - m);"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 153,
+          "code": "cached[j] = e;"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 161,
+          "code": "d = block_reduce(d, scratch);"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 168,
+          "code": "y[j] = cached[j] / d;"
+        }
+      ]
+    },
+    {
+      "directory": "online/版本V0-单线程在线递推",
+      "source_section": "5.2",
+      "reference_label": "原文版本V0",
+      "reading_points": [
+        {
+          "file": "online/版本V0-单线程在线递推/kernel.cu",
+          "line": 15,
+          "code": "lab::online_softmax<0><<<lab::ceil_div(rows, 256), 256, 0>>>(x, y, rows, n, scale);"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 196,
+          "code": "State s{-INFINITY, 0};"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 200,
+          "code": "s = merge(s, State{scaled(x[j], scale), 1});"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 204,
+          "code": "y[j] = expf(scaled(x[j], scale) - s.m) / s.d;"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 190,
+          "code": "if (a.d == 0)"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 192,
+          "code": "return b;"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 194,
+          "code": "if (b.d == 0)"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 196,
+          "code": "return a;"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 198,
+          "code": "float m = fmaxf(a.m, b.m);"
+        }
+      ]
+    },
+    {
+      "directory": "online/版本V1-并行状态合并",
+      "source_section": "5.2",
+      "reference_label": "原文版本V1",
+      "reading_points": [
+        {
+          "file": "online/版本V1-并行状态合并/kernel.cu",
+          "line": 15,
+          "code": "lab::online_softmax<1><<<rows, 256, 0>>>(x, y, rows, n, scale);"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 207,
+          "code": "__shared__ State scratch[32];"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 209,
+          "code": "for (int row = blockIdx.x; row < rows; row += gridDim.x) {"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 241,
+          "code": "s = block_state(s, scratch);"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 190,
+          "code": "if (a.d == 0)"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 192,
+          "code": "return b;"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 194,
+          "code": "if (b.d == 0)"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 196,
+          "code": "return a;"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 198,
+          "code": "float m = fmaxf(a.m, b.m);"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 221,
+          "code": "int lane = threadIdx.x % 32, wid = threadIdx.x / 32;"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 223,
+          "code": "a = warp_state(a);"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 225,
+          "code": "if (!lane)"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 227,
+          "code": "scratch[wid] = a;"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 229,
+          "code": "__syncthreads();"
+        }
+      ]
+    },
+    {
+      "directory": "online/版本V2-向量化在线递推",
+      "source_section": "5.2",
+      "reference_label": "原文版本V2",
+      "reading_points": [
+        {
+          "file": "online/版本V2-向量化在线递推/kernel.cu",
+          "line": 15,
+          "code": "lab::online_softmax<2><<<rows, 256, 0>>>(x, y, rows, n, scale);"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 236,
+          "code": "visit<(Version >= 2)>("
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 241,
+          "code": "s = block_state(s, scratch);"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 221,
+          "code": "int lane = threadIdx.x % 32, wid = threadIdx.x / 32;"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 223,
+          "code": "a = warp_state(a);"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 225,
+          "code": "if (!lane)"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 227,
+          "code": "scratch[wid] = a;"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 229,
+          "code": "__syncthreads();"
+        }
+      ]
+    },
+    {
+      "directory": "online/版本V3-寄存器缓存",
+      "source_section": "5.2",
+      "reference_label": "原文版本V3",
+      "reading_points": [
+        {
+          "file": "online/版本V3-寄存器缓存/kernel.cu",
+          "line": 15,
+          "code": "lab::online_softmax<3><<<rows, 256, 0>>>(x, y, rows, n, scale);"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 219,
+          "code": "float cache[32];"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 221,
+          "code": "if constexpr (Version == 3) {"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 225,
+          "code": "int j = threadIdx.x + k * 256;"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 229,
+          "code": "cache[k] = scaled(x[j], scale);"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 241,
+          "code": "s = block_state(s, scratch);"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 251,
+          "code": "y[j] = expf(cache[k] - s.m) / s.d;"
+        }
+      ]
+    },
+    {
+      "directory": "online/版本V4-多行跨步循环",
+      "source_section": "5.2",
+      "reference_label": "原文版本V4",
+      "reading_points": [
+        {
+          "file": "online/版本V4-多行跨步循环/kernel.cu",
+          "line": 15,
+          "code": "int sms = 0;"
+        },
+        {
+          "file": "online/版本V4-多行跨步循环/kernel.cu",
+          "line": 17,
+          "code": "lab::check(cudaDeviceGetAttribute(&sms, cudaDevAttrMultiProcessorCount, 0));"
+        },
+        {
+          "file": "online/版本V4-多行跨步循环/kernel.cu",
+          "line": 19,
+          "code": "lab::online_softmax<4><<<std::min(rows, sms * 4), 256, 0>>>(x, y, rows, n, scale);"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 209,
+          "code": "for (int row = blockIdx.x; row < rows; row += gridDim.x) {"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 217,
+          "code": "State s{-INFINITY, 0};"
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 236,
+          "code": "visit<(Version >= 2)>("
+        },
+        {
+          "file": "common/softmax.cuh",
+          "line": 241,
+          "code": "s = block_state(s, scratch);"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 221,
+          "code": "int lane = threadIdx.x % 32, wid = threadIdx.x / 32;"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 223,
+          "code": "a = warp_state(a);"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 225,
+          "code": "if (!lane)"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 227,
+          "code": "scratch[wid] = a;"
+        },
+        {
+          "file": "common/core.cuh",
+          "line": 229,
+          "code": "__syncthreads();"
+        }
+      ]
+    },
+    {
+      "directory": "fusion/版本V0-偏置激活分离",
+      "source_section": "5.2",
+      "reference_label": "第5章融合概述与归一化基础（补充配对实验）",
+      "reading_points": [
+        {
+          "file": "fusion/版本V0-偏置激活分离/kernel.cu",
+          "line": 16,
+          "code": "int size = rows * n, blocks = lab::ceil_div(size, 256);"
+        },
+        {
+          "file": "fusion/版本V0-偏置激活分离/kernel.cu",
+          "line": 18,
+          "code": "lab::bias<<<blocks, 256>>>(x, b, work, size, n);"
+        },
+        {
+          "file": "fusion/版本V0-偏置激活分离/kernel.cu",
+          "line": 20,
+          "code": "lab::check(cudaGetLastError());"
+        },
+        {
+          "file": "fusion/版本V0-偏置激活分离/kernel.cu",
+          "line": 22,
+          "code": "lab::activation<<<blocks, 256>>>(work, y, size, 0);"
+        },
+        {
+          "file": "fusion/版本V0-偏置激活分离/kernel.cu",
+          "line": 24,
+          "code": "lab::check(cudaGetLastError());"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 27,
+          "code": "int i = blockIdx.x * 256 + threadIdx.x;"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 29,
+          "code": "if (i < size)"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 31,
+          "code": "y[i] = x[i] + b[i % n];"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 37,
+          "code": "int i = blockIdx.x * 256 + threadIdx.x;"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 39,
+          "code": "if (i < size)"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 41,
+          "code": "y[i] = activate(x[i], kind);"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 16,
+          "code": "if (kind == 0)"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 18,
+          "code": "return fmaxf(v, 0.f); // Rectified Linear Unit（修正线性单元）。"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 21,
+          "code": "return .5f * v * (1.f + erff(v * .7071067811865475f));"
+        }
+      ]
+    },
+    {
+      "directory": "fusion/版本V1-偏置激活融合",
+      "source_section": "5.2",
+      "reference_label": "第5章融合概述与归一化基础（补充配对实验）",
+      "reading_points": [
+        {
+          "file": "fusion/版本V1-偏置激活融合/kernel.cu",
+          "line": 16,
+          "code": "int size = rows * n, blocks = lab::ceil_div(size, 256);"
+        },
+        {
+          "file": "fusion/版本V1-偏置激活融合/kernel.cu",
+          "line": 18,
+          "code": "lab::bias_activation<<<blocks, 256>>>(x, b, y, size, n, 0);"
+        },
+        {
+          "file": "fusion/版本V1-偏置激活融合/kernel.cu",
+          "line": 20,
+          "code": "lab::check(cudaGetLastError());"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 48,
+          "code": "int i = blockIdx.x * 256 + threadIdx.x;"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 50,
+          "code": "if (i < size)"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 52,
+          "code": "y[i] = activate(x[i] + b[i % n], kind);"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 16,
+          "code": "if (kind == 0)"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 18,
+          "code": "return fmaxf(v, 0.f); // Rectified Linear Unit（修正线性单元）。"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 21,
+          "code": "return .5f * v * (1.f + erff(v * .7071067811865475f));"
+        }
+      ]
+    },
+    {
+      "directory": "fusion/版本V2-偏置高斯激活分离",
+      "source_section": "5.2",
+      "reference_label": "第5章融合概述与归一化基础（补充配对实验）",
+      "reading_points": [
+        {
+          "file": "fusion/版本V2-偏置高斯激活分离/kernel.cu",
+          "line": 16,
+          "code": "int size = rows * n, blocks = lab::ceil_div(size, 256);"
+        },
+        {
+          "file": "fusion/版本V2-偏置高斯激活分离/kernel.cu",
+          "line": 18,
+          "code": "lab::bias<<<blocks, 256>>>(x, b, work, size, n);"
+        },
+        {
+          "file": "fusion/版本V2-偏置高斯激活分离/kernel.cu",
+          "line": 20,
+          "code": "lab::check(cudaGetLastError());"
+        },
+        {
+          "file": "fusion/版本V2-偏置高斯激活分离/kernel.cu",
+          "line": 22,
+          "code": "lab::activation<<<blocks, 256>>>(work, y, size, 1);"
+        },
+        {
+          "file": "fusion/版本V2-偏置高斯激活分离/kernel.cu",
+          "line": 24,
+          "code": "lab::check(cudaGetLastError());"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 27,
+          "code": "int i = blockIdx.x * 256 + threadIdx.x;"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 29,
+          "code": "if (i < size)"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 31,
+          "code": "y[i] = x[i] + b[i % n];"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 37,
+          "code": "int i = blockIdx.x * 256 + threadIdx.x;"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 39,
+          "code": "if (i < size)"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 41,
+          "code": "y[i] = activate(x[i], kind);"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 16,
+          "code": "if (kind == 0)"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 18,
+          "code": "return fmaxf(v, 0.f); // Rectified Linear Unit（修正线性单元）。"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 21,
+          "code": "return .5f * v * (1.f + erff(v * .7071067811865475f));"
+        }
+      ]
+    },
+    {
+      "directory": "fusion/版本V3-偏置高斯激活融合",
+      "source_section": "5.2",
+      "reference_label": "第5章融合概述与归一化基础（补充配对实验）",
+      "reading_points": [
+        {
+          "file": "fusion/版本V3-偏置高斯激活融合/kernel.cu",
+          "line": 16,
+          "code": "int size = rows * n, blocks = lab::ceil_div(size, 256);"
+        },
+        {
+          "file": "fusion/版本V3-偏置高斯激活融合/kernel.cu",
+          "line": 18,
+          "code": "lab::bias_activation<<<blocks, 256>>>(x, b, y, size, n, 1);"
+        },
+        {
+          "file": "fusion/版本V3-偏置高斯激活融合/kernel.cu",
+          "line": 20,
+          "code": "lab::check(cudaGetLastError());"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 48,
+          "code": "int i = blockIdx.x * 256 + threadIdx.x;"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 50,
+          "code": "if (i < size)"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 52,
+          "code": "y[i] = activate(x[i] + b[i % n], kind);"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 16,
+          "code": "if (kind == 0)"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 18,
+          "code": "return fmaxf(v, 0.f); // Rectified Linear Unit（修正线性单元）。"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 21,
+          "code": "return .5f * v * (1.f + erff(v * .7071067811865475f));"
+        }
+      ]
+    },
+    {
+      "directory": "fusion/版本V4-层归一化丢弃分离",
+      "source_section": "5.2",
+      "reference_label": "第5章融合概述与归一化基础（补充配对实验）",
+      "reading_points": [
+        {
+          "file": "fusion/版本V4-层归一化丢弃分离/kernel.cu",
+          "line": 16,
+          "code": "int size = rows * n, blocks = lab::ceil_div(size, 256);"
+        },
+        {
+          "file": "fusion/版本V4-层归一化丢弃分离/kernel.cu",
+          "line": 18,
+          "code": "lab::norm<false><<<rows, 256>>>(x, w, b, work, n, p, seed);"
+        },
+        {
+          "file": "fusion/版本V4-层归一化丢弃分离/kernel.cu",
+          "line": 20,
+          "code": "lab::check(cudaGetLastError());"
+        },
+        {
+          "file": "fusion/版本V4-层归一化丢弃分离/kernel.cu",
+          "line": 22,
+          "code": "lab::dropout<<<blocks, 256>>>(work, y, size, p, seed);"
+        },
+        {
+          "file": "fusion/版本V4-层归一化丢弃分离/kernel.cu",
+          "line": 24,
+          "code": "lab::check(cudaGetLastError());"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 93,
+          "code": "__shared__ float scratch[32];"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 95,
+          "code": "int row = blockIdx.x;"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 97,
+          "code": "size_t off = size_t(row) * n;"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 99,
+          "code": "float sum = 0;"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 101,
+          "code": "for (int j = threadIdx.x; j < n; j += 256)"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 103,
+          "code": "sum += x[off + j];"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 105,
+          "code": "float mean = block_reduce(sum, scratch) / n;"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 107,
+          "code": "float variance = 0;"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 109,
+          "code": "for (int j = threadIdx.x; j < n; j += 256) {"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 111,
+          "code": "float d = x[off + j] - mean;"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 113,
+          "code": "variance += d * d;"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 78,
+          "code": "int i = blockIdx.x * 256 + threadIdx.x;"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 80,
+          "code": "if (i < size)"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 82,
+          "code": "y[i] = uniform(i, seed) >= probability ? x[i] / (1 - probability) : 0.f;"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 59,
+          "code": "unsigned h = index ^ seed;"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 61,
+          "code": "h ^= h >> 16;"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 63,
+          "code": "h *= 0x7feb352du;"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 65,
+          "code": "h ^= h >> 15;"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 67,
+          "code": "h *= 0x846ca68bu;"
+        }
+      ]
+    },
+    {
+      "directory": "fusion/版本V5-层归一化丢弃融合",
+      "source_section": "5.2",
+      "reference_label": "第5章融合概述与归一化基础（补充配对实验）",
+      "reading_points": [
+        {
+          "file": "fusion/版本V5-层归一化丢弃融合/kernel.cu",
+          "line": 16,
+          "code": "int size = rows * n, blocks = lab::ceil_div(size, 256);"
+        },
+        {
+          "file": "fusion/版本V5-层归一化丢弃融合/kernel.cu",
+          "line": 18,
+          "code": "lab::norm<true><<<rows, 256>>>(x, w, b, y, n, p, seed);"
+        },
+        {
+          "file": "fusion/版本V5-层归一化丢弃融合/kernel.cu",
+          "line": 20,
+          "code": "lab::check(cudaGetLastError());"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 93,
+          "code": "__shared__ float scratch[32];"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 95,
+          "code": "int row = blockIdx.x;"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 97,
+          "code": "size_t off = size_t(row) * n;"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 99,
+          "code": "float sum = 0;"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 101,
+          "code": "for (int j = threadIdx.x; j < n; j += 256)"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 103,
+          "code": "sum += x[off + j];"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 105,
+          "code": "float mean = block_reduce(sum, scratch) / n;"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 107,
+          "code": "float variance = 0;"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 109,
+          "code": "for (int j = threadIdx.x; j < n; j += 256) {"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 111,
+          "code": "float d = x[off + j] - mean;"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 113,
+          "code": "variance += d * d;"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 59,
+          "code": "unsigned h = index ^ seed;"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 61,
+          "code": "h ^= h >> 16;"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 63,
+          "code": "h *= 0x7feb352du;"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 65,
+          "code": "h ^= h >> 15;"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 67,
+          "code": "h *= 0x846ca68bu;"
+        }
+      ]
+    },
+    {
+      "directory": "fusion/版本V6-缩放归一化分离",
+      "source_section": "5.2",
+      "reference_label": "第5章融合概述与归一化基础（补充配对实验）",
+      "reading_points": [
+        {
+          "file": "fusion/版本V6-缩放归一化分离/kernel.cu",
+          "line": 16,
+          "code": "int size = rows * n, blocks = lab::ceil_div(size, 256);"
+        },
+        {
+          "file": "fusion/版本V6-缩放归一化分离/kernel.cu",
+          "line": 18,
+          "code": "lab::scale_input<<<blocks, 256>>>(x, work, size, p);"
+        },
+        {
+          "file": "fusion/版本V6-缩放归一化分离/kernel.cu",
+          "line": 20,
+          "code": "lab::check(cudaGetLastError());"
+        },
+        {
+          "file": "fusion/版本V6-缩放归一化分离/kernel.cu",
+          "line": 22,
+          "code": "lab::safe_softmax<2><<<rows, 256>>>(work, y, rows, n, 1.f);"
+        },
+        {
+          "file": "fusion/版本V6-缩放归一化分离/kernel.cu",
+          "line": 24,
+          "code": "lab::check(cudaGetLastError());"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 137,
+          "code": "int i = blockIdx.x * 256 + threadIdx.x;"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 139,
+          "code": "if (i < size)"
+        },
+        {
+          "file": "common/fusion.cuh",
+          "line": 141,
+          "code": "y[i] = x[i] * scale;"
+        }
+      ]
+    },
+    {
+      "directory": "fusion/版本V7-缩放归一化融合",
+      "source_section": "5.2",
+      "reference_label": "第5章融合概述与归一化基础（补充配对实验）",
+      "reading_points": [
+        {
+          "file": "fusion/版本V7-缩放归一化融合/kernel.cu",
+          "line": 16,
+          "code": "int size = rows * n, blocks = lab::ceil_div(size, 256);"
+        },
+        {
+          "file": "fusion/版本V7-缩放归一化融合/kernel.cu",
+          "line": 18,
+          "code": "lab::safe_softmax<2><<<rows, 256>>>(x, y, rows, n, p);"
+        },
+        {
+          "file": "fusion/版本V7-缩放归一化融合/kernel.cu",
+          "line": 20,
+          "code": "lab::check(cudaGetLastError());"
+        }
+      ]
+    },
+    {
+      "directory": "attention/分页V0-逻辑物理映射",
+      "source_section": "6.2",
+      "reference_label": "第6章相关机制概述（本仓库补充例子）",
+      "reading_points": [
+        {
+          "file": "attention/分页V0-逻辑物理映射/kernel.cu",
+          "line": 61,
+          "code": "paged<<<BH, 32>>>(q, k, v, table, o, T, D, page_size, lab::ceil_div(T, page_size));"
+        },
+        {
+          "file": "attention/分页V0-逻辑物理映射/kernel.cu",
+          "line": 16,
+          "code": "int bh = blockIdx.x, lane = threadIdx.x;"
+        },
+        {
+          "file": "attention/分页V0-逻辑物理映射/kernel.cu",
+          "line": 18,
+          "code": "float a[4] = {};"
+        },
+        {
+          "file": "attention/分页V0-逻辑物理映射/kernel.cu",
+          "line": 20,
+          "code": "lab::State s{-INFINITY, 0};"
+        },
+        {
+          "file": "attention/分页V0-逻辑物理映射/kernel.cu",
+          "line": 22,
+          "code": "for (int t = 0; t < T; ++t) {"
+        },
+        {
+          "file": "attention/分页V0-逻辑物理映射/kernel.cu",
+          "line": 24,
+          "code": "int physical = table[bh * pages + t / page_size];"
+        },
+        {
+          "file": "attention/分页V0-逻辑物理映射/kernel.cu",
+          "line": 26,
+          "code": "size_t off = (size_t(physical) * page_size + t % page_size) * D;"
+        },
+        {
+          "file": "attention/分页V0-逻辑物理映射/kernel.cu",
+          "line": 28,
+          "code": "float dot = 0;"
+        },
+        {
+          "file": "attention/分页V0-逻辑物理映射/kernel.cu",
+          "line": 30,
+          "code": "for (int h = 0; h < 4; ++h)"
+        }
+      ]
+    },
+    {
+      "directory": "attention/反向V0-重计算梯度",
+      "source_section": "6.2",
+      "reference_label": "第6章相关机制概述（本仓库补充例子）",
+      "reading_points": [
+        {
+          "file": "attention/反向V0-重计算梯度/kernel.cu",
+          "line": 107,
+          "code": "dq_kernel<<<lab::ceil_div(BH * S * D, 256), 256>>>(q, k, v, go, o, lse, dq, S, T, D,"
+        },
+        {
+          "file": "attention/反向V0-重计算梯度/kernel.cu",
+          "line": 110,
+          "code": "lab::check(cudaGetLastError());"
+        },
+        {
+          "file": "attention/反向V0-重计算梯度/kernel.cu",
+          "line": 112,
+          "code": "dkv_kernel<<<lab::ceil_div(BH * T * D, 256), 256>>>(q, k, v, go, o, lse, dk, dv, S, T, D,"
+        },
+        {
+          "file": "attention/反向V0-重计算梯度/kernel.cu",
+          "line": 115,
+          "code": "lab::check(cudaGetLastError());"
+        },
+        {
+          "file": "attention/反向V0-重计算梯度/kernel.cu",
+          "line": 16,
+          "code": "if (causal && t > s)"
+        },
+        {
+          "file": "attention/反向V0-重计算梯度/kernel.cu",
+          "line": 18,
+          "code": "return 0.f;"
+        },
+        {
+          "file": "attention/反向V0-重计算梯度/kernel.cu",
+          "line": 20,
+          "code": "float dot = 0;"
+        },
+        {
+          "file": "attention/反向V0-重计算梯度/kernel.cu",
+          "line": 22,
+          "code": "for (int d = 0; d < D; ++d)"
+        },
+        {
+          "file": "attention/反向V0-重计算梯度/kernel.cu",
+          "line": 24,
+          "code": "dot = fmaf(q[(size_t(bh) * S + s) * D + d], k[(size_t(bh) * T + t) * D + d], dot);"
+        },
+        {
+          "file": "attention/反向V0-重计算梯度/kernel.cu",
+          "line": 26,
+          "code": "return expf(dot * rsqrtf(float(D)) - lse[bh * S + s]);"
+        },
+        {
+          "file": "attention/反向V0-重计算梯度/kernel.cu",
+          "line": 33,
+          "code": "float dp = 0, delta = 0;"
+        },
+        {
+          "file": "attention/反向V0-重计算梯度/kernel.cu",
+          "line": 35,
+          "code": "for (int d = 0; d < D; ++d) {"
+        },
+        {
+          "file": "attention/反向V0-重计算梯度/kernel.cu",
+          "line": 37,
+          "code": "float g = go[(size_t(bh) * S + s) * D + d];"
+        },
+        {
+          "file": "attention/反向V0-重计算梯度/kernel.cu",
+          "line": 39,
+          "code": "dp = fmaf(g, v[(size_t(bh) * T + t) * D + d], dp);"
+        },
+        {
+          "file": "attention/反向V0-重计算梯度/kernel.cu",
+          "line": 41,
+          "code": "delta = fmaf(g, o[(size_t(bh) * S + s) * D + d], delta);"
+        },
+        {
+          "file": "attention/反向V0-重计算梯度/kernel.cu",
+          "line": 44,
+          "code": "return dp - delta;"
+        },
+        {
+          "file": "attention/反向V0-重计算梯度/kernel.cu",
+          "line": 52,
+          "code": "int i = blockIdx.x * 256 + threadIdx.x;"
+        },
+        {
+          "file": "attention/反向V0-重计算梯度/kernel.cu",
+          "line": 54,
+          "code": "if (i >= size)"
+        },
+        {
+          "file": "attention/反向V0-重计算梯度/kernel.cu",
+          "line": 56,
+          "code": "return;"
+        },
+        {
+          "file": "attention/反向V0-重计算梯度/kernel.cu",
+          "line": 58,
+          "code": "int d = i % D, s = (i / D) % S, bh = i / (S * D);"
+        },
+        {
+          "file": "attention/反向V0-重计算梯度/kernel.cu",
+          "line": 60,
+          "code": "float sum = 0;"
+        },
+        {
+          "file": "attention/反向V0-重计算梯度/kernel.cu",
+          "line": 62,
+          "code": "for (int t = 0; t < T; ++t) {"
+        },
+        {
+          "file": "attention/反向V0-重计算梯度/kernel.cu",
+          "line": 64,
+          "code": "float p = probability(q, k, lse, bh, s, t, S, T, D, causal);"
+        },
+        {
+          "file": "attention/反向V0-重计算梯度/kernel.cu",
+          "line": 66,
+          "code": "sum += p * ds(v, go, o, bh, s, t, S, T, D) * k[(size_t(bh) * T + t) * D + d];"
+        },
+        {
+          "file": "attention/反向V0-重计算梯度/kernel.cu",
+          "line": 77,
+          "code": "int i = blockIdx.x * 256 + threadIdx.x;"
+        },
+        {
+          "file": "attention/反向V0-重计算梯度/kernel.cu",
+          "line": 79,
+          "code": "if (i >= size)"
+        },
+        {
+          "file": "attention/反向V0-重计算梯度/kernel.cu",
+          "line": 81,
+          "code": "return;"
+        },
+        {
+          "file": "attention/反向V0-重计算梯度/kernel.cu",
+          "line": 83,
+          "code": "int d = i % D, t = (i / D) % T, bh = i / (T * D);"
+        },
+        {
+          "file": "attention/反向V0-重计算梯度/kernel.cu",
+          "line": 85,
+          "code": "float sk = 0, sv = 0;"
+        },
+        {
+          "file": "attention/反向V0-重计算梯度/kernel.cu",
+          "line": 87,
+          "code": "for (int s = 0; s < S; ++s) {"
+        },
+        {
+          "file": "attention/反向V0-重计算梯度/kernel.cu",
+          "line": 89,
+          "code": "float p = probability(q, k, lse, bh, s, t, S, T, D, causal);"
+        },
+        {
+          "file": "attention/反向V0-重计算梯度/kernel.cu",
+          "line": 91,
+          "code": "sk += p * ds(v, go, o, bh, s, t, S, T, D) * q[(size_t(bh) * S + s) * D + d];"
+        }
+      ]
+    },
+    {
+      "directory": "attention/版本V0-物化注意力",
+      "source_section": "6.1",
+      "reference_label": "标准注意力流程",
+      "reading_points": [
+        {
+          "file": "attention/版本V0-物化注意力/kernel.cu",
+          "line": 13,
+          "code": "size_t size = size_t(BH) * S * T;"
+        },
+        {
+          "file": "attention/版本V0-物化注意力/kernel.cu",
+          "line": 15,
+          "code": "float *probability = work + size;"
+        },
+        {
+          "file": "attention/版本V0-物化注意力/kernel.cu",
+          "line": 17,
+          "code": "lab::scores<<<BH * S, 256>>>(q, k, work, S, T, D, causal);"
+        },
+        {
+          "file": "attention/版本V0-物化注意力/kernel.cu",
+          "line": 19,
+          "code": "lab::check(cudaGetLastError());"
+        },
+        {
+          "file": "common/attention.cuh",
+          "line": 28,
+          "code": "int row = blockIdx.x, i = threadIdx.x;"
+        },
+        {
+          "file": "common/attention.cuh",
+          "line": 30,
+          "code": "int bh = row / S, s = row % S;"
+        },
+        {
+          "file": "common/attention.cuh",
+          "line": 32,
+          "code": "for (int t = i; t < T; t += 256) {"
+        },
+        {
+          "file": "common/attention.cuh",
+          "line": 34,
+          "code": "float dot = 0;"
+        },
+        {
+          "file": "common/attention.cuh",
+          "line": 36,
+          "code": "for (int d = 0; d < D; ++d)"
+        },
+        {
+          "file": "common/attention.cuh",
+          "line": 65,
+          "code": "__shared__ State scratch[32];"
+        },
+        {
+          "file": "common/attention.cuh",
+          "line": 67,
+          "code": "State s{-INFINITY, 0};"
+        },
+        {
+          "file": "common/attention.cuh",
+          "line": 69,
+          "code": "for (int t = threadIdx.x; t < T; t += 256) {"
+        },
+        {
+          "file": "common/attention.cuh",
+          "line": 71,
+          "code": "float z = x[size_t(blockIdx.x) * T + t];"
+        },
+        {
+          "file": "common/attention.cuh",
+          "line": 73,
+          "code": "if (z != -INFINITY)"
+        },
+        {
+          "file": "common/attention.cuh",
+          "line": 48,
+          "code": "int row = blockIdx.x, bh = row / S;"
+        },
+        {
+          "file": "common/attention.cuh",
+          "line": 50,
+          "code": "for (int d = threadIdx.x; d < D; d += 256) {"
+        },
+        {
+          "file": "common/attention.cuh",
+          "line": 52,
+          "code": "float sum = 0;"
+        },
+        {
+          "file": "common/attention.cuh",
+          "line": 54,
+          "code": "for (int t = 0; t < T; ++t)"
+        },
+        {
+          "file": "common/attention.cuh",
+          "line": 56,
+          "code": "sum = fmaf(p[size_t(row) * T + t], v[(size_t(bh) * T + t) * D + d], sum);"
+        }
+      ]
+    },
+    {
+      "directory": "attention/版本V1-键值外循环",
+      "source_section": "6.1",
+      "reference_label": "键值外循环的分块流程",
+      "reading_points": [
+        {
+          "file": "attention/版本V1-键值外循环/kernel.cu",
+          "line": 13,
+          "code": "lab::flash<false><<<BH, 128>>>(q, k, v, o, lse, state, S, T, D, causal);"
+        },
+        {
+          "file": "common/attention.cuh",
+          "line": 100,
+          "code": "int bh = V2 ? blockIdx.y : blockIdx.x;"
+        },
+        {
+          "file": "common/attention.cuh",
+          "line": 125,
+          "code": "for (int start = 0; start < end; start += key_tile) {"
+        },
+        {
+          "file": "common/attention.cuh",
+          "line": 138,
+          "code": "int qbegin = V2 ? int(blockIdx.x) * 4 : 0, qend = V2 ? min(S, qbegin + 4) : S;"
+        },
+        {
+          "file": "common/attention.cuh",
+          "line": 144,
+          "code": "bool active = s < S;"
+        },
+        {
+          "file": "common/attention.cuh",
+          "line": 148,
+          "code": "stat = (start == 0 || !active)"
+        },
+        {
+          "file": "common/attention.cuh",
+          "line": 188,
+          "code": "float score = warp_dot(dot) * rsqrtf(float(D));"
+        },
+        {
+          "file": "common/attention.cuh",
+          "line": 198,
+          "code": "stat.d = stat.d * correction + weight;"
+        },
+        {
+          "file": "common/attention.cuh",
+          "line": 206,
+          "code": "a[h] = a[h] * correction + weight * values[t][lane + 32 * h];"
+        },
+        {
+          "file": "common/attention.cuh",
+          "line": 152,
+          "code": ": State{state[(bh * S + s) * 2], state[(bh * S + s) * 2 + 1]};"
+        },
+        {
+          "file": "common/attention.cuh",
+          "line": 167,
+          "code": "? o[(size_t(bh) * S + s) * D + lane + 32 * h] * stat.d"
+        }
+      ]
+    },
+    {
+      "directory": "attention/版本V2-查询并行",
+      "source_section": "6.2",
+      "reference_label": "查询并行、延迟归一化与因果处理",
+      "reading_points": [
+        {
+          "file": "attention/版本V2-查询并行/kernel.cu",
+          "line": 13,
+          "code": "lab::flash<true>"
+        },
+        {
+          "file": "common/attention.cuh",
+          "line": 100,
+          "code": "int bh = V2 ? blockIdx.y : blockIdx.x;"
+        },
+        {
+          "file": "common/attention.cuh",
+          "line": 106,
+          "code": "int fixed_q = blockIdx.x * 4 + warp;"
+        },
+        {
+          "file": "common/attention.cuh",
+          "line": 125,
+          "code": "for (int start = 0; start < end; start += key_tile) {"
+        },
+        {
+          "file": "common/attention.cuh",
+          "line": 138,
+          "code": "int qbegin = V2 ? int(blockIdx.x) * 4 : 0, qend = V2 ? min(S, qbegin + 4) : S;"
+        },
+        {
+          "file": "common/attention.cuh",
+          "line": 144,
+          "code": "bool active = s < S;"
+        },
+        {
+          "file": "common/attention.cuh",
+          "line": 188,
+          "code": "float score = warp_dot(dot) * rsqrtf(float(D));"
+        },
+        {
+          "file": "common/attention.cuh",
+          "line": 198,
+          "code": "stat.d = stat.d * correction + weight;"
+        },
+        {
+          "file": "common/attention.cuh",
+          "line": 206,
+          "code": "a[h] = a[h] * correction + weight * values[t][lane + 32 * h];"
+        },
+        {
+          "file": "common/attention.cuh",
+          "line": 116,
+          "code": "int end = T;"
+        },
+        {
+          "file": "common/attention.cuh",
+          "line": 122,
+          "code": "end = min(T, int(blockIdx.x + 1) * 4);"
+        },
+        {
+          "file": "common/attention.cuh",
+          "line": 242,
+          "code": "o[(size_t(bh) * S + fixed_q) * D + lane + 32 * h] = a[h] / stat.d;"
+        }
+      ]
+    },
+    {
+      "directory": "attention/解码V0-分段合并",
+      "source_section": "6.2",
+      "reference_label": "第6章相关机制概述（本仓库补充例子）",
+      "reading_points": [
+        {
+          "file": "attention/解码V0-分段合并/kernel.cu",
+          "line": 107,
+          "code": "split<<<dim3(BH, splits), 32>>>(q, k, v, partial, T, D, splits);"
+        },
+        {
+          "file": "attention/解码V0-分段合并/kernel.cu",
+          "line": 109,
+          "code": "lab::check(cudaGetLastError());"
+        },
+        {
+          "file": "attention/解码V0-分段合并/kernel.cu",
+          "line": 111,
+          "code": "combine<<<BH, 32>>>(partial, o, D, splits);"
+        },
+        {
+          "file": "attention/解码V0-分段合并/kernel.cu",
+          "line": 113,
+          "code": "lab::check(cudaGetLastError());"
+        },
+        {
+          "file": "attention/解码V0-分段合并/kernel.cu",
+          "line": 16,
+          "code": "int bh = blockIdx.x, seg = blockIdx.y, lane = threadIdx.x;"
+        },
+        {
+          "file": "attention/解码V0-分段合并/kernel.cu",
+          "line": 18,
+          "code": "float a[4] = {};"
+        },
+        {
+          "file": "attention/解码V0-分段合并/kernel.cu",
+          "line": 20,
+          "code": "lab::State s{-INFINITY, 0};"
+        },
+        {
+          "file": "attention/解码V0-分段合并/kernel.cu",
+          "line": 22,
+          "code": "int width = lab::ceil_div(T, splits), begin = seg * width, end = min(T, begin + width);"
+        },
+        {
+          "file": "attention/解码V0-分段合并/kernel.cu",
+          "line": 24,
+          "code": "for (int t = begin; t < end; ++t) {"
+        },
+        {
+          "file": "attention/解码V0-分段合并/kernel.cu",
+          "line": 26,
+          "code": "float dot = 0;"
+        },
+        {
+          "file": "attention/解码V0-分段合并/kernel.cu",
+          "line": 28,
+          "code": "for (int h = 0; h < 4; ++h)"
+        },
+        {
+          "file": "attention/解码V0-分段合并/kernel.cu",
+          "line": 30,
+          "code": "if (lane + 32 * h < D)"
+        },
+        {
+          "file": "attention/解码V0-分段合并/kernel.cu",
+          "line": 68,
+          "code": "int bh = blockIdx.x, lane = threadIdx.x;"
+        },
+        {
+          "file": "attention/解码V0-分段合并/kernel.cu",
+          "line": 70,
+          "code": "lab::State s{-INFINITY, 0};"
+        },
+        {
+          "file": "attention/解码V0-分段合并/kernel.cu",
+          "line": 72,
+          "code": "float a[4] = {};"
+        },
+        {
+          "file": "attention/解码V0-分段合并/kernel.cu",
+          "line": 74,
+          "code": "for (int seg = 0; seg < splits; ++seg) {"
+        },
+        {
+          "file": "attention/解码V0-分段合并/kernel.cu",
+          "line": 76,
+          "code": "size_t off = (size_t(bh) * splits + seg) * (D + 2);"
+        },
+        {
+          "file": "attention/解码V0-分段合并/kernel.cu",
+          "line": 78,
+          "code": "lab::State b{partial[off], partial[off + 1]};"
+        },
+        {
+          "file": "attention/解码V0-分段合并/kernel.cu",
+          "line": 80,
+          "code": "if (b.d == 0)"
+        },
+        {
+          "file": "attention/解码V0-分段合并/kernel.cu",
+          "line": 82,
+          "code": "continue;"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+==PROF== Connected to process 31536 (/usr/bin/python3.12)
+==PROF== Profiling "tiled_gemm" - 0 (1/1): 0%....50%....100% - 1 pass
+==PROF== Disconnected from process 31536
+[31536] python3.12@127.0.0.1
+  void tiled_gemm<1, 1, 1, 1, 0>(const float *, const float *, const float *, float *, int, int, int, float, float) (4, 4, 1)x(256, 1, 1), Context 1, Stream 7, Device 0, CC 12.0
+    Section: Command line profiler metrics
+    -------------------------------------------------------- ----------- ------------
+    Metric Name                                              Metric Unit Metric Value
+    -------------------------------------------------------- ----------- ------------
+    gpu__time_duration.sum                                            us        50.98
+    l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_ld.sum                        0
+    l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_st.sum                    16384
+    -------------------------------------------------------- ----------- ------------
+

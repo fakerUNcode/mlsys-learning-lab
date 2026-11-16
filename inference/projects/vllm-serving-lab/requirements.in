@@ -1,0 +1,8 @@
+# CUDA 12.8 / SM120 lane; keep separate from the learning repository's .venv.
+vllm==0.10.2
+torch==2.8.0+cu128
+torchvision==0.23.0+cu128
+torchaudio==2.8.0+cu128
+transformers==4.56.1
+huggingface-hub==0.35.3
+numpy==2.2.6

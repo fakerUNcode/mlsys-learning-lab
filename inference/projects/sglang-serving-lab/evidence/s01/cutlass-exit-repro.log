@@ -1,0 +1,9 @@
+/home/alibaba/projects/sglang-serving-lab/.venv/lib/python3.12/site-packages/torch/cuda/__init__.py:63: FutureWarning: The pynvml package is deprecated. Please install nvidia-ml-py instead. If you did not install pynvml directly, please report this to the maintainers of the package that installed pynvml for you.
+  import pynvml  # type: ignore[import]
+Exception ignored in atexit callback: <function move_cutlass_compiled_cache at 0x7bb037f8d440>
+Traceback (most recent call last):
+  File "/home/alibaba/projects/sglang-serving-lab/.venv/lib/python3.12/site-packages/torch/_inductor/codegen/cuda/cutlass_utils.py", line 39, in move_cutlass_compiled_cache
+    if not os.path.exists(cutlass.CACHE_FILE):
+                          ^^^^^^^^^^^^^^^^^^
+AttributeError: module 'cutlass' has no attribute 'CACHE_FILE'
+cutlass CACHE_FILE present: False

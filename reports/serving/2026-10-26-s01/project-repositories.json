@@ -1,0 +1,16 @@
+{
+  "vllm": {
+    "path": "/home/alibaba/projects/vllm-serving-lab",
+    "branch": "main",
+    "commit": "8cf1183f8325430f5a1ebc7af21877cb82a0bb9a",
+    "status": "",
+    "remotes": "origin git@github.com:fakerUNcode/vllm-serving-lab.git"
+  },
+  "sglang": {
+    "path": "/home/alibaba/projects/sglang-serving-lab",
+    "branch": "main",
+    "commit": "eb1c5072c92acf71b5fa2bc5781020a1413e83da",
+    "status": "",
+    "remotes": "origin git@github.com:fakerUNcode/sglang-serving-lab.git"
+  }
+}

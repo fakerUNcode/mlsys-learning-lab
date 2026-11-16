@@ -1,0 +1,24 @@
+{
+  "rule_tests_passed": 12,
+  "browser_stats": {
+    "startTime": "2026-10-21T06:42:02.596Z",
+    "duration": 10696.559,
+    "expected": 6,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "viewport_desktop": [
+    1440,
+    1000
+  ],
+  "viewport_mobile": [
+    390,
+    844
+  ],
+  "runtime_scope": "JavaScript educational models; original Python/C++ and GPU workloads not rerun",
+  "original_materials": 101,
+  "math_rendered": 863,
+  "math_errors": 0,
+  "font": "Noto Sans SC, static weight 400, full WOFF2, OFL"
+}

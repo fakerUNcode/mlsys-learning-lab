@@ -1,0 +1,45 @@
+/home/alibaba/projects/sglang-serving-lab/.venv/lib/python3.12/site-packages/torch/cuda/__init__.py:63: FutureWarning: The pynvml package is deprecated. Please install nvidia-ml-py instead. If you did not install pynvml directly, please report this to the maintainers of the package that installed pynvml for you.
+  import pynvml  # type: ignore[import]
+W1026 16:02:34.453000 75158 .venv/lib/python3.12/site-packages/torch/utils/cpp_extension.py:2425] TORCH_CUDA_ARCH_LIST is not set, all archs for visible cards are included for compilation. 
+W1026 16:02:34.453000 75158 .venv/lib/python3.12/site-packages/torch/utils/cpp_extension.py:2425] If this is not desired, please set os.environ['TORCH_CUDA_ARCH_LIST'] to specific architectures.
+WARNING:sglang.srt.layers.moe.utils:MOE_RUNNER_BACKEND is not initialized, using triton backend
+WARNING:sglang.srt.models.registry:Ignore import error when loading sglang.srt.models.torch_native_llama: tensor model parallel group is not initialized
+All deep_gemm operations loaded successfully!
+{
+  "passed": true,
+  "qwen3_registered": true,
+  "compute_capability": [
+    12,
+    0
+  ],
+  "torch_cuda": "12.8",
+  "rmsnorm_max_abs_error": 0.0,
+  "shape": [
+    2,
+    128
+  ],
+  "dtype": "torch.bfloat16",
+  "tolerance": {
+    "atol": 0.02,
+    "rtol": 0.02
+  },
+  "dependencies": {
+    "sglang": "0.5.2",
+    "torch": "2.8.0+cu128",
+    "torchvision": "0.23.0+cu128",
+    "torchaudio": "2.8.0+cu128",
+    "transformers": "4.56.1",
+    "huggingface-hub": "0.35.3",
+    "numpy": "2.2.6",
+    "sgl-kernel": "0.3.9.post2",
+    "flashinfer-python": "0.3.1",
+    "cuda-python": "12.8.0"
+  },
+  "scope": "runtime imports, architecture registration and one CUDA kernel; not model serving"
+}
+Exception ignored in atexit callback: <function move_cutlass_compiled_cache at 0x74aedd3fb560>
+Traceback (most recent call last):
+  File "/home/alibaba/projects/sglang-serving-lab/.venv/lib/python3.12/site-packages/torch/_inductor/codegen/cuda/cutlass_utils.py", line 39, in move_cutlass_compiled_cache
+    if not os.path.exists(cutlass.CACHE_FILE):
+                          ^^^^^^^^^^^^^^^^^^
+AttributeError: module 'cutlass' has no attribute 'CACHE_FILE'

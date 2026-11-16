@@ -1,0 +1,277 @@
+{
+ "task": "T20/T18-gaps",
+ "generated_at": "2026-10-21T19:14:52",
+ "git_head": "edcea49c27ce31937c4d2fddae005ba9fc299841",
+ "environment": {
+  "repo_id": "Qwen/Qwen3-4B",
+  "revision": "1cfa9a7208912126459214e8b04321603b3df60c",
+  "attn_implementation": "sdpa",
+  "torch": "2.11.0+cu128",
+  "transformers": "5.20.1",
+  "device": "NVIDIA GeForce RTX 5080 Laptop GPU",
+  "dtype": "torch.bfloat16",
+  "vram_free_bytes": 7582253056,
+  "vram_total_bytes": 17094475776,
+  "gpu": {
+   "driver_version": "572.84",
+   "sm_clock_mhz": 1500,
+   "temperature_c": 42,
+   "power_w": 36.76
+  }
+ },
+ "question": "用一句话解释什么是 KV 缓存。",
+ "checks": [
+  {
+   "name": "A1 thinking 改变 prompt（两份模板编码不同）",
+   "passed": true,
+   "details": {
+    "prompt_tokens_off": 21,
+    "prompt_tokens_on": 17,
+    "close_think_token_id": 151668
+   }
+  },
+  {
+   "name": "A2 开启后输出包含 </think>（512 token 预算内出现思维段边界）",
+   "passed": true,
+   "details": {
+    "position_of_close_think": 382,
+    "stop_reason": "eos",
+    "output_tokens": 415,
+    "head3_tokens": "151667、198、106287"
+   }
+  },
+  {
+   "name": "A3 关闭时输出不含 </think>（空 think 块已由模板写进 prompt）",
+   "passed": true,
+   "details": {
+    "stop_reason_off": "eos",
+    "output_tokens_off": 32
+   }
+  },
+  {
+   "name": "B1 我们 vs HF 同 seed 序列逐位一致（3 个 seed 全对）",
+   "passed": true,
+   "details": {
+    "seeds": [
+     20261021,
+     7,
+     12345
+    ],
+    "detail": [
+     {
+      "seed": 20261021,
+      "match": true,
+      "first_divergence_step": null,
+      "reproducible_self": true,
+      "ours": [
+       82707,
+       99982,
+       24360,
+       20412,
+       100751,
+       99795,
+       102064,
+       54542
+      ],
+      "hf": [
+       82707,
+       99982,
+       24360,
+       20412,
+       100751,
+       99795,
+       102064,
+       54542
+      ],
+      "ours_len": 16,
+      "hf_len": 16
+     },
+     {
+      "seed": 7,
+      "match": true,
+      "first_divergence_step": null,
+      "reproducible_self": true,
+      "ours": [
+       82707,
+       99982,
+       24360,
+       20412,
+       100751,
+       99795,
+       102064,
+       54542
+      ],
+      "hf": [
+       82707,
+       99982,
+       24360,
+       20412,
+       100751,
+       99795,
+       102064,
+       54542
+      ],
+      "ours_len": 16,
+      "hf_len": 16
+     },
+     {
+      "seed": 12345,
+      "match": true,
+      "first_divergence_step": null,
+      "reproducible_self": true,
+      "ours": [
+       82707,
+       99982,
+       24360,
+       20412,
+       100751,
+       99795,
+       102064,
+       54542
+      ],
+      "hf": [
+       82707,
+       99982,
+       24360,
+       20412,
+       100751,
+       99795,
+       102064,
+       54542
+      ],
+      "ours_len": 16,
+      "hf_len": 16
+     }
+    ]
+   }
+  }
+ ],
+ "all_passed": true,
+ "thinking_experiment": {
+  "prompt_tokens": {
+   "off": 21,
+   "on": 17
+  },
+  "off": {
+   "output_tokens": 32,
+   "stop_reason": "eos",
+   "text": "KV缓存是用于自然语言处理中的一种技术，用于存储解码过程中已生成的键值对，以加速后续的注意力计算。"
+  },
+  "on": {
+   "output_tokens": 415,
+   "stop_reason": "eos",
+   "has_close_think": true,
+   "think_segment_chars": 637,
+   "answer_preview": "KV缓存是用于存储已处理的键值对，以加速解码过程中的注意力计算，减少重复计算，提高生成效率。<|im_end|>",
+   "text_full": "<think>\n嗯，用户让我用一句话解释什么是KV缓存。首先，我需要确定KV缓存指的是什么。在机器学习，特别是大语言模型中，KV缓存通常指的是键值缓存，用于优化解码过程中的计算效率。不过，用户可能对这个术语不太熟悉，所以需要简明扼要地解释。\n\n首先，我应该明确KV缓存的作用。在Transformer模型中，解码时需要处理序列生成，每次生成一个词，就需要计算当前词与之前所有词的注意力。如果每次都重新计算，效率会很低。KV缓存就是用来存储之前已经处理过的键（Key）和值（Value）的，这样在生成下一个词时，可以直接复用这些缓存的数据，避免重复计算，从而加快速度并节省资源。\n\n接下来，我需要确保这句话准确且简洁。可能需要提到“键值缓存”、“存储已处理的键值对”、“加速解码过程”这些关键词。同时，要避免使用过于专业的术语，让解释更易懂。比如，可以说明它在生成文本时的作用，比如在生成下一个词时，利用之前已经计算好的键和值，减少重复计算，提高效率。\n\n还要考虑用户可能的背景。如果用户是技术人员，可能需要更准确的术语；如果是非技术人员，可能需要更通俗的解释。但问题中用户没有说明，所以保持中立，用技术术语但解释清楚。\n\n可能的句子结构：KV缓存是用于存储已处理的键值对，以加速解码过程中的注意力计算，减少重复计算，提高生成效率。\n\n检查是否准确：是的，KV缓存确实在解码时存储键和值，用于优化注意力"
+  }
+ },
+ "sampling_experiment": {
+  "seeds": [
+   20261021,
+   7,
+   12345
+  ],
+  "tokens": 16,
+  "config": {
+   "mode": "sampling",
+   "temperature": 0.6,
+   "top_k": 20,
+   "top_p": 0.95,
+   "eos_token_ids": [
+    151645,
+    151643
+   ],
+   "max_new_tokens": 16,
+   "min_tokens_to_keep": 1,
+   "seed": 12345
+  },
+  "per_seed": [
+   {
+    "seed": 20261021,
+    "match": true,
+    "first_divergence_step": null,
+    "reproducible_self": true,
+    "ours": [
+     82707,
+     99982,
+     24360,
+     20412,
+     100751,
+     99795,
+     102064,
+     54542
+    ],
+    "hf": [
+     82707,
+     99982,
+     24360,
+     20412,
+     100751,
+     99795,
+     102064,
+     54542
+    ],
+    "ours_len": 16,
+    "hf_len": 16
+   },
+   {
+    "seed": 7,
+    "match": true,
+    "first_divergence_step": null,
+    "reproducible_self": true,
+    "ours": [
+     82707,
+     99982,
+     24360,
+     20412,
+     100751,
+     99795,
+     102064,
+     54542
+    ],
+    "hf": [
+     82707,
+     99982,
+     24360,
+     20412,
+     100751,
+     99795,
+     102064,
+     54542
+    ],
+    "ours_len": 16,
+    "hf_len": 16
+   },
+   {
+    "seed": 12345,
+    "match": true,
+    "first_divergence_step": null,
+    "reproducible_self": true,
+    "ours": [
+     82707,
+     99982,
+     24360,
+     20412,
+     100751,
+     99795,
+     102064,
+     54542
+    ],
+    "hf": [
+     82707,
+     99982,
+     24360,
+     20412,
+     100751,
+     99795,
+     102064,
+     54542
+    ],
+    "ours_len": 16,
+    "hf_len": 16
+   }
+  ],
+  "all_match": true
+ }
+}

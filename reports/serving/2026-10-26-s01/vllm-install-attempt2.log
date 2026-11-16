@@ -1,0 +1,10 @@
+Using Python 3.12.3 environment at: /home/alibaba/projects/vllm-serving-lab/.venv
+Resolved 157 packages in 2.83s
+Downloading torch (847.9MiB)
+Downloading nvidia-cusparse-cu12 (274.9MiB)
+Downloading vllm (416.2MiB)
+Downloading triton (148.4MiB)
+Downloading nvidia-nccl-cu12 (307.4MiB)
+Downloading nvidia-cublas-cu12 (566.8MiB)
+Downloading nvidia-cusparselt-cu12 (273.9MiB)
+Downloading nvidia-cudnn-cu12 (674.0MiB)

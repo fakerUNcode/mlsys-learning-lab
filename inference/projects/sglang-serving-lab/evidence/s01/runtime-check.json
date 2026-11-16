@@ -1,0 +1,32 @@
+{
+  "passed": true,
+  "qwen3_registered": true,
+  "compute_capability": [
+    12,
+    0
+  ],
+  "torch_cuda": "12.8",
+  "rmsnorm_max_abs_error": 0.0,
+  "shape": [
+    2,
+    128
+  ],
+  "dtype": "torch.bfloat16",
+  "tolerance": {
+    "atol": 0.02,
+    "rtol": 0.02
+  },
+  "dependencies": {
+    "sglang": "0.5.2",
+    "torch": "2.8.0+cu128",
+    "torchvision": "0.23.0+cu128",
+    "torchaudio": "2.8.0+cu128",
+    "transformers": "4.56.1",
+    "huggingface-hub": "0.35.3",
+    "numpy": "2.2.6",
+    "sgl-kernel": "0.3.9.post2",
+    "flashinfer-python": "0.3.1",
+    "cuda-python": "12.8.0"
+  },
+  "scope": "runtime imports, architecture registration and one CUDA kernel; not model serving"
+}

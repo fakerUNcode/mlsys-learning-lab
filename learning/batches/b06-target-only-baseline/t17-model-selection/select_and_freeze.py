@@ -2,8 +2,8 @@
 #
 # 职责与全局位置：本文件是 B06/T17 的唯一实验入口。它做三件事：
 #   1. 按 T16 的实测设备预算（RTX 5080 Laptop total 15.920 GiB）筛选候选
-#      target 模型：权重字节直接取自 HF 仓库 model.safetensors.index.json 的
-#      metadata.total_size（即真实需要驻留 GPU 的权重字节数），KV 用 T16 公式
+#      target 模型：权重预算取 HF 仓库 model*.safetensors 文件字节之和
+#      （含格式头部，不是实测显存峰值），KV 用 T16 公式
 #      2*L*B*Hkv*S*dh*bkv 计算；
 #   2. 对选中的模型冻结不可变 40 位 commit revision（禁止用 main/latest 标签
 #      作为实验版本），按该 revision 下载 config/tokenizer/LICENSE 等小文件；
@@ -15,7 +15,10 @@
 #
 # 已知边界：不下载模型权重（T18 才加载前向）；网络不可达时直接失败退出；
 # 设备 free 是共享 GPU 上的时点采样，会波动。
+# 重跑会从候选默认分支重新解析版本，不是重放已有冻结版本；默认输出到
+# 当天 reports 的新清单，已有文件须明确 --overwrite 才覆盖。下载错误直接上抛。
 
+import argparse
 import hashlib
 import json
 import os
@@ -85,32 +88,39 @@ def fetch_candidate(api: HfApi, cand: dict) -> dict:
         # model_info 返回的默认分支头 commit；不是 40 位十六进制说明
         # 解析异常（如 tag 名），此时不能作为冻结版本。
         raise RuntimeError(f"{cand['repo_id']}: 解析到的 revision 不是 40 位 commit: {sha!r}")
+    # 默认分支只用来解析一次 SHA；接下来连文件目录/字节数也从该 SHA 取。
+    info = api.model_info(cand["repo_id"], revision=sha, files_metadata=True)
 
     cfg_path = hf_hub_download(cand["repo_id"], "config.json", revision=sha)
     cfg = json.loads(Path(cfg_path).read_text())
 
-    weight_bytes = sum(
-        s.size or 0 for s in info.siblings
-        if s.rfilename.endswith(".safetensors") and s.rfilename.startswith("model")
-    )
+    weights = {s.rfilename: s.size for s in info.siblings
+               if s.rfilename.endswith(".safetensors") and s.rfilename.startswith("model")}
+    if any(type(size) is not int or size <= 0 for size in weights.values()):
+        raise RuntimeError(f"{cand['repo_id']}: 权重元数据缺少有效文件字节数")
+    weight_bytes = sum(weights.values())
     if weight_bytes == 0:
         raise RuntimeError(f"{cand['repo_id']}: 未找到 safetensors 权重文件")
 
-    # 多分片仓库再读取 index.json 的 metadata.total_size 交叉核对：两个口径
-    # 只应相差各分片头部（几 KB 量级），差距过大说明口径理解有误，直接报错。
+    # 单文件模型可以没有索引；多分片必须有。先看已冻结目录，再下载已声明
+    # 的索引。下载/解析/不一致都上抛，不能被“可选文件”分支吞掉。
+    filenames = {s.rfilename for s in info.siblings}
     index_cross_check = None
-    try:
+    if "model.safetensors.index.json" in filenames:
         index_path = hf_hub_download(cand["repo_id"], "model.safetensors.index.json", revision=sha)
         index = json.loads(Path(index_path).read_text())
         index_cross_check = index["metadata"]["total_size"]
-        if abs(weight_bytes - index_cross_check) > 64 * 1024 * len(index["weight_map"]):
+        shards = set(index["weight_map"].values())
+        if shards != set(weights):
+            raise RuntimeError(f"{cand['repo_id']}: index 分片列表与仓库权重文件不一致")
+        # 64 KiB/分片是本项目的保守头部阈值，不是 safetensors 格式上限。
+        if type(index_cross_check) is not int or not 0 <= weight_bytes - index_cross_check <= 64 * 1024 * len(shards):
             raise RuntimeError(
                 f"{cand['repo_id']}: 文件求和 {weight_bytes} 与 index total_size "
                 f"{index_cross_check} 差距超出头部解释范围"
             )
-    except Exception:
-        # 单分片仓库没有 index.json，属预期情况。
-        pass
+    elif len(weights) != 1 or any(re.search(r"-\d+-of-\d+", name) for name in weights):
+        raise RuntimeError(f"{cand['repo_id']}: 分片权重缺少 model.safetensors.index.json")
 
     # head_dim：Qwen3 在 config 里显式给出；Qwen2.5/TinyLlama 需要按
     # hidden_size / num_attention_heads 推出（这两家 query 头等宽）。
@@ -119,6 +129,7 @@ def fetch_candidate(api: HfApi, cand: dict) -> dict:
     return {
         **cand,
         "revision": sha,
+        "filenames": sorted(filenames),
         "license": (info.cardData.get("license") if info.cardData else None),
         "num_hidden_layers": cfg["num_hidden_layers"],
         "num_key_value_heads": cfg["num_key_value_heads"],
@@ -147,7 +158,41 @@ def kv_cache_bytes(m: dict, batch: int, seq: int) -> int:
     )
 
 
+def freeze_small_files(chosen: dict) -> dict:
+    """固定 SHA 下落地小文件，缺必要文件失败；可选缺失与下载失败分开处理。
+
+    输入 fetch_candidate 的目录；输出文件路径/字节/指纹供清单构造。单进程
+    调用，不修改已冻结 manifest。vocab/merges 可缺，因为 tokenizer.json
+    已包含本项目加载所需分词数据；已声明存在的文件若下载失败必须重试运行。
+    """
+    required = {"config.json", "generation_config.json", "tokenizer_config.json", "tokenizer.json", "LICENSE"}
+    available = set(chosen["filenames"])
+    missing = required - available
+    if missing:
+        raise RuntimeError(f"{chosen['repo_id']}: 冻结缺少必要文件 {sorted(missing)}")
+    frozen = {}
+    for name in FREEZE_FILES:
+        if name not in available:
+            frozen[name] = None
+            continue
+        p = Path(hf_hub_download(chosen["repo_id"], name, revision=chosen["revision"]))
+        frozen[name] = {"path": str(p), "bytes": p.stat().st_size,
+                        "sha256": hashlib.sha256(p.read_bytes()).hexdigest()}
+    return frozen
+
+
 def main() -> int:
+    parser = argparse.ArgumentParser(description="重新选型；不会自动替换 T18/T19 正在使用的冻结清单")
+    folder = REPO_ROOT / "reports" / "stage-02" / f"{date.today().isoformat()}-t17"
+    parser.add_argument("--manifest-out", type=Path, default=folder / "candidate_manifest.json")
+    parser.add_argument("--output", type=Path, default=folder / "selection_measurements.json")
+    parser.add_argument("--overwrite", action="store_true")
+    args = parser.parse_args()
+    if args.manifest_out.resolve() == args.output.resolve():
+        parser.error("manifest-out 与 output 不能使用同一路径")
+    for path in (args.manifest_out, args.output):
+        if path.exists() and not args.overwrite:
+            parser.error(f"输出已存在：{path}；请选择新路径或明确 --overwrite")
     # ---- 设备与依赖快照（选型依据的一部分，随原始 JSON 存档）----
     free_b, total_b = torch.cuda.mem_get_info()
     device = {
@@ -206,8 +251,8 @@ def main() -> int:
         })
 
     # 选择规则：在 target-only 与配对两个口径都装进实测 free 的候选里，
-    # 取权重字节最大者——研究主线是推测解码系统行为，target 越大越接近
-    # 真实负载；8B 若装不下会作为被排除的证据留在 evaluations 里。
+    # 取权重字节最大者——这是保留较大目标模型和后续配对空间的项目策略，
+    # 不代表规模越大就越有代表性或必有加速收益；8B 超限的证据留在表中。
     eligible = [
         e for e in evaluations
         if e["target_only"]["fits_measured_free"]
@@ -220,17 +265,7 @@ def main() -> int:
     chosen = by_repo[chosen_eval["repo_id"]]
 
     # ---- 冻结：按 40 位 revision 下载小文件并离线核验 tokenizer ----
-    frozen_files = {}
-    for fname in FREEZE_FILES:
-        try:
-            p = hf_hub_download(chosen["repo_id"], fname, revision=chosen["revision"])
-        except Exception:
-            # 个别候选可能缺 merges.txt/LICENSE 等文件；缺失记录、不中断。
-            frozen_files[fname] = None
-            continue
-        # sha256 作为本地内容指纹：日后核对 cache 是否被改动时直接比对。
-        digest = hashlib.sha256(Path(p).read_bytes()).hexdigest()
-        frozen_files[fname] = {"path": p, "bytes": Path(p).stat().st_size, "sha256": digest}
+    frozen_files = freeze_small_files(chosen)
 
     snapshot_dir = os.path.dirname(frozen_files["config.json"]["path"])
     from transformers import AutoTokenizer
@@ -316,9 +351,10 @@ def main() -> int:
         "chosen": chosen_eval["repo_id"],
     }
 
-    MANIFEST_PATH.write_text(json.dumps(manifest, ensure_ascii=False, indent=2))
-    RAW_JSON_PATH.parent.mkdir(parents=True, exist_ok=True)
-    RAW_JSON_PATH.write_text(json.dumps(raw, ensure_ascii=False, indent=2))
+    args.manifest_out.parent.mkdir(parents=True, exist_ok=True)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.manifest_out.write_text(json.dumps(manifest, ensure_ascii=False, indent=2))
+    args.output.write_text(json.dumps(raw, ensure_ascii=False, indent=2))
 
     GiB = lambda b: f"{b / GIB:.3f} GiB"
     print(f"设备: {device['name']}  total={GiB(total_b)}  free={GiB(free_b)}")
@@ -339,8 +375,8 @@ def main() -> int:
     if generation_facts:
         print(f"generation_config: eos_token_id={generation_facts.get('eos_token_id')} "
               f"do_sample={generation_facts.get('do_sample')} temperature={generation_facts.get('temperature')}")
-    print(f"manifest -> {MANIFEST_PATH}")
-    print(f"raw json -> {RAW_JSON_PATH}")
+    print(f"新候选 manifest -> {args.manifest_out}（下游仍读取原 frozen_manifest.json）")
+    print(f"raw json -> {args.output}")
     return 0
 
 

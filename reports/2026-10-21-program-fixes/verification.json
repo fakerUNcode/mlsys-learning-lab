@@ -1,0 +1,39 @@
+{
+  "program": {
+    "regression_tests": 15,
+    "regression_passed": true,
+    "t18_checks": 12,
+    "t18_passed": true,
+    "t19_checks": 21,
+    "t19_passed": true,
+    "clock": "CLOCK_MONOTONIC_RAW"
+  },
+  "website": {
+    "build": {
+      "chapters": 19,
+      "originalFiles": 107,
+      "mathRendered": 863,
+      "warnings": []
+    },
+    "node_tests_passed": 12,
+    "browser_stats": {
+      "startTime": "2026-10-21T08:12:13.725Z",
+      "duration": 10784.556,
+      "expected": 6,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    }
+  },
+  "historical_json_unchanged": true,
+  "source_sha256": {
+    "learning/batches/b06-target-only-baseline/t19-initial-benchmark/run_t19.py": "61b6e5787fb8ae10add92c4e66fd7ed1d6650dcb003f052a3b3cfd76c90e2930",
+    "learning/batches/b06-target-only-baseline/t18-real-forward-cache-sampling/run_t18.py": "3e766c1638a04dca76cb4fd9f4d97ff837974e96457d2870936c656e0f189d43",
+    "learning/batches/b06-target-only-baseline/t18-real-forward-cache-sampling/sampling_contract.py": "d56347e023a6e508f000ffb9b5a21463053301e4db5b744b8fbb260ede98a2fd",
+    "learning/batches/b06-target-only-baseline/t18-real-forward-cache-sampling/target_runner.py": "164cd17f88f351e56ae3cc257d59a8eb844c0b7431256efc39a41066135fa9a5",
+    "learning/batches/b06-target-only-baseline/t18-real-forward-cache-sampling/test_regressions.py": "d787700ee96c1bab4912349fb1169a6585f615cd50b924d786a9b951844ea402",
+    "learning/batches/b06-target-only-baseline/t17-model-selection/select_and_freeze.py": "377b6f6b31719655b7b3030354af253951d6d50b26bda896d4124034b5d265cc",
+    "reports/2026-10-20-beginner-notes-review/audit_notes.py": "2e4aa1d992e581e830558035eb0738dfd3de48f9e5aa30686cf8794dcfb8ae0b"
+  },
+  "scope": "T17 network reselection not run; local model tests do not prove online service performance"
+}

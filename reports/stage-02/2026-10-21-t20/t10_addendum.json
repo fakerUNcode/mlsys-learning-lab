@@ -1,0 +1,207 @@
+{
+ "task": "T20/T10-addendum",
+ "generated_at": "2026-10-21T19:19:39",
+ "git_head": "edcea49c27ce31937c4d2fddae005ba9fc299841",
+ "environment": {
+  "torch": "2.11.0+cu128",
+  "device": "NVIDIA GeForce RTX 5080 Laptop GPU",
+  "note": "无模型权重；softmax 输入为教学示意量级"
+ },
+ "checks": [
+  {
+   "name": "L1 float16 在真实量级（±30）朴素 softmax 已 NaN，稳定版有限",
+   "passed": true,
+   "details": {
+    "row": {
+     "dtype": "float16",
+     "input_range": "±30",
+     "naive_overflow_or_nan": true,
+     "naive_sum": NaN,
+     "stable_ok": true,
+     "stable_max_abs_err_vs_f64": 9.612515570922749e-05,
+     "dtype_exp_overflow_threshold": 11.09
+    }
+   }
+  },
+  {
+   "name": "L2 ±1000 下三种 dtype 朴素 softmax 全崩、稳定版全有限",
+   "passed": true,
+   "details": {
+    "rows_1000": [
+     {
+      "dtype": "float32",
+      "input_range": "±1000",
+      "naive_overflow_or_nan": true,
+      "naive_sum": NaN,
+      "stable_ok": true,
+      "stable_max_abs_err_vs_f64": 1.3467476855932858e-08,
+      "dtype_exp_overflow_threshold": 88.7
+     },
+     {
+      "dtype": "float16",
+      "input_range": "±1000",
+      "naive_overflow_or_nan": true,
+      "naive_sum": NaN,
+      "stable_ok": true,
+      "stable_max_abs_err_vs_f64": 0.0071601406304102055,
+      "dtype_exp_overflow_threshold": 11.09
+     },
+     {
+      "dtype": "bfloat16",
+      "input_range": "±1000",
+      "naive_overflow_or_nan": true,
+      "naive_sum": NaN,
+      "stable_ok": true,
+      "stable_max_abs_err_vs_f64": 0.1920586093695898,
+      "dtype_exp_overflow_threshold": 88.7
+     }
+    ]
+   }
+  },
+  {
+   "name": "B1 S=2048 三后端可用且 flash 不慢于 math",
+   "passed": true,
+   "details": {
+    "H": 32,
+    "D": 128,
+    "flash": {
+     "p50_ms": 0.611,
+     "peak_extra_bytes": 67372032,
+     "out_finite": true
+    },
+    "efficient": {
+     "p50_ms": 1.231,
+     "peak_extra_bytes": 83886080,
+     "out_finite": true
+    },
+    "math": {
+     "p50_ms": 15.832,
+     "peak_extra_bytes": 1434649088,
+     "out_finite": true
+    }
+   }
+  },
+  {
+   "name": "B1 S=4096 三后端可用且 flash 不慢于 math",
+   "passed": true,
+   "details": {
+    "H": 32,
+    "D": 128,
+    "flash": {
+     "p50_ms": 3.14,
+     "peak_extra_bytes": 160039936,
+     "out_finite": true
+    },
+    "efficient": {
+     "p50_ms": 5.659,
+     "peak_extra_bytes": 176291840,
+     "out_finite": true
+    },
+    "math": {
+     "p50_ms": 70.049,
+     "peak_extra_bytes": 5310251520,
+     "out_finite": true
+    }
+   }
+  }
+ ],
+ "all_passed": true,
+ "lowprec_softmax": [
+  {
+   "dtype": "float32",
+   "input_range": "±30",
+   "naive_overflow_or_nan": false,
+   "naive_sum": 1.0,
+   "stable_ok": true,
+   "stable_max_abs_err_vs_f64": 1.5869665113271703e-09,
+   "dtype_exp_overflow_threshold": 88.7
+  },
+  {
+   "dtype": "float32",
+   "input_range": "±1000",
+   "naive_overflow_or_nan": true,
+   "naive_sum": NaN,
+   "stable_ok": true,
+   "stable_max_abs_err_vs_f64": 1.3467476855932858e-08,
+   "dtype_exp_overflow_threshold": 88.7
+  },
+  {
+   "dtype": "float16",
+   "input_range": "±30",
+   "naive_overflow_or_nan": true,
+   "naive_sum": NaN,
+   "stable_ok": true,
+   "stable_max_abs_err_vs_f64": 9.612515570922749e-05,
+   "dtype_exp_overflow_threshold": 11.09
+  },
+  {
+   "dtype": "float16",
+   "input_range": "±1000",
+   "naive_overflow_or_nan": true,
+   "naive_sum": NaN,
+   "stable_ok": true,
+   "stable_max_abs_err_vs_f64": 0.0071601406304102055,
+   "dtype_exp_overflow_threshold": 11.09
+  },
+  {
+   "dtype": "bfloat16",
+   "input_range": "±30",
+   "naive_overflow_or_nan": false,
+   "naive_sum": 1.0,
+   "stable_ok": true,
+   "stable_max_abs_err_vs_f64": 0.0008091489794336045,
+   "dtype_exp_overflow_threshold": 88.7
+  },
+  {
+   "dtype": "bfloat16",
+   "input_range": "±1000",
+   "naive_overflow_or_nan": true,
+   "naive_sum": NaN,
+   "stable_ok": true,
+   "stable_max_abs_err_vs_f64": 0.1920586093695898,
+   "dtype_exp_overflow_threshold": 88.7
+  }
+ ],
+ "sdpa_backends": [
+  {
+   "S": 2048,
+   "H": 32,
+   "D": 128,
+   "flash": {
+    "p50_ms": 0.611,
+    "peak_extra_bytes": 67372032,
+    "out_finite": true
+   },
+   "efficient": {
+    "p50_ms": 1.231,
+    "peak_extra_bytes": 83886080,
+    "out_finite": true
+   },
+   "math": {
+    "p50_ms": 15.832,
+    "peak_extra_bytes": 1434649088,
+    "out_finite": true
+   }
+  },
+  {
+   "S": 4096,
+   "H": 32,
+   "D": 128,
+   "flash": {
+    "p50_ms": 3.14,
+    "peak_extra_bytes": 160039936,
+    "out_finite": true
+   },
+   "efficient": {
+    "p50_ms": 5.659,
+    "peak_extra_bytes": 176291840,
+    "out_finite": true
+   },
+   "math": {
+    "p50_ms": 70.049,
+    "peak_extra_bytes": 5310251520,
+    "out_finite": true
+   }
+  }
+ ]
+}

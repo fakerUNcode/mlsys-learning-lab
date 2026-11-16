@@ -1,0 +1,13 @@
+{
+  "official_urls_and_hashes_checked_against_lock": true,
+  "wheels": [
+    {
+      "name": "sgl-kernel",
+      "version": "0.3.9.post2",
+      "url": "https://files.pythonhosted.org/packages/66/04/2266cd9dbeae14ce157ce96c40acb0b4a1f354ec9ea3c72a77d0a49972b1/sgl_kernel-0.3.9.post2-cp310-abi3-manylinux2014_x86_64.whl",
+      "sha256": "fddc3a23e0ba9252381cdefaee20ebfb2722d0ea07648dde73dc7c8e1933e339",
+      "filename": "sgl_kernel-0.3.9.post2-cp310-abi3-manylinux2014_x86_64.whl",
+      "bytes": 378988054
+    }
+  ]
+}

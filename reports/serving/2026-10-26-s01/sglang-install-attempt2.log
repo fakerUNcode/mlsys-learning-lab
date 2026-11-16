@@ -1,0 +1,67 @@
+Using Python 3.12.3 environment at: /home/alibaba/projects/sglang-serving-lab/.venv
+Resolved 150 packages in 439ms
+Downloading hf-xet (4.0MiB)
+Downloading torch (847.9MiB)
+Downloading cryptography (4.5MiB)
+Downloading triton (148.4MiB)
+Downloading tokenizers (3.1MiB)
+Downloading pandas (11.5MiB)
+Downloading sympy (6.0MiB)
+Downloading jedi (4.7MiB)
+Downloading lxml (5.0MiB)
+Downloading uvloop (4.3MiB)
+Downloading scipy (33.7MiB)
+Downloading pillow (6.8MiB)
+Downloading nvidia-curand-cu12 (60.7MiB)
+Downloading pycryptodomex (2.2MiB)
+Downloading sglang (2.1MiB)
+Downloading cuda-bindings (10.7MiB)
+Downloading hf-transfer (3.4MiB)
+Downloading nvidia-cusolver-cu12 (255.1MiB)
+Downloading torchao (5.4MiB)
+Downloading openai-harmony (2.9MiB)
+Downloading nvidia-nvjitlink-cu12 (37.4MiB)
+Downloading xgrammar (7.5MiB)
+Downloading nvidia-cudnn-frontend (5.4MiB)
+Downloading pyarrow (51.4MiB)
+Downloading llguidance (14.3MiB)
+Downloading nvidia-nccl-cu12 (307.4MiB)
+Downloading timm (2.4MiB)
+Downloading pycountry (7.7MiB)
+Downloading numpy (15.8MiB)
+Downloading nvidia-cutlass-dsl (55.3MiB)
+Downloading modelscope (5.8MiB)
+Downloading transformers (11.1MiB)
+Downloading nvidia-cuda-nvrtc-cu12 (84.0MiB)
+Downloading sgl-kernel (361.4MiB)
+Downloading soundfile (1.3MiB)
+Downloading nvidia-cusparse-cu12 (274.9MiB)
+Downloading nvidia-cufft-cu12 (184.2MiB)
+Downloading nvidia-cudnn-cu12 (674.0MiB)
+Downloading nvidia-cuda-cupti-cu12 (9.8MiB)
+Downloading nvidia-cublas-cu12 (566.8MiB)
+Downloading nvidia-cusparselt-cu12 (273.9MiB)
+WARN Retry attempt #0. Sleeping 43.860004ms before the next attempt
+WARN Retry attempt #0. Sleeping 765.153703ms before the next attempt
+WARN Retry attempt #0. Sleeping 150.918112ms before the next attempt
+WARN Retry attempt #0. Sleeping 917.989101ms before the next attempt
+WARN Retry attempt #0. Sleeping 657.133228ms before the next attempt
+WARN Retry attempt #0. Sleeping 22.073292ms before the next attempt
+WARN Retry attempt #0. Sleeping 794.820156ms before the next attempt
+WARN Retry attempt #0. Sleeping 705.505632ms before the next attempt
+WARN Retry attempt #1. Sleeping 296.34274ms before the next attempt
+WARN Retry attempt #0. Sleeping 137.877514ms before the next attempt
+WARN Retry attempt #1. Sleeping 1.468058273s before the next attempt
+WARN Retry attempt #0. Sleeping 113.742943ms before the next attempt
+WARN Retry attempt #1. Sleeping 901.979657ms before the next attempt
+WARN Retry attempt #1. Sleeping 1.356748015s before the next attempt
+WARN Retry attempt #1. Sleeping 478.397143ms before the next attempt
+WARN Retry attempt #1. Sleeping 1.678569287s before the next attempt
+WARN Retry attempt #1. Sleeping 1.333858069s before the next attempt
+WARN Retry attempt #2. Sleeping 3.542822019s before the next attempt
+WARN Retry attempt #1. Sleeping 1.214198771s before the next attempt
+WARN Retry attempt #2. Sleeping 42.782645ms before the next attempt
+ Downloading soundfile
+Downloading torchaudio (3.8MiB)
+   Building flashinfer-python==0.3.1
+Downloading torchvision (8.2MiB)

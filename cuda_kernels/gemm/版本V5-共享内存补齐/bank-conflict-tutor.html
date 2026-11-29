@@ -1,111 +1,322 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Shared Memory Bank Conflict 消除与 Padding 优化 · 交互教学</title>
+  <meta name="description" content="V5 共享内存补齐（Padding）与 Bank Conflict 消除交互演示：对比 Pad=0 与 Pad=1 下 32-Bank 实时命中分布与互质散列证明。">
+  <title>V5 共享内存补齐与 Bank Conflict 消除：GPU 算子架构实验室</title>
+  <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/regular.css">
+  <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/medium.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
   <style>
+    /* Gemini Liquid Glass · Comfortable Reading System */
     :root {
-      --bg-canvas: #faf9f6;
-      --fg-default: #2b2a27;
-      --fg-muted: #736d63;
-      --card-bg: #ffffff;
-      --line-subtle: #e6e2d8;
-      --brand-primary: #2563eb;
-      --brand-soft: #eff6ff;
-      --accent-warn: #dc2626;
-      --accent-warn-soft: #fef2f2;
-      --accent-ok: #16a34a;
-      --accent-ok-soft: #f0fdf4;
-      --accent-purple: #7c3aed;
-      --accent-purple-soft: #f5f3ff;
-      --code-bg: #f5f2eb;
-      --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      --bank-active-color: var(--brand-primary);
+      /* Gemini Light Palette */
+      --color-paper: #f6f8fd;
+      --color-paper-2: rgba(255, 255, 255, 0.66);
+      --color-paper-3: rgba(255, 255, 255, 0.84);
+      --glass-well: rgba(255, 255, 255, 0.52);
+      --glass-header: rgba(246, 248, 253, 0.72);
+      --glass-border: rgba(255, 255, 255, 0.82);
+      --glass-sheen: rgba(255, 255, 255, 0.92);
+
+      --color-ink: #1b2232;
+      --color-ink-2: #3b4559;
+      --color-muted: #5d687e;
+      --color-rule: rgba(66, 133, 244, 0.16);
+      --color-rule-2: rgba(66, 133, 244, 0.28);
+
+      /* Gemini Brand Accents */
+      --gemini-blue: #2563eb;
+      --gemini-iris: #7c5dfa;
+      --gemini-rose: #d96570;
+      --gemini-grad: linear-gradient(135deg, #2b70f5 0%, #7c5dfa 58%, #c9628b 100%);
+      --gemini-grad-hover: linear-gradient(135deg, #1d5fe6 0%, #6d4cf2 58%, #bc527d 100%);
+
+      --color-accent: #1a66e8;
+      --color-accent-hi: #1455c8;
+      --color-accent-ink: #ffffff;
+      --color-accent-bg: rgba(37, 99, 235, 0.11);
+      --color-focus: #2563eb;
+
+      /* Semantic Visualization Signals */
+      --sig-a: #1a66e8;
+      --sig-a-bg: rgba(37, 99, 235, 0.12);
+      --sig-b: #b45309;
+      --sig-b-ink: #ffffff;
+      --sig-b-bg: rgba(217, 119, 6, 0.13);
+      --sig-c: #0d8a6a;
+      --sig-c-bg: rgba(13, 138, 106, 0.13);
+      --sig-reg: #6d4cf2;
+      --sig-reg-bg: rgba(124, 93, 250, 0.13);
+      --sig-warn: #c83e54;
+      --sig-warn-ink: #ffffff;
+      --sig-warn-bg: rgba(217, 101, 112, 0.14);
+
+      --color-code-bg: rgba(235, 241, 252, 0.72);
+      --color-backdrop: rgba(15, 23, 42, 0.42);
+      --color-disabled-bg: rgba(226, 232, 240, 0.65);
+      --color-disabled-ink: #64748b;
+      --color-disabled-rule: rgba(148, 163, 184, 0.35);
+
+      /* Comfortable Chinese + Latin Typography */
+      --font-sans: "Inter", "HarmonyOS Sans SC", "HarmonyOS_Regular", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-display: "Inter", "HarmonyOS Sans SC", "HarmonyOS_Medium", "HarmonyOS_Regular", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+
+      --radius-card: 20px;
+      --radius-input: 12px;
+      --radius-pill: 999px;
+      --rule-hair: 1px;
+      --glass-blur: blur(22px) saturate(180%);
+      --shadow-glass: 0 12px 36px -12px rgba(37, 99, 235, 0.14), 0 2px 10px rgba(15, 23, 42, 0.05), inset 0 1px 0 var(--glass-sheen);
+      --shadow-btn: 0 2px 8px rgba(37, 99, 235, 0.08), inset 0 1px 0 var(--glass-sheen);
+      --shadow-btn-primary: 0 6px 18px -4px rgba(66, 133, 244, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.38);
+      --tracking-display: -0.02em;
+      --dur-short: 0.18s;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+      /* Ambient Gemini Mesh Light */
+      --bg-mesh:
+        radial-gradient(60% 45% at 12% 8%, rgba(66, 133, 244, 0.16) 0%, transparent 70%),
+        radial-gradient(50% 45% at 88% 12%, rgba(155, 114, 203, 0.15) 0%, transparent 70%),
+        radial-gradient(55% 45% at 72% 88%, rgba(217, 101, 112, 0.10) 0%, transparent 72%),
+        radial-gradient(45% 40% at 18% 82%, rgba(56, 189, 248, 0.11) 0%, transparent 70%);
+
+      scrollbar-color: var(--color-rule-2) var(--color-paper);
+      caret-color: var(--color-accent);
     }
 
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg-canvas: #181716;
-        --fg-default: #ebe7df;
-        --fg-muted: #9c9589;
-        --card-bg: #22201d;
-        --line-subtle: #3a3731;
-        --brand-primary: #60a5fa;
-        --brand-soft: #172554;
-        --accent-warn: #f87171;
-        --accent-warn-soft: #450a0a;
-        --accent-ok: #4ade80;
-        --accent-ok-soft: #052e16;
-        --accent-purple: #a78bfa;
-        --accent-purple-soft: #2e1065;
-        --code-bg: #141312;
-      }
+    html[data-theme="dark"] {
+      --color-paper: #0d1017;
+      --color-paper-2: rgba(24, 28, 40, 0.62);
+      --color-paper-3: rgba(34, 40, 56, 0.78);
+      --glass-well: rgba(16, 20, 30, 0.56);
+      --glass-header: rgba(13, 16, 23, 0.72);
+      --glass-border: rgba(255, 255, 255, 0.13);
+      --glass-sheen: rgba(255, 255, 255, 0.16);
+
+      --color-ink: #eef2fa;
+      --color-ink-2: #c6d0e4;
+      --color-muted: #93a0b8;
+      --color-rule: rgba(138, 180, 248, 0.16);
+      --color-rule-2: rgba(138, 180, 248, 0.30);
+
+      --gemini-grad: linear-gradient(135deg, #4f8ef7 0%, #9b72cb 56%, #d96570 100%);
+      --gemini-grad-hover: linear-gradient(135deg, #6aa1ff 0%, #aa84d6 56%, #e37983 100%);
+
+      --color-accent: #8ab4f8;
+      --color-accent-hi: #a8c7fa;
+      --color-accent-ink: #ffffff;
+      --color-accent-bg: rgba(138, 180, 248, 0.16);
+      --color-focus: #8ab4f8;
+
+      --sig-a: #7ab3ff;
+      --sig-a-bg: rgba(122, 179, 255, 0.16);
+      --sig-b: #f6b756;
+      --sig-b-ink: #1a1408;
+      --sig-b-bg: rgba(246, 183, 86, 0.16);
+      --sig-c: #5ce0b8;
+      --sig-c-bg: rgba(92, 224, 184, 0.16);
+      --sig-reg: #b99cff;
+      --sig-reg-bg: rgba(185, 156, 255, 0.16);
+      --sig-warn: #f28492;
+      --sig-warn-ink: #1f0a0e;
+      --sig-warn-bg: rgba(242, 132, 146, 0.16);
+
+      --color-code-bg: rgba(10, 13, 20, 0.72);
+      --color-backdrop: rgba(4, 6, 12, 0.66);
+      --color-disabled-bg: rgba(30, 35, 48, 0.65);
+      --color-disabled-ink: #7d89a0;
+      --color-disabled-rule: rgba(148, 163, 184, 0.18);
+
+      --shadow-glass: 0 18px 44px -14px rgba(0, 0, 0, 0.55), inset 0 1px 0 var(--glass-sheen);
+      --shadow-btn: 0 4px 12px rgba(0, 0, 0, 0.25), inset 0 1px 0 var(--glass-sheen);
+      --shadow-btn-primary: 0 8px 24px -6px rgba(79, 142, 247, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+
+      --bg-mesh:
+        radial-gradient(55% 45% at 14% 8%, rgba(66, 133, 244, 0.20) 0%, transparent 68%),
+        radial-gradient(48% 45% at 86% 12%, rgba(155, 114, 203, 0.18) 0%, transparent 68%),
+        radial-gradient(52% 45% at 75% 88%, rgba(217, 101, 112, 0.13) 0%, transparent 70%),
+        radial-gradient(45% 40% at 16% 84%, rgba(56, 189, 248, 0.12) 0%, transparent 68%);
+    }
+
+    ::selection {
+      background-color: var(--color-accent-bg);
+      color: var(--color-ink);
     }
 
     *, *::before, *::after {
       box-sizing: border-box;
+      margin: 0;
+      padding: 0;
     }
 
-    html {
-      scroll-behavior: smooth;
+    html, body {
+      overflow-x: clip;
     }
 
     body {
-      margin: 0;
-      background-color: var(--bg-canvas);
-      color: var(--fg-default);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
-      line-height: 1.7;
-      font-size: 15px;
+      background-color: var(--color-paper);
+      background-image: var(--bg-mesh);
+      background-attachment: fixed;
+      -webkit-font-smoothing: antialiased;
+      color: var(--color-ink);
+      font-family: var(--font-sans);
+      line-height: 1.75;
+      font-size: 16px;
       min-block-size: 100dvb;
+      transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
+    }
+
+    a:focus-visible,
+    button:focus-visible,
+    input:focus-visible {
+      outline: 2px solid var(--color-focus);
+      outline-offset: 2px;
     }
 
     header {
       position: sticky;
       inset-block-start: 0;
-      z-index: 40;
-      background-color: var(--bg-canvas);
-      border-block-end: 1px solid var(--line-subtle);
-      backdrop-filter: blur(8px);
+      z-index: 50;
+      background-color: var(--glass-header);
+      backdrop-filter: var(--glass-blur);
+      -webkit-backdrop-filter: var(--glass-blur);
+      color: var(--color-ink);
+      border-block-end: var(--rule-hair) solid var(--color-rule);
+    }
+
+    .nav-inner {
+      max-inline-size: 1200px;
+      margin-inline: auto;
+      padding-inline: 24px;
+      block-size: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand-cluster {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 500;
+      font-size: 15px;
+      min-inline-size: 0;
+    }
+
+    .brand-sep {
+      inline-size: 1px;
+      block-size: 16px;
+      background-color: var(--color-rule-2);
+    }
+
+    .tag-badge {
+      display: inline-flex;
+      align-items: center;
+      padding-inline: 8px;
+      padding-block: 4px;
+      border-radius: var(--radius-pill);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 1.1;
+      border: var(--rule-hair) solid var(--color-rule-2);
+      color: var(--color-ink-2);
+      background-color: var(--color-paper-2);
+    }
+
+    .tag-live {
+      background-color: var(--color-accent-bg);
+      color: var(--color-accent);
+      border-color: var(--color-accent);
+    }
+
+    .tag-a {
+      background-color: var(--sig-a-bg);
+      color: var(--sig-a);
+      border-color: var(--sig-a);
+    }
+
+    .tag-warn {
+      background-color: var(--sig-warn-bg);
+      color: var(--sig-warn);
+      border-color: var(--sig-warn);
     }
 
     nav {
-      max-inline-size: 1100px;
-      margin-inline: auto;
-      padding-inline: 16px;
-      padding-block: 0;
       display: flex;
-      gap: 8px;
+      gap: 4px;
       overflow-x: auto;
     }
 
     nav a {
-      white-space: nowrap;
-      padding-inline: 12px;
-      padding-block: 12px;
-      color: var(--fg-muted);
+      color: var(--color-muted);
       text-decoration: none;
       font-size: 14px;
-      font-weight: 500;
-      border-block-end: 2px solid transparent;
-      transition: color 0.15s, border-color 0.15s;
+      font-weight: 400;
+      padding-inline: 12px;
+      padding-block: 8px;
+      border-radius: var(--radius-card);
+      transition: color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out);
+      white-space: nowrap;
     }
 
-    nav a:hover, nav a:focus-visible {
-      color: var(--fg-default);
+    nav a:hover {
+      color: var(--color-ink);
+      background-color: var(--color-paper-2);
     }
 
-    nav a.active {
-      color: var(--brand-primary);
-      border-block-end-color: var(--brand-primary);
+    nav a:active {
+      background-color: var(--color-paper-3);
+    }
+
+    .btn-theme-toggle {
+      background-color: var(--color-paper-2);
+      border: var(--rule-hair) solid var(--color-rule-2);
+      border-radius: var(--radius-pill);
+      padding-inline: 12px;
+      padding-block: 8px;
+      font-size: 13px;
+      font-family: var(--font-sans);
+      color: var(--color-ink);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      transition: border-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out);
+    }
+
+    .btn-theme-toggle:hover {
+      border-color: var(--color-accent);
+      color: var(--color-accent);
+    }
+
+    .btn-theme-toggle:active {
+      background-color: var(--color-paper-3);
     }
 
     main {
-      max-inline-size: 1100px;
+      max-inline-size: 1200px;
       margin-inline: auto;
-      padding-inline: 20px;
+      padding-inline: 24px;
       padding-block-end: 80px;
+    }
+
+    .hero-section {
+      margin-block-start: 40px;
+      padding-block-end: 32px;
+      border-block-end: var(--rule-hair) solid var(--color-rule);
+    }
+
+    .meta-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-block-start: 20px;
     }
 
     section {
@@ -113,624 +324,587 @@
     }
 
     h1 {
-      font-size: 28px;
-      margin-block: 16px 8px;
-      line-height: 1.3;
+      font-family: var(--font-display);
+      font-size: 36px;
+      font-weight: 700;
+      background: var(--gemini-grad);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      letter-spacing: var(--tracking-display);
+      line-height: 1.2;
+      margin-block-end: 16px;
+      text-wrap: balance;
+      overflow-wrap: break-word;
+      min-inline-size: 0;
+    }
+
+    .hero-lead {
+      font-size: 17px;
+      color: var(--color-ink-2);
+      max-inline-size: 780px;
+      line-height: 1.7;
     }
 
     h2 {
-      font-size: 21px;
-      margin-block: 0 16px;
-      border-inline-start: 4px solid var(--brand-primary);
-      padding-inline-start: 12px;
+      font-family: var(--font-display);
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: var(--tracking-display);
+      line-height: 1.25;
+      margin-block-end: 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-wrap: balance;
+      overflow-wrap: break-word;
+      min-inline-size: 0;
     }
 
-    h3 {
-      font-size: 17px;
-      margin-block: 20px 10px;
+    .sec-index {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+      padding-inline: 8px;
+      padding-block: 4px;
+      border: var(--rule-hair) solid var(--color-rule-2);
+      border-radius: var(--radius-card);
+      background-color: var(--color-paper-2);
     }
 
-    p {
-      margin-block: 10px;
+    .sec-intro {
+      color: var(--color-ink-2);
+      margin-block-end: 16px;
     }
 
-    .sub-title {
-      color: var(--fg-muted);
-      font-size: 15px;
-      margin-block-start: 0;
+    . {
+      position: relative;
+      background-color: var(--color-paper-2);
+      color: var(--color-ink);
+      border: 0;
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-card);
+      padding: 24px;
+      margin-block: 20px;
     }
 
-    /* 优化复杂布局互动与 INP 渲染隔离 */
     .contain-panel {
       content-visibility: auto;
-      contain-intrinsic-size: auto 600px;
+      contain-intrinsic-size: auto 640px;
     }
 
-    @supports not (content-visibility: auto) {
-      .contain-panel {
-        contain: layout style paint;
-      }
-    }
-
-    .card {
-      background-color: var(--card-bg);
-      border: 1px solid var(--line-subtle);
-      border-radius: 12px;
-      padding-inline: 20px;
-      padding-block: 18px;
+    .callout {
+      border: var(--rule-hair) solid var(--sig-warn);
+      background-color: var(--sig-warn-bg);
+      color: var(--color-ink);
+      border-radius: var(--radius-input);
+      padding: 16px 20px;
       margin-block: 16px;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+      font-size: 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
     }
 
-    .tip-box {
-      border-inline-start: 4px solid var(--accent-ok);
-      background-color: var(--accent-ok-soft);
-      border-radius: 0 8px 8px 0;
-      padding-inline: 16px;
-      padding-block: 12px;
-      margin-block: 14px;
-      font-size: 14.5px;
-    }
-
-    .warn-box {
-      border-inline-start: 4px solid var(--accent-warn);
-      background-color: var(--accent-warn-soft);
-      border-radius: 0 8px 8px 0;
-      padding-inline: 16px;
-      padding-block: 12px;
-      margin-block: 14px;
-      font-size: 14.5px;
-    }
-
-    pre[role="region"] {
-      font-family: var(--font-mono);
-      background-color: var(--code-bg);
-      border: 1px solid var(--line-subtle);
-      border-radius: 8px;
-      padding-inline: 16px;
-      padding-block: 14px;
-      overflow-x: auto;
-      font-size: 13.5px;
-      line-height: 1.6;
+    .callout-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
     }
 
     code {
       font-family: var(--font-mono);
-      background-color: var(--code-bg);
-      padding-inline: 5px;
+      background-color: var(--color-code-bg);
+      padding-inline: 8px;
       padding-block: 2px;
-      border-radius: 4px;
-      font-size: 13.5px;
+      border-radius: var(--radius-card);
+      font-size: 13px;
+      color: var(--color-accent);
+      border: var(--rule-hair) solid var(--color-rule);
     }
 
+    pre {
+      font-family: var(--font-mono);
+      background-color: var(--color-code-bg);
+      color: var(--color-ink);
+      border: var(--rule-hair) solid var(--color-rule);
+      border-radius: var(--radius-card);
+      padding: 16px;
+      overflow-x: auto;
+      font-size: 13px;
+      line-height: 1.75;
+      margin-block: 12px;
+    }
+
+    pre code {
+      background: transparent;
+      border: 0;
+      padding: 0;
+      color: var(--color-ink);
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      margin-block-end: 16px;
+    }
     .btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      background-color: var(--card-bg);
-      border: 1.5px solid var(--line-subtle);
-      border-radius: 8px;
-      padding-inline: 16px;
+      gap: 8px;
+      min-block-size: 42px;
+      background-color: var(--color-paper-2);
+      backdrop-filter: var(--glass-blur);
+      -webkit-backdrop-filter: var(--glass-blur);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-pill);
+      padding-inline: 18px;
       padding-block: 8px;
-      font-size: 14px;
+      font-size: 14.5px;
       font-weight: 500;
-      color: var(--fg-default);
+      color: var(--color-ink);
       cursor: pointer;
-      transition: all 0.15s ease;
+      box-shadow: var(--shadow-btn);
+      transition: transform var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out);
+      font-family: var(--font-sans);
     }
 
-    .btn:hover, .btn:focus-visible {
-      border-color: var(--brand-primary);
-      color: var(--brand-primary);
-      outline: 2px solid transparent;
+    .btn:hover:not(:disabled) {
+      border-color: var(--color-accent);
+      color: var(--color-accent);
+      background-color: var(--color-paper-3);
+      transform: translateY(-1px);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.98);
     }
 
     .btn-primary {
-      background-color: var(--brand-primary);
-      border-color: var(--brand-primary);
-      color: #ffffff;
+      background-image: var(--gemini-grad);
+      background-color: var(--color-accent);
+      border: 1px solid transparent;
+      color: var(--color-accent-ink);
+      font-weight: 600;
+      box-shadow: var(--shadow-btn-primary);
     }
 
-    .btn-primary:hover, .btn-primary:focus-visible {
-      opacity: 0.9;
-      color: #ffffff;
+    .btn-primary:hover:not(:disabled) {
+      background-image: var(--gemini-grad-hover);
+      border-color: transparent;
+      color: var(--color-accent-ink);
+      transform: translateY(-1px);
     }
 
-    .btn-warn {
-      background-color: var(--accent-warn);
-      border-color: var(--accent-warn);
-      color: #ffffff;
+    .btn-primary:active:not(:disabled) {
+      transform: scale(0.98);
     }
 
-    /* 32 Banks 视觉画布排布 */
-    .bank-grid-container {
+    .pad-meta {
+      font-size: 14px;
+      color: var(--color-muted);
+    }
+
+    .bank-grid-32 {
       display: grid;
       grid-template-columns: repeat(16, minmax(0, 1fr));
-      gap: 6px;
+      gap: 4px;
       margin-block: 16px;
     }
 
     @media (max-width: 768px) {
-      .bank-grid-container {
+      .bank-grid-32 {
         grid-template-columns: repeat(8, minmax(0, 1fr));
       }
     }
 
-    .bank-col {
-      background-color: var(--code-bg);
-      border: 1px solid var(--line-subtle);
-      border-radius: 6px;
-      padding-inline: 4px;
-      padding-block: 6px;
+    .bank-slot {
+      border: var(--rule-hair) solid var(--color-rule);
+      border-radius: var(--radius-card);
+      padding: 8px 4px;
+      background-color: var(--color-paper);
+      color: var(--color-ink-2);
       text-align: center;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
+    }
+
+    .bank-slot.conflict {
+      background-color: var(--sig-warn-bg);
+      border-color: var(--sig-warn);
+      color: var(--sig-warn);
+      font-weight: 700;
+    }
+
+    .bank-slot.safe {
+      background-color: var(--color-accent-bg);
+      border-color: var(--color-accent);
+      color: var(--color-accent);
+      font-weight: 700;
+    }
+
+    .stage-desc {
+      background-color: var(--glass-well);
+      color: var(--color-ink-2);
+      border: var(--rule-hair) solid var(--color-rule);
+      border-radius: var(--radius-input);
+      padding: 16px 20px;
+      min-block-size: 64px;
+      margin-block-start: 16px;
+      font-size: 15px;
+      line-height: 1.7;
+    }
+
+    .math-theorem {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--color-accent);
+      margin-block-end: 12px;
+    }
+
+    .qa-list {
       display: flex;
       flex-direction: column;
-      gap: 4px;
-      transition: transform 0.15s, border-color 0.15s, background-color 0.15s;
-    }
-
-    .bank-col.conflict {
-      border-color: var(--accent-warn);
-      background-color: var(--accent-warn-soft);
-      transform: scale(1.02);
-    }
-
-    .bank-col.success {
-      border-color: var(--accent-ok);
-      background-color: var(--accent-ok-soft);
-    }
-
-    .bank-header {
-      font-size: 11px;
-      font-weight: 600;
-      font-family: var(--font-mono);
-      color: var(--fg-muted);
-      border-block-end: 1px dashed var(--line-subtle);
-      padding-block-end: 2px;
-    }
-
-    .bank-cell {
-      min-block-size: 26px;
-      border-radius: 4px;
-      background-color: var(--card-bg);
-      border: 1px solid var(--line-subtle);
-      font-size: 10px;
-      font-family: var(--font-mono);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: background-color 0.15s, color 0.15s;
-    }
-
-    .bank-cell.active-hit {
-      background-color: var(--brand-primary);
-      color: #ffffff;
-      font-weight: bold;
-    }
-
-    .bank-cell.active-conflict {
-      background-color: var(--accent-warn);
-      color: #ffffff;
-      font-weight: bold;
-      animation: pulse-shake 0.3s ease;
-    }
-
-    @keyframes pulse-shake {
-      0%, 100% { transform: translateX(0); }
-      25% { transform: translateX(-2px); }
-      75% { transform: translateX(2px); }
-    }
-
-    /* 状态统计看板 */
-    .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
       gap: 12px;
-      margin-block: 16px;
     }
 
-    .stat-card {
-      background-color: var(--code-bg);
-      border: 1px solid var(--line-subtle);
-      border-radius: 8px;
-      padding-inline: 14px;
-      padding-block: 10px;
-      text-align: center;
+    .qa-btn {
+      justify-content: flex-start;
+      text-align: left;
+      border-radius: var(--radius-input);
+      padding: 12px 16px;
+      white-space: normal;
+      line-height: 1.5;
     }
 
-    .stat-title {
-      font-size: 12px;
-      color: var(--fg-muted);
-    }
-
-    .stat-value {
-      font-size: 22px;
-      font-weight: 700;
-      font-family: var(--font-mono);
-      margin-block-start: 2px;
-    }
-
-    /* 原生 Dialog 模态层样式 */
-    dialog {
-      border: 1px solid var(--line-subtle);
-      border-radius: 12px;
-      background-color: var(--card-bg);
-      color: var(--fg-default);
-      padding-inline: 24px;
-      padding-block: 20px;
-      max-inline-size: min(90vw, 600px);
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+    dialog.modal-sheet {
+      border: 1px solid var(--glass-border);
+      backdrop-filter: var(--glass-blur);
+      -webkit-backdrop-filter: var(--glass-blur);
+      box-shadow: var(--shadow-glass);
+      border-radius: var(--radius-card);
+      background-color: var(--color-paper-2);
+      color: var(--color-ink);
+      padding: 24px;
+      max-inline-size: 640px;
+      inline-size: 90%;
+      margin: auto;
     }
 
     dialog::backdrop {
-      background-color: rgba(0, 0, 0, 0.5);
-      backdrop-filter: blur(3px);
+      background-color: var(--color-backdrop);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
     }
 
-    dialog h2 {
-      margin-block-start: 0;
-    }
-
-    .dialog-actions {
+    dialog .dialog-header {
       display: flex;
-      justify-content: flex-end;
-      gap: 10px;
-      margin-block-start: 20px;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-block-end: 16px;
+      padding-block-end: 12px;
+      border-block-end: var(--rule-hair) solid var(--color-rule);
+    }
+
+    dialog .dialog-title {
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--color-accent);
+    }
+
+    dialog .dialog-close {
+      background-color: transparent;
+      border: var(--rule-hair) solid var(--color-rule-2);
+      border-radius: var(--radius-card);
+      color: var(--color-ink-2);
+      font-size: 14px;
+      padding-inline: 12px;
+      padding-block: 4px;
+      cursor: pointer;
+    }
+
+    dialog .dialog-close:hover {
+      border-color: var(--color-accent);
+      color: var(--color-accent);
+    }
+
+    .dialog-content {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      color: var(--color-ink-2);
+      line-height: 1.7;
+    }
+
+    footer {
+      border-block-start: var(--rule-hair) solid var(--color-rule);
+      padding-block: 32px;
+      margin-block-start: 64px;
+      color: var(--color-muted);
+      font-size: 13px;
+    }
+
+    .footer-inner {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.001ms !important;
+        animation-duration: 0.001ms !important;
+      }
     }
   </style>
 </head>
 <body>
 
-  <header>
-    <nav aria-label="页面核心段落导航">
-      <a href="#intro" class="active">导读总览</a>
-      <a href="#bank-mechanism">32 Bank 硬件机理</a>
-      <a href="#simulator">Padding 消除模拟器</a>
-      <a href="#math-proof">同余数学证明</a>
-      <a href="#code-inspect">源码与工程落地</a>
+<header>
+  <div class="nav-inner">
+    <div class="brand-cluster">
+      <span class="tag-badge tag-live">V5 共享内存补齐</span>
+      <span class="brand-sep" aria-hidden="true"></span>
+      <span>GPU 算子架构实验室</span>
+    </div>
+    <nav id="topNav" aria-label="章节导航">
+      <a href="#s0">32-Bank 原理</a>
+      <a href="#s1">冲突碰撞台</a>
+      <a href="#s2">补齐代码</a>
+      <a href="#s3">互质数论</a>
+      <a href="#s4">架构自检</a>
     </nav>
-  </header>
+    <button class="btn-theme-toggle" id="themeToggle" type="button" title="切换 Gemini 浅色 / 深色液态玻璃主题">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M8 2a6 6 0 0 1 0 12V2z" fill="currentColor"/>
+      </svg>
+      <span id="themeLabel">浅色</span>
+    </button>
+  </div>
+</header>
 
-  <main>
-    <section id="intro">
-      <h1>Shared Memory Bank Conflict 消除：Padding 补齐优化</h1>
-      <p class="sub-title">CUDA GEMM 算子性能优化 · V5 共享内存物理布局与 Bank Conflict 消除教程</p>
+<main>
+  <section class="hero-section">
+    <h1>V5 共享内存补齐：多留 1 个空位，32 人取餐再也不撞车！</h1>
+    <p class="hero-lead">
+      公共桌（共享内存）其实是 <strong>32 个独立的取餐窗口（叫做 32 个存储体 Bank 0～31）</strong>。如果每行刚好摆 32 份菜，竖着取同一列菜的 32 个工人就会全挤在 0 号窗口排长队！V5 的巧招是：<strong>每行末尾故意多留 1 个空位（补齐 Padding = 1，行宽变 33）</strong>，下一行自然错开 1 个窗口，32 人一人一个窗口同时取完！
+    </p>
+    <div class="meta-strip">
+      <span class="tag-badge tag-live">每行多留 1 空位</span>
+      <span class="tag-badge tag-a">32 个取餐窗口</span>
+      <span class="tag-badge tag-warn">告别 32 人排长队</span>
+    </div>
+  </section>
 
-      <div class="card">
-        <h3>💡 为什么会有 Bank Conflict？它导致了什么灾难？</h3>
-        <p>
-          在上一版（V4 向量化访存）中，我们将显存到片上的搬运速度推到了极致。然而，当数据整整齐齐地码在共享内存（Shared Memory）里后，<strong>取料排队（Bank Conflict）的瓶颈浮出水面</strong>。
-        </p>
-        <p>
-          GPU 的共享内存被物理划分为 <strong>32 个独立的 Bank（存储体，编号 0~31）</strong>，每个 Bank 每个时钟周期只能并行处理 1 次 32 位访问。
-          如果一个 Warp（线程束）内的多个线程同时去读<strong>同一个 Bank 内部的不同数据行</strong>，硬件无法同时给出数据，只能<strong>被迫串行化排队轮流读取</strong>！
-          这被称为 <strong>Bank Conflict（存储体冲突）</strong>，它直接使共享内存的有效读取带宽断崖式下跌 50%~75%！
-        </p>
-        <p>
-          <strong>解决思路（Padding 补齐）</strong>：我们绝不动矩阵本身的数学数值，仅仅在共享内存二维数组声明时，在<strong>每一行物理末尾垫上 1 个空的 float 元素（行距由 16 垫到 17）</strong>，利用数论互质错位，将同一 Bank 上的碰撞彻底散列拆开，实现 <strong>0 Bank Conflict</strong>！
-        </p>
-        <button type="button" class="btn" id="btnOpenDeepModal">
-          🔍 查看 Bank Conflict 深度硬件分流原理解析
+  <!-- Section 0: 原理 -->
+  <section id="s0">
+    <h2><span class="sec-index">01</span><span>为什么公共桌上会出现“32 个人挤同一个窗口”？</span></h2>
+    <div class="callout">
+      <strong>什么是“存储体冲突（Bank Conflict）”？</strong>
+      <p>共享内存被硬件切成了 <strong>32 个独立的小窗口（Bank 0 到 Bank 31）</strong>，每个窗口宽 4 字节（正好放 1 个浮点数）。数据按顺序轮流放进窗口：第 0 个放 0 号窗、第 1 个放 1 号窗……第 31 个放 31 号窗，<strong>第 32 个又绕回 0 号窗</strong>！</p>
+      <ul class="callout-list">
+        <li><strong>理想情况（各自一个窗）</strong>：32 人小队去拿菜，如果每人拿的菜在不同窗口，1 个节拍同时拿完！</li>
+        <li><strong>堵车灾难（全挤 0 号窗）</strong>：如果这 32 个人要拿同一窗口里<strong>不同盘子的菜</strong>，窗口一次只能递 1 盘，大家被迫排成 32 人的长队，慢了整整 32 倍！</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- Section 1: 冲突碰撞台 -->
+  <section id="s1">
+    <h2><span class="sec-index">02</span><span>32 个取餐窗口实时排队碰撞台</span></h2>
+    <p class="sec-intro">点击下方按钮切换“每行 32 格（没留空位）”和“每行 33 格（多留 1 个空位）”，看看 32 个工人竖着取同一列数据时，窗口到底有没有堵车。</p>
+
+    <div class="v-panel contain-panel">
+      <div class="btn-row">
+        <button class="btn btn-primary" id="btnTogglePad" type="button">当前状态：未补齐 (Pad = 0，冲突严重)</button>
+        <span class="pad-meta" id="padDesc">行宽 = 32 float（整除 32）</span>
+      </div>
+
+      <div class="bank-grid-32" id="bankGrid"></div>
+
+      <div class="stage-desc" id="conflictReport" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- Section 2: Padding 补齐原理 -->
+  <section id="s2">
+    <h2><span class="sec-index">03</span><span>魔法就在一个“+ 1”：代码只需要改 2 个字符</span></h2>
+    <div class="v-panel">
+      <pre><code>// 没留空位：每行 32 格，竖着拿第 c 列时全落在 (r * 32 + c) % 32 == c 号窗，32 人全撞车！
+__shared__ float sa[64][32];
+
+// 每行多留 1 个空位：行宽变 33，竖着拿时落在 (r * 33 + c) % 32 == (r + c) % 32，每人错开 1 格！
+__shared__ float sa[64][32 + 1];</code></pre>
+      <p class="sec-intro" style="margin-block-start: 12px; margin-block-end: 0;">
+        <strong>划不划算？</strong> 整个车间只多花了 <code>64 × 1 × 4 = 256</code> 字节（几十个小数的零头空间），就把 32 人的长队彻底拆散成 1 拍同时拿完！
+      </p>
+    </div>
+  </section>
+
+  <!-- Section 3: 互质数论 -->
+  <section id="s3">
+    <h2><span class="sec-index">04</span><span>小学数学就能懂：为什么 +1 行，+2 却不行？</span></h2>
+    <div class="v-panel">
+      <div class="math-theorem">行宽和 32 没有公约数（互质），32 步刚好逛遍所有 32 个窗口</div>
+      <p class="sec-intro" style="margin-block-end: 0;">
+        想象一个 32 格的钟表盘：如果每次跳 <strong>32 格</strong>（行宽 32），跳 32 次每次都停在原地（12 点位置），全撞在一起；如果每次跳 <strong>33 格</strong>（相当于顺时针多走 1 格），连续跳 32 次，就会依次踩过 0、1、2、…、31 号全部 32 个窗口，一个都不重复！
+      </p>
+    </div>
+  </section>
+
+  <!-- Section 4: 架构自检 -->
+  <section id="s4">
+    <h2><span class="sec-index">05</span><span>小测验：检验你真的读懂了吗</span></h2>
+    <div class="v-panel">
+      <div class="qa-list">
+        <button class="btn qa-btn" id="btnQa1" type="button">
+          问答 1：如果 32 个工人同时拿同一个窗口里的“同一盘菜（同一个地址）”，会堵车吗？
+        </button>
+        <button class="btn qa-btn" id="btnQa2" type="button">
+          问答 2：补齐长度选 1（变成 33）还是选 2（变成 34）？选 2 会发生什么？
         </button>
       </div>
-    </section>
+    </div>
+  </section>
 
-    <section id="bank-mechanism">
-      <h2>1. 32 个 Bank 与地址映射的物理规则</h2>
-      <div class="card">
-        <p>
-          共享内存采用<strong>按字（Word，4 字节 float）循环交错分体存储</strong>。物理地址映射公式极其确定：
-        </p>
-        <pre role="region" aria-label="Bank 地址映射公式" tabindex="0"><code>// 第 idx 个 float 元素对应的 Bank 编号：
-int bank_id = idx % 32;
-
-// 第 idx 个 float 元素在对应 Bank 内部的物理垂直层级（Layer / Row）：
-int layer = idx / 32;</code></pre>
-        <div class="tip-box">
-          <strong>重要判据</strong>：
-          <ul>
-            <li><strong>完全无冲突（Ideal）</strong>：Warp 内 32 个线程恰好访问 32 个不同的 Bank（单周期瞬时并行完成）。</li>
-            <li><strong>广播机制（Broadcast）</strong>：多个线程访问<strong>同一个 Bank 的同一个地址（Layer 相同）</strong>，硬件单次读取直接广播派发，<strong>不产生冲突</strong>！</li>
-            <li><strong>Bank Conflict 冲突</strong>：多个线程访问<strong>同一个 Bank 的不同地址（Layer 不同）</strong>，硬件被迫串行排队。2 个线程冲突称为 2-way conflict（耗时翻倍），4 个线程冲突称为 4-way conflict（耗时 4 倍）！</li>
-          </ul>
-        </div>
-      </div>
-    </section>
-
-    <!-- 交互模拟器模块：启用 content-visibility 保护复杂布局重排性能 -->
-    <section id="simulator" class="contain-panel">
-      <h2>2. Bank Conflict 动态实时检测与 Padding 消除模拟器</h2>
-      <p>点击切换 <code>Pad = 0</code>（无补齐）与 <code>Pad = 1</code>（物理补齐），观察线程访问在 32 个 Bank 上的落点分布与冲突消除：</p>
-
-      <div class="card">
-        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-block-end:16px;">
-          <button type="button" class="btn btn-warn" id="btnPad0">
-            ❌ Pad = 0（无补齐：引发冲突）
-          </button>
-          <button type="button" class="btn btn-primary" id="btnPad1">
-            ✨ Pad = 1（补齐 1 位：彻底消除）
-          </button>
-          <div style="border-inline-start:1px solid var(--line-subtle);block-size:24px;margin-inline:4px;"></div>
-          <button type="button" class="btn" id="btnStep">单步演进读取步长 k</button>
-          <button type="button" class="btn" id="btnReset">重置状态</button>
-        </div>
-
-        <!-- 实时监控看板 -->
-        <div class="stats-grid">
-          <div class="stat-card">
-            <div class="stat-title">当前共享数组行跨度 (Stride)</div>
-            <div class="stat-value" id="dispStride" style="color:var(--brand-primary);">16 个 float</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-title">当前步长 k 读 A 冲突等级</div>
-            <div class="stat-value" id="dispConflictStatus" style="color:var(--accent-warn);">4-way Conflict!</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-title">有效内存访问轮次 (Transactions)</div>
-            <div class="stat-value" id="dispTransactions" style="color:var(--accent-warn);">4 次串行</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-title">共享内存读取有效带宽</div>
-            <div class="stat-value" id="dispBandwidth" style="color:var(--accent-warn);">25% (严重降速)</div>
-          </div>
-        </div>
-
-        <figure style="margin:0;">
-          <figcaption style="font-weight:600;font-size:13.5px;color:var(--fg-muted);margin-block-end:8px;">
-            GPU 片上 32 个物理 Bank 状态矩阵（高亮展示当前 8 个行向代表线程的寻址碰撞）
-          </figcaption>
-          <!-- 32 个 Bank 的可视化网格 -->
-          <div class="bank-grid-container" id="bankGrid"></div>
-        </figure>
-
-        <div id="simLog" class="warn-box" style="margin-block-start:16px;">
-          正在分析当前访问...
-        </div>
-      </div>
-    </section>
-
-    <section id="math-proof">
-      <h2>3. 为什么垫 1 个空位就能化解冲突？（数论互质证明）</h2>
-      <div class="card">
-        <p>在 $4 \times 8$ 线程排布下，同一列的 4 个线程在固定列 $k$ 时，分别读取 $A$ 矩阵的不同行：第 0 行、第 4 行、第 8 行、第 12 行。</p>
-        
-        <h3>当未补齐时（<code>Pad = 0</code>，行距 $S = 16$）：</h3>
-        <p>各线程所访问的扁平元素下标为 $\text{idx} = r \times 16 + k$。求模 32 的 Bank 编号：</p>
-        <pre role="region" aria-label="Pad=0 模运算公式" tabindex="0"><code>线程 0 (r = 0):  ( 0 × 16 + k) % 32 = k % 32
-线程 8 (r = 4):  ( 4 × 16 + k) % 32 = (64 + k) % 32 = k % 32  <-- 碰撞！
-线程 16 (r = 8): ( 8 × 16 + k) % 32 = (128 + k) % 32 = k % 32 <-- 碰撞！
-线程 24 (r = 12):(12 × 16 + k) % 32 = (192 + k) % 32 = k % 32 <-- 碰撞！</code></pre>
-        <p>
-          因为行步长 16 与 Bank 总数 32 的最大公约数 $\gcd(16, 32) = 16 \ne 1$。
-          由于 $4 \times 16 = 64$ 恰好是 32 的倍数，<strong>整整 4 个线程的访问地址全部落入同一个 Bank</strong>，形成极其恶劣的 <strong>4-way Bank Conflict</strong>！
-        </p>
-
-        <h3>当引入物理补齐后（<code>Pad = 1</code>，行距 $S = 17$）：</h3>
-        <p>行距由 16 改为 17，重新计算模 32 的 Bank 编号：</p>
-        <pre role="region" aria-label="Pad=1 模运算公式" tabindex="0"><code>线程 0 (r = 0):  ( 0 × 17 + k) % 32 = k % 32
-线程 8 (r = 4):  ( 4 × 17 + k) % 32 = (68 + k) % 32 = (k + 4) % 32   <-- 错开 4 个 Bank！
-线程 16 (r = 8): ( 8 × 17 + k) % 32 = (136 + k) % 32 = (k + 8) % 32  <-- 错开 8 个 Bank！
-线程 24 (r = 12):(12 × 17 + k) % 32 = (204 + k) % 32 = (k + 12) % 32 <-- 错开 12 个 Bank！</code></pre>
-        <div class="tip-box">
-          <strong>数论原理</strong>：
-          因为 $\gcd(17, 32) = 1$（17 与 32 互质！），在模 32 环上，步长 17 生成完整的完全剩余系。
-          每换一行，起始 Bank 自动平移 17 格（相当于向右错开 17 个 Bank）。原本垂直撞车的线程被完美散列到彼此不同的 Bank 上，<strong>冲突彻底归零</strong>！
-        </div>
-      </div>
-    </section>
-
-    <section id="code-inspect">
-      <h2>4. 源码实现对比与工程代价核算</h2>
-      <div class="card">
-        <h3>代码极简改动（一行声明的魔力）：</h3>
-        <pre role="region" aria-label="CUDA 共享内存声明代码" tabindex="0"><code>// 模板参数 Pad: 0 表示无补齐，1 表示补齐 1 位
-// sa 声明时：每行物理元素数从 BK 变为 BK + Pad (16 -> 17)
-__shared__ float sa[Stages][BM][BK + Pad];
-
-// sb 声明时：每行物理元素数从 BN 变为 BN + Pad (64 -> 65)
-__shared__ float sb[Stages][BK][BN + Pad];</code></pre>
-        <p>
-          在实际计算取数时，依然只读取 $k \in [0, 15]$ 的有效数据。由于 C++ 数组下标 <code>sa[r][k]</code> 由编译器基于声明行距（17）自动计算地址，<strong>空位从始至终不会参与任何乘加运算，不改变任何数学计算结果</strong>。
-        </p>
-
-        <h3>额外显存与共享内存代价核算：</h3>
-        <ul>
-          <li><strong>共享内存容量开销</strong>：$sa$ 单阶段多占 $64 \times 1 = 64$ 个 float（256 字节），$sb$ 多占 $16 \times 1 = 16$ 个 float（64 字节），总共仅多消耗 320 字节（仅占 SM 总共享内存容量的不到 0.5%）！</li>
-          <li><strong>性能收益</strong>：以 320 字节几乎可以忽略不计的微小代价，将共享内存读取流水线速度提升高达 2~3 倍！</li>
-        </ul>
-      </div>
-    </section>
-  </main>
-
-  <!-- 原生模态对话框：遵循 modern-web-guidance 之 dialog 规范 -->
-  <dialog id="deepModal" aria-labelledby="modalTitle">
-    <h2 id="modalTitle">Bank Conflict 硬件深层架构解析</h2>
-    <p>
-      NVIDIA GPU 的每个 SM（Streaming Multiprocessor）包含 32 个独立的 Shared Memory Bank。
-      每个 Bank 的内部数据总线宽度为 32-bit（4 字节）。
-    </p>
-    <ul>
-      <li><strong>同 Bank 同地址</strong>：触发硬件总线广播（Broadcast），单周期分发给全 Warp，效率最高；</li>
-      <li><strong>同 Bank 异地址</strong>：触发仲裁器排队，每个冲突周期只能读取一个地址，造成 N 拍串行延迟；</li>
-      <li><strong>转置存储与 Padding 的区别</strong>：转置存储主要用于改变逻辑遍历方向以配合 float4，而 Padding 是从物理存储步长层面打破周期同余。</li>
-    </ul>
-    <form method="dialog" class="dialog-actions">
-      <button type="submit" class="btn btn-primary">我已充分理解</button>
-    </form>
+  <dialog class="modal-sheet" id="qaModal">
+    <div class="dialog-header">
+      <div class="dialog-title" id="qaModalTitle">深度解析</div>
+      <button class="dialog-close" id="qaModalClose" type="button" aria-label="关闭弹窗">关闭</button>
+    </div>
+    <div class="dialog-content" id="qaModalBody"></div>
   </dialog>
 
   <footer>
-    <div style="max-inline-size:1100px;margin-inline:auto;padding-inline:20px;padding-block:24px;border-block-start:1px solid var(--line-subtle);font-size:13px;color:var(--fg-muted);text-align:center;">
-      MLSys Learning Lab · CUDA GEMM Performance Engineering Series
+    <div class="footer-inner">
+      <span>MLSys Learning Lab (GPU Kernel Optimization Series V5)</span>
+      <span>Gemini 液态玻璃风格</span>
     </div>
   </footer>
+</main>
 
-  <script>
-    // 状态管理
-    let currentPad = 0; // 0: 无补齐, 1: 补齐 1 位
-    let stepK = 0;
+<script>
+"use strict";
 
-    // DOM 元素
-    const btnPad0 = document.getElementById('btnPad0');
-    const btnPad1 = document.getElementById('btnPad1');
-    const btnStep = document.getElementById('btnStep');
-    const btnReset = document.getElementById('btnReset');
-    const bankGrid = document.getElementById('bankGrid');
-    const dispStride = document.getElementById('dispStride');
-    const dispConflictStatus = document.getElementById('dispConflictStatus');
-    const dispTransactions = document.getElementById('dispTransactions');
-    const dispBandwidth = document.getElementById('dispBandwidth');
-    const simLog = document.getElementById('simLog');
-    const deepModal = document.getElementById('deepModal');
-    const btnOpenDeepModal = document.getElementById('btnOpenDeepModal');
+/* ---------- 主题管理 (Gemini Light / Dark) ---------- */
+(function initTheme() {
+  const toggleBtn = document.getElementById("themeToggle");
+  const label = document.getElementById("themeLabel");
 
-    // 初始化 32 个 Bank 的 DOM 结构
-    function initBankGrid() {
-      bankGrid.innerHTML = '';
-      for (let i = 0; i < 32; i++) {
-        const col = document.createElement('div');
-        col.className = 'bank-col';
-        col.id = `bank-col-${i}`;
+  function getPreferredTheme() {
+    const saved = localStorage.getItem("gemm-gemini-glass-theme");
+    return saved === "dark" ? "dark" : "light";
+  }
 
-        const header = document.createElement('div');
-        header.className = 'bank-header';
-        header.textContent = `B${i}`;
-        col.appendChild(header);
+  function applyTheme(theme) {
+    document.documentElement.setAttribute("data-theme", theme);
+    localStorage.setItem("gemm-gemini-glass-theme", theme);
+    if (label) label.textContent = theme === "dark" ? "深色" : "浅色";
+  }
 
-        // 创建 4 层 layer 格子展示不同行深度的碰撞
-        for (let l = 0; l < 4; l++) {
-          const cell = document.createElement('div');
-          cell.className = 'bank-cell';
-          cell.id = `bank-${i}-layer-${l}`;
-          cell.textContent = '-';
-          col.appendChild(cell);
-        }
+  applyTheme(getPreferredTheme());
 
-        bankGrid.appendChild(col);
-      }
+  if (toggleBtn) {
+    toggleBtn.addEventListener("click", () => {
+      const cur = document.documentElement.getAttribute("data-theme") || "light";
+      applyTheme(cur === "light" ? "dark" : "light");
+    });
+  }
+})();
+
+/* ---------- §1 32-Bank 实时冲突演练 ---------- */
+(function initBankSimulation() {
+  const btn = document.getElementById("btnTogglePad");
+  const padDesc = document.getElementById("padDesc");
+  const grid = document.getElementById("bankGrid");
+  const report = document.getElementById("conflictReport");
+
+  let pad = 0;
+
+  function update() {
+    btn.textContent = pad === 0
+      ? "当前状态：未补齐 (Pad = 0，冲突严重)"
+      : "当前状态：已补齐 (Pad = 1，冲突清零)";
+    padDesc.textContent = pad === 0 ? "行宽 = 32 float（整除 32）" : "行宽 = 33 float（与 32 互质）";
+
+    grid.innerHTML = "";
+    const bankHits = Array(32).fill(0);
+
+    const stride = 32 + pad;
+    for (let r = 0; r < 32; r++) {
+      const bankId = (r * stride) % 32;
+      bankHits[bankId]++;
     }
 
-    // 更新模拟渲染
-    function updateSimulation() {
-      // 清理前态
-      document.querySelectorAll('.bank-col').forEach(el => {
-        el.classList.remove('conflict', 'success');
-      });
-      document.querySelectorAll('.bank-cell').forEach(el => {
-        el.className = 'bank-cell';
-        el.textContent = '-';
-      });
-
-      const stride = 16 + currentPad;
-      dispStride.textContent = `${stride} 个 float (${stride * 4} 字节)`;
-
-      // 在 4x8 线程排布下，我们追踪 lane 0, 8, 16, 24（即第 0 列的 4 个线程，分别负责行 0, 4, 8, 12）
-      const rows = [0, 4, 8, 12];
-      const bankAccessCounts = new Map(); // bank_id -> Array<{row, layer}>
-
-      rows.forEach(r => {
-        const flatIdx = r * stride + stepK;
-        const bankId = flatIdx % 32;
-        const layer = Math.floor(flatIdx / 32) % 4;
-
-        if (!bankAccessCounts.has(bankId)) {
-          bankAccessCounts.set(bankId, []);
-        }
-        bankAccessCounts.get(bankId).push({ row: r, layer: layer });
-      });
-
-      let hasConflict = false;
-      let maxConflict = 1;
-
-      bankAccessCounts.forEach((accesses, bId) => {
-        const colEl = document.getElementById(`bank-col-${bId}`);
-        if (accesses.length > 1) {
-          // 同一个 Bank 被多个线程访问
-          hasConflict = true;
-          maxConflict = Math.max(maxConflict, accesses.length);
-          colEl.classList.add('conflict');
-
-          accesses.forEach(acc => {
-            const cellEl = document.getElementById(`bank-${bId}-layer-${acc.layer}`);
-            if (cellEl) {
-              cellEl.classList.add('active-conflict');
-              cellEl.textContent = `r${acc.row}`;
-            }
-          });
-        } else {
-          // 无碰撞命中
-          colEl.classList.add('success');
-          const acc = accesses[0];
-          const cellEl = document.getElementById(`bank-${bId}-layer-${acc.layer}`);
-          if (cellEl) {
-            cellEl.classList.add('active-hit');
-            cellEl.textContent = `r${acc.row}`;
-          }
-        }
-      });
-
-      // 更新看板数据
-      if (hasConflict) {
-        dispConflictStatus.textContent = `${maxConflict}-way Conflict!`;
-        dispConflictStatus.style.color = 'var(--accent-warn)';
-        dispTransactions.textContent = `${maxConflict} 次串行排队`;
-        dispTransactions.style.color = 'var(--accent-warn)';
-        dispBandwidth.textContent = `${Math.round(100 / maxConflict)}% (严重受挫)`;
-        dispBandwidth.style.color = 'var(--accent-warn)';
-
-        simLog.className = 'warn-box';
-        simLog.innerHTML = `<strong>⚠️ 碰撞警告（Pad = 0）</strong>：当前 k = ${stepK}。线程负责的行（r=0, 4, 8, 12）在 stride=16 的乘积下同余，全部扎堆冲进 <code>Bank ${(0 * 16 + stepK) % 32}</code>！硬件总线发生 ${maxConflict} 重冲突，执行耗时直接翻 ${maxConflict} 倍！`;
-      } else {
-        dispConflictStatus.textContent = '0 Conflict (完全无冲突)';
-        dispConflictStatus.style.color = 'var(--accent-ok)';
-        dispTransactions.textContent = '1 次单拍完成';
-        dispTransactions.style.color = 'var(--accent-ok)';
-        dispBandwidth.textContent = '100% 满血吞吐';
-        dispBandwidth.style.color = 'var(--accent-ok)';
-
-        simLog.className = 'tip-box';
-        simLog.innerHTML = `<strong>✅ 完美散列（Pad = 1）</strong>：当前 k = ${stepK}。由于行距设定为 17，其与 32 互质。4 个线程的访问地址被错位分散到 Bank <code>${(0 * 17 + stepK) % 32}</code>, <code>${(4 * 17 + stepK) % 32}</code>, <code>${(8 * 17 + stepK) % 32}</code>, <code>${(12 * 17 + stepK) % 32}</code>，实现 100% 单周期并行提取！`;
-      }
+    for (let b = 0; b < 32; b++) {
+      const hits = bankHits[b];
+      const slot = document.createElement("div");
+      slot.className = "bank-slot" + (hits > 1 ? " conflict" : hits === 1 ? " safe" : "");
+      slot.innerHTML = `<div>B${b}</div><div style="font-size:11px; margin-block-start:4px;">${hits > 0 ? hits + " 命中" : "0"}</div>`;
+      grid.appendChild(slot);
     }
 
-    // 事件绑定（严格避免内联 HTML onclick，遵循 modern-web-guidance）
-    btnPad0.addEventListener('click', () => {
-      currentPad = 0;
-      btnPad0.className = 'btn btn-warn';
-      btnPad1.className = 'btn';
-      updateSimulation();
-    });
+    report.innerHTML = pad === 0
+      ? `<strong style="color:var(--sig-warn);">发生 32-way Bank Conflict：</strong><br>
+         32 个线程的读取请求全部命中 Bank 0，硬件被迫串行排队 32 次处理，共享内存访存延迟膨胀 32 倍。`
+      : `<strong style="color:var(--color-accent);">冲突完全消除（32 路并行）：</strong><br>
+         每行补齐 1 个 float 后行宽为 33（与 32 互质），32 个线程均匀散列到 32 个不同 Bank，单周期并行通过。`;
+  }
 
-    btnPad1.addEventListener('click', () => {
-      currentPad = 1;
-      btnPad0.className = 'btn';
-      btnPad1.className = 'btn btn-primary';
-      updateSimulation();
-    });
+  btn.addEventListener("click", () => {
+    pad = 1 - pad;
+    update();
+  });
 
-    btnStep.addEventListener('click', () => {
-      stepK = (stepK + 1) % 16;
-      updateSimulation();
-    });
+  update();
+})();
 
-    btnReset.addEventListener('click', () => {
-      stepK = 0;
-      currentPad = 0;
-      btnPad0.className = 'btn btn-warn';
-      btnPad1.className = 'btn';
-      updateSimulation();
-    });
+/* ---------- §4 答疑原生弹窗 ---------- */
+(function initQaModal() {
+  const modal = document.getElementById("qaModal");
+  const modalTitle = document.getElementById("qaModalTitle");
+  const modalBody = document.getElementById("qaModalBody");
+  const closeBtn = document.getElementById("qaModalClose");
 
-    // 模态弹窗控制
-    btnOpenDeepModal.addEventListener('click', () => {
-      deepModal.showModal();
-    });
+  const qaData = {
+    qa1: {
+      title: "问答 1：多个线程同时读取同一个 Bank 的“同一地址”会冲突吗？",
+      body: `
+        <p><strong>不会冲突，反而触发硬件广播（Broadcast）：</strong></p>
+        <p>Bank Conflict 的定义是多个线程访问同一个 Bank 的<strong>不同地址</strong>。若同一线程束内多个甚至全部 32 个线程读取同一个 Bank 的同一个地址，共享内存广播网络会在单周期把数据一次性广播给所有线程。</p>
+      `
+    },
+    qa2: {
+      title: "问答 2：补齐长度选 1 还是选 2？选 2 会发生什么？",
+      body: `
+        <p><strong>不能选偶数补齐：</strong></p>
+        <p>若选 Pad = 2，行距变为 34。由于 gcd(34, 32) = 2，余数周期缩短为 16，仍会产生 2-way Bank Conflict。只有当补齐后的行距与 32 互质（gcd = 1）时，才能彻底根除冲突。</p>
+      `
+    }
+  };
 
-    // 初始化运行
-    document.addEventListener('DOMContentLoaded', () => {
-      initBankGrid();
-      updateSimulation();
-    });
-  </script>
+  function openModal(k) {
+    const d = qaData[k];
+    modalTitle.textContent = d.title;
+    modalBody.innerHTML = d.body;
+    modal.showModal();
+  }
+
+  document.getElementById("btnQa1").addEventListener("click", () => openModal("qa1"));
+  document.getElementById("btnQa2").addEventListener("click", () => openModal("qa2"));
+  closeBtn.addEventListener("click", () => modal.close());
+  modal.addEventListener("click", e => { if (e.target === modal) modal.close(); });
+})();
+</script>
 </body>
 </html>

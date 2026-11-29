@@ -1,4 +1,6 @@
-# V4向量化访存：float4 优化
+# V4向量化访存
+
+> 💡 **交互式视觉教学辅助**：若想直观查看“标量 4×LDG.32 vs 向量 1×LDG.128 指令发射对比”、“16 字节物理内存对齐实时标尺”以及“边界不足时的安全回退降级机制”，可在浏览器中直接打开本目录下的自适应深浅色交互页：[vectorized-tutor.html](vectorized-tutor.html)（自适应深浅色主题，严格遵循 Google Modern Web Guidance 与 Anthropic Frontend-Design 规范）。
 
 > 💡 **学习定位**：对应开源教程 [AIInfraGuide 4.1 §7 向量化访存：float4 优化](https://caomaolufei.github.io/AIInfraGuide/guides/%E6%A8%A1%E5%9D%97%E4%BA%8C-cuda%E7%BC%96%E7%A8%8B%E4%B8%8E%E7%AE%97%E5%AD%90%E4%BC%98%E5%8C%96/41-cuda-gemm%E7%AE%97%E5%AD%90%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96/) 与本仓库中的 `gemm_4` 算子实现。
 
@@ -47,7 +49,7 @@ GPU 的内存总线与加载单元天然支持 **128-bit（16 字节）宽度的
 
 ## 理论与技术机制详解
 
-### 1. 指令数量对比推导
+### 1. 指令数对比
 
 设搬运总元素数为 $N_{\text{elements}}$，单精度浮点大小为 4 字节：
 $$\text{标量加载指令数} = N_{\text{elements}} \text{ 条 (发射 LDG.32)}$$
@@ -57,7 +59,7 @@ $$\text{指令压缩比} = \frac{N_{\text{elements}} / 4}{N_{\text{elements}}} =
 
 ---
 
-### 2. 为什么基地址对齐不等于任意位置都对齐？
+### 2. 对齐陷阱
 
 这是一个极易翻车的隐蔽工程陷阱：即便通过 `cudaMalloc` 申请的全局矩阵基地址是满足 128-bit（16 字节）对齐的，**也不代表矩阵里的任意行、任意元素都满足 16 字节对齐**！
 
@@ -79,7 +81,7 @@ $$\text{byte\_offset} \pmod{16} == 0 \iff (r \times K + c) \pmod 4 == 0$$
 
 ---
 
-### 3. 网站原文（AIInfraGuide §7）与本仓库工程实现的对照
+### 3. 原文与本库对照
 
 | 维度 | 网站原文实现（AIInfraGuide §7） | 本仓库实现（`gemm_4` / `gemm.cuh`） |
 | :--- | :--- | :--- |
@@ -94,7 +96,7 @@ $$\text{byte\_offset} \pmod{16} == 0 \iff (r \times K + c) \pmod 4 == 0$$
 
 在本地工程的通用模板 [`common/gemm.cuh`](../../common/gemm.cuh) 中，当 `Vector` 编译期开关开启时，装载与写回逻辑全面升级：
 
-### 1. 全局显存到共享内存的向量化装载（Load Tile）
+### 1. 向量化装载
 
 ```cpp
 // 当 Vector 模板参数为 true 时激活此分支
@@ -153,7 +155,7 @@ $$\text{byte\_offset} \pmod{16} == 0 \iff (r \times K + c) \pmod 4 == 0$$
 }
 ```
 
-### 2. 最终计算结果的向量化写回（Writeback）
+### 2. 向量化写回
 
 在写回全局内存阶段，每个线程负责 $4 \times 4$ 个输出。对每一行来说，正好也是 4 个连续的列元素：
 

@@ -49,6 +49,7 @@
 | [版本V6-双缓冲流水线](版本V6-双缓冲流水线/README.md) | 算完才取下一片 | ahead预取与两份共享区 | 两层缓冲时间线 |
 | [版本V7-异步拷贝流水线](版本V7-异步拷贝流水线/README.md) | 预取仍先经寄存器 | 4字节cp.async直接进共享 | 提交、等待、块交接 |
 | [版本V8-cuBLAS对照](版本V8-cuBLAS对照/README.md) | 可能共同犯布局错误 | cuBLAS独立路径对照 | 列主序解释与beta拆分 |
+| [专题11-SASS级优化与寄存器调度](专题11-SASS级优化与寄存器调度/README.md) | 为何C++到顶仍慢于cuBLAS | 剖析ptxas汇编、Bank与记分牌 | 64/72寄存器悬崖、`.reuse`、`&wr`/`&req` |
 
 ## 输入与状态
 
@@ -68,12 +69,22 @@
 
 演示只打印输入与输出；验证遍历本组多尺寸，对照64位浮点结果与语义约束。需要比较速度时再用`benchmark.py --family gemm --trials 5 --warmup 10 --iters 10`保留多轮数据。附加`--output`使用新文件名，不覆盖旧记录。
 
-## 卡住时查哪
+## 交互式教学网页
 
-- 对线程块分块（V1主题）还没建立直觉：打开零基础交互学习页[block-tiling-tutor.html](版本V1-线程块分块/block-tiling-tutor.html)（离线自包含，含分块动画、三套线程队形与原文代码逐段讲解）。
-- 对线程寄存器分块与外积复用（V2主题）还没建立直觉：打开零基础交互学习页[thread-tiling-tutor.html](版本V2-线程寄存器分块/thread-tiling-tutor.html)（离线自包含，含三级存储搬运流、内积 vs 外积动态模拟与寄存器预算计算器）。
-- 对共享内存 Bank Conflict 与 Padding 消除（V5主题）还没建立直觉：打开零基础交互学习页[bank-conflict-tutor.html](版本V5-共享内存补齐/bank-conflict-tutor.html)（严格遵循 Google Modern Web Guidance 现代 Web 规范构建，含 32 Bank 硬件矩阵实时碰撞与 Padding 散列模拟器）。
-- 对双缓冲与流水线编排（V6主题）还没建立直觉：打开零基础交互学习页[double-buffering-tutor.html](版本V6-双缓冲流水线/double-buffering-tutor.html)（采用 Figma 设计语言打造的高级视觉实验室，含乒乓缓冲区交替状态机与延迟隐藏甘特图）。
+本模块为 GEMM 从 V0 到 V8 的每一个版本均配套制作了**自适应深浅色主题、离线自包含的高级交互式微架构教学网页**，严格遵照 Google Modern Web Guidance 与 Anthropic Frontend-Design 规范：
+
+- **V0 朴素矩阵乘法**：[naive-gemm-tutor.html](版本V0-朴素矩阵乘法/naive-gemm-tutor.html)（2D 线程网格坐标定位、私有寄存器点积步进、全局显存重复读取几何级数灾难与边界保护）。
+- **V1 线程块分块**：[block-tiling-tutor.html](版本V1-线程块分块/block-tiling-tutor.html)（总仓 vs 货架协同哲学、分块动画、4 线程账本跟踪、三套队形与 Roofline 极限）。
+- **V2 线程寄存器分块**：[thread-tiling-tutor.html](版本V2-线程寄存器分块/thread-tiling-tutor.html)（三级存储搬运流、内积 vs 外积动态模拟、寄存器预算与 Occupancy 交互调节器）。
+- **V3 线程束分块**：[warp-tiling-tutor.html](版本V3-线程束分块/warp-tiling-tutor.html)（16×16 扁平网格 vs 8 Warp 层次化排布、4×8 线程对应 16×32 宏观覆盖、动态 tid 换算器）。
+- **V4 向量化访存**：[vectorized-tutor.html](版本V4-向量化访存/vectorized-tutor.html)（标量 4×LDG.32 vs 向量 1×LDG.128 指令对比、16 字节物理内存对齐标尺、边界安全降级）。
+- **V5 共享内存补齐**：[bank-conflict-tutor.html](版本V5-共享内存补齐/bank-conflict-tutor.html)（32 Bank 硬件矩阵实时碰撞与 Padding 错位散列模拟器、$\gcd(\text{stride}, 32)=1$ 数论证明）。
+- **V6 双缓冲流水线**：[double-buffering-tutor.html](版本V6-双缓冲流水线/double-buffering-tutor.html)（乒乓缓冲区交替状态机、计算与访存重叠甘特图、三段式流水线架构）。
+- **V7 异步拷贝流水线**：[async-copy-tutor.html](版本V7-异步拷贝流水线/async-copy-tutor.html)（物理数据通路对比、PTX 指令微架构解构、Commit/Wait 流水线、硬件零填充）。
+- **V8 cuBLAS 工业级对照**：[cublas-compare-tutor.html](版本V8-cuBLAS对照/cublas-compare-tutor.html)（行主序 vs 列主序内存眼镜切换、数学转置恒等式调用魔术、全版本算子性能进阶天梯）。
+- **专题 11 SASS 级优化与寄存器调度**：[sass-register-tutor.html](专题11-SASS级优化与寄存器调度/sass-register-tutor.html)（SM 65,536 寄存器悬崖模拟器、寄存器堆 4-Bank 冲突与 `.reuse` 缓存拆解、`sm_120` 真实 SASS `&wr`/`&req` 记分牌流水线）。
+
+## 卡住时查哪
 - 读不懂线程号、指针、显存和生命周期：[执行与内存](../common/执行与内存.md)。
 - 不知道多个小计怎么合并、为什么要广播后再同步：[规约原语](../common/规约原语.md)。
 - 不清楚样本误差与时间能说明什么：[实验入口](../tests/README.md)与[原始报告](../reports/README.md)。

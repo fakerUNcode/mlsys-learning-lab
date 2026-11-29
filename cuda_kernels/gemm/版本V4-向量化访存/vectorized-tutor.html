@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="V4 向量化访存（float4 优化）交互式教学演示：对比标量 LDG.32 与向量 LDG.128 发射效率，交互探测 16 字节物理地址对齐与边界回退。">
+  <title>V4 向量化访存 (float4 优化)：GPU 算子架构实验室</title>
+  <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/regular.css">
+  <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/medium.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+  <style>
+    /* Gemini Liquid Glass · Comfortable Reading System */
+    :root {
+      /* Gemini Light Palette */
+      --color-paper: #f6f8fd;
+      --color-paper-2: rgba(255, 255, 255, 0.66);
+      --color-paper-3: rgba(255, 255, 255, 0.84);
+      --glass-well: rgba(255, 255, 255, 0.52);
+      --glass-header: rgba(246, 248, 253, 0.72);
+      --glass-border: rgba(255, 255, 255, 0.82);
+      --glass-sheen: rgba(255, 255, 255, 0.92);
+
+      --color-ink: #1b2232;
+      --color-ink-2: #3b4559;
+      --color-muted: #5d687e;
+      --color-rule: rgba(66, 133, 244, 0.16);
+      --color-rule-2: rgba(66, 133, 244, 0.28);
+
+      /* Gemini Brand Accents */
+      --gemini-blue: #2563eb;
+      --gemini-iris: #7c5dfa;
+      --gemini-rose: #d96570;
+      --gemini-grad: linear-gradient(135deg, #2b70f5 0%, #7c5dfa 58%, #c9628b 100%);
+      --gemini-grad-hover: linear-gradient(135deg, #1d5fe6 0%, #6d4cf2 58%, #bc527d 100%);
+
+      --color-accent: #1a66e8;
+      --color-accent-hi: #1455c8;
+      --color-accent-ink: #ffffff;
+      --color-accent-bg: rgba(37, 99, 235, 0.11);
+      --color-focus: #2563eb;
+
+      /* Semantic Visualization Signals */
+      --sig-a: #1a66e8;
+      --sig-a-bg: rgba(37, 99, 235, 0.12);
+      --sig-b: #b45309;
+      --sig-b-ink: #ffffff;
+      --sig-b-bg: rgba(217, 119, 6, 0.13);
+      --sig-c: #0d8a6a;
+      --sig-c-bg: rgba(13, 138, 106, 0.13);
+      --sig-reg: #6d4cf2;
+      --sig-reg-bg: rgba(124, 93, 250, 0.13);
+      --sig-warn: #c83e54;
+      --sig-warn-ink: #ffffff;
+      --sig-warn-bg: rgba(217, 101, 112, 0.14);
+
+      --color-code-bg: rgba(235, 241, 252, 0.72);
+      --color-backdrop: rgba(15, 23, 42, 0.42);
+      --color-disabled-bg: rgba(226, 232, 240, 0.65);
+      --color-disabled-ink: #64748b;
+      --color-disabled-rule: rgba(148, 163, 184, 0.35);
+
+      /* Comfortable Chinese + Latin Typography */
+      --font-sans: "Inter", "HarmonyOS Sans SC", "HarmonyOS_Regular", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-display: "Inter", "HarmonyOS Sans SC", "HarmonyOS_Medium", "HarmonyOS_Regular", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+
+      --radius-card: 20px;
+      --radius-input: 12px;
+      --radius-pill: 999px;
+      --rule-hair: 1px;
+      --glass-blur: blur(22px) saturate(180%);
+      --shadow-glass: 0 12px 36px -12px rgba(37, 99, 235, 0.14), 0 2px 10px rgba(15, 23, 42, 0.05), inset 0 1px 0 var(--glass-sheen);
+      --shadow-btn: 0 2px 8px rgba(37, 99, 235, 0.08), inset 0 1px 0 var(--glass-sheen);
+      --shadow-btn-primary: 0 6px 18px -4px rgba(66, 133, 244, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.38);
+      --tracking-display: -0.02em;
+      --dur-short: 0.18s;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+      /* Ambient Gemini Mesh Light */
+      --bg-mesh:
+        radial-gradient(60% 45% at 12% 8%, rgba(66, 133, 244, 0.16) 0%, transparent 70%),
+        radial-gradient(50% 45% at 88% 12%, rgba(155, 114, 203, 0.15) 0%, transparent 70%),
+        radial-gradient(55% 45% at 72% 88%, rgba(217, 101, 112, 0.10) 0%, transparent 72%),
+        radial-gradient(45% 40% at 18% 82%, rgba(56, 189, 248, 0.11) 0%, transparent 70%);
+
+      scrollbar-color: var(--color-rule-2) var(--color-paper);
+      caret-color: var(--color-accent);
+    }
+
+    html[data-theme="dark"] {
+      --color-paper: #0d1017;
+      --color-paper-2: rgba(24, 28, 40, 0.62);
+      --color-paper-3: rgba(34, 40, 56, 0.78);
+      --glass-well: rgba(16, 20, 30, 0.56);
+      --glass-header: rgba(13, 16, 23, 0.72);
+      --glass-border: rgba(255, 255, 255, 0.13);
+      --glass-sheen: rgba(255, 255, 255, 0.16);
+
+      --color-ink: #eef2fa;
+      --color-ink-2: #c6d0e4;
+      --color-muted: #93a0b8;
+      --color-rule: rgba(138, 180, 248, 0.16);
+      --color-rule-2: rgba(138, 180, 248, 0.30);
+
+      --gemini-grad: linear-gradient(135deg, #4f8ef7 0%, #9b72cb 56%, #d96570 100%);
+      --gemini-grad-hover: linear-gradient(135deg, #6aa1ff 0%, #aa84d6 56%, #e37983 100%);
+
+      --color-accent: #8ab4f8;
+      --color-accent-hi: #a8c7fa;
+      --color-accent-ink: #ffffff;
+      --color-accent-bg: rgba(138, 180, 248, 0.16);
+      --color-focus: #8ab4f8;
+
+      --sig-a: #7ab3ff;
+      --sig-a-bg: rgba(122, 179, 255, 0.16);
+      --sig-b: #f6b756;
+      --sig-b-ink: #1a1408;
+      --sig-b-bg: rgba(246, 183, 86, 0.16);
+      --sig-c: #5ce0b8;
+      --sig-c-bg: rgba(92, 224, 184, 0.16);
+      --sig-reg: #b99cff;
+      --sig-reg-bg: rgba(185, 156, 255, 0.16);
+      --sig-warn: #f28492;
+      --sig-warn-ink: #1f0a0e;
+      --sig-warn-bg: rgba(242, 132, 146, 0.16);
+
+      --color-code-bg: rgba(10, 13, 20, 0.72);
+      --color-backdrop: rgba(4, 6, 12, 0.66);
+      --color-disabled-bg: rgba(30, 35, 48, 0.65);
+      --color-disabled-ink: #7d89a0;
+      --color-disabled-rule: rgba(148, 163, 184, 0.18);
+
+      --shadow-glass: 0 18px 44px -14px rgba(0, 0, 0, 0.55), inset 0 1px 0 var(--glass-sheen);
+      --shadow-btn: 0 4px 12px rgba(0, 0, 0, 0.25), inset 0 1px 0 var(--glass-sheen);
+      --shadow-btn-primary: 0 8px 24px -6px rgba(79, 142, 247, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+
+      --bg-mesh:
+        radial-gradient(55% 45% at 14% 8%, rgba(66, 133, 244, 0.20) 0%, transparent 68%),
+        radial-gradient(48% 45% at 86% 12%, rgba(155, 114, 203, 0.18) 0%, transparent 68%),
+        radial-gradient(52% 45% at 75% 88%, rgba(217, 101, 112, 0.13) 0%, transparent 70%),
+        radial-gradient(45% 40% at 16% 84%, rgba(56, 189, 248, 0.12) 0%, transparent 68%);
+    }
+
+    ::selection {
+      background-color: var(--color-accent-bg);
+      color: var(--color-ink);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      overflow-x: clip;
+    }
+
+    body {
+      background-color: var(--color-paper);
+      background-image: var(--bg-mesh);
+      background-attachment: fixed;
+      -webkit-font-smoothing: antialiased;
+      color: var(--color-ink);
+      font-family: var(--font-sans);
+      line-height: 1.75;
+      font-size: 16px;
+      min-block-size: 100dvb;
+      transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
+    }
+
+    a:focus-visible,
+    button:focus-visible,
+    input:focus-visible {
+      outline: 2px solid var(--color-focus);
+      outline-offset: 2px;
+    }
+
+    header {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 50;
+      background-color: var(--glass-header);
+      backdrop-filter: var(--glass-blur);
+      -webkit-backdrop-filter: var(--glass-blur);
+      color: var(--color-ink);
+      border-block-end: var(--rule-hair) solid var(--color-rule);
+    }
+
+    .nav-inner {
+      max-inline-size: 1200px;
+      margin-inline: auto;
+      padding-inline: 24px;
+      block-size: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand-cluster {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 500;
+      font-size: 15px;
+      min-inline-size: 0;
+    }
+
+    .brand-sep {
+      inline-size: 1px;
+      block-size: 16px;
+      background-color: var(--color-rule-2);
+    }
+
+    .tag-badge {
+      display: inline-flex;
+      align-items: center;
+      padding-inline: 8px;
+      padding-block: 4px;
+      border-radius: var(--radius-pill);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 1.1;
+      border: var(--rule-hair) solid var(--color-rule-2);
+      color: var(--color-ink-2);
+      background-color: var(--color-paper-2);
+    }
+
+    .tag-live {
+      background-color: var(--color-accent-bg);
+      color: var(--color-accent);
+      border-color: var(--color-accent);
+    }
+
+    .tag-a {
+      background-color: var(--sig-a-bg);
+      color: var(--sig-a);
+      border-color: var(--sig-a);
+    }
+
+    .tag-b {
+      background-color: var(--sig-b-bg);
+      color: var(--sig-b);
+      border-color: var(--sig-b);
+    }
+
+    nav {
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+    }
+
+    nav a {
+      color: var(--color-muted);
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 400;
+      padding-inline: 12px;
+      padding-block: 8px;
+      border-radius: var(--radius-card);
+      transition: color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out);
+      white-space: nowrap;
+    }
+
+    nav a:hover {
+      color: var(--color-ink);
+      background-color: var(--color-paper-2);
+    }
+
+    nav a:active {
+      background-color: var(--color-paper-3);
+    }
+
+    .btn-theme-toggle {
+      background-color: var(--color-paper-2);
+      border: var(--rule-hair) solid var(--color-rule-2);
+      border-radius: var(--radius-pill);
+      padding-inline: 12px;
+      padding-block: 8px;
+      font-size: 13px;
+      font-family: var(--font-sans);
+      color: var(--color-ink);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      transition: border-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out);
+    }
+
+    .btn-theme-toggle:hover {
+      border-color: var(--color-accent);
+      color: var(--color-accent);
+    }
+
+    .btn-theme-toggle:active {
+      background-color: var(--color-paper-3);
+    }
+
+    main {
+      max-inline-size: 1200px;
+      margin-inline: auto;
+      padding-inline: 24px;
+      padding-block-end: 80px;
+    }
+
+    .hero-section {
+      margin-block-start: 40px;
+      padding-block-end: 32px;
+      border-block-end: var(--rule-hair) solid var(--color-rule);
+    }
+
+    .meta-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-block-start: 20px;
+    }
+
+    section {
+      margin-block-start: 48px;
+    }
+
+    h1 {
+      font-family: var(--font-display);
+      font-size: 36px;
+      font-weight: 700;
+      background: var(--gemini-grad);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      letter-spacing: var(--tracking-display);
+      line-height: 1.2;
+      margin-block-end: 16px;
+      text-wrap: balance;
+      overflow-wrap: break-word;
+      min-inline-size: 0;
+    }
+
+    .hero-lead {
+      font-size: 17px;
+      color: var(--color-ink-2);
+      max-inline-size: 780px;
+      line-height: 1.7;
+    }
+
+    h2 {
+      font-family: var(--font-display);
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: var(--tracking-display);
+      line-height: 1.25;
+      margin-block-end: 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-wrap: balance;
+      overflow-wrap: break-word;
+      min-inline-size: 0;
+    }
+
+    .sec-index {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+      padding-inline: 8px;
+      padding-block: 4px;
+      border: var(--rule-hair) solid var(--color-rule-2);
+      border-radius: var(--radius-card);
+      background-color: var(--color-paper-2);
+    }
+
+    .sec-intro {
+      color: var(--color-ink-2);
+      margin-block-end: 16px;
+    }
+
+    . {
+      position: relative;
+      background-color: var(--color-paper-2);
+      color: var(--color-ink);
+      border: 0;
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-card);
+      padding: 24px;
+      margin-block: 20px;
+    }
+
+    .callout {
+      border: var(--rule-hair) solid var(--sig-warn);
+      background-color: var(--sig-warn-bg);
+      color: var(--color-ink);
+      border-radius: var(--radius-input);
+      padding: 16px 20px;
+      margin-block: 16px;
+      font-size: 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      background-color: var(--color-code-bg);
+      padding-inline: 8px;
+      padding-block: 2px;
+      border-radius: var(--radius-card);
+      font-size: 13px;
+      color: var(--color-accent);
+      border: var(--rule-hair) solid var(--color-rule);
+    }
+
+    pre {
+      font-family: var(--font-mono);
+      background-color: var(--color-code-bg);
+      color: var(--color-ink);
+      border: var(--rule-hair) solid var(--color-rule);
+      border-radius: var(--radius-card);
+      padding: 16px;
+      overflow-x: auto;
+      font-size: 13px;
+      line-height: 1.75;
+      margin-block: 12px;
+    }
+
+    pre code {
+      background: transparent;
+      border: 0;
+      padding: 0;
+      color: var(--color-ink);
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-block-size: 42px;
+      background-color: var(--color-paper-2);
+      backdrop-filter: var(--glass-blur);
+      -webkit-backdrop-filter: var(--glass-blur);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-pill);
+      padding-inline: 18px;
+      padding-block: 8px;
+      font-size: 14.5px;
+      font-weight: 500;
+      color: var(--color-ink);
+      cursor: pointer;
+      box-shadow: var(--shadow-btn);
+      transition: transform var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out);
+      font-family: var(--font-sans);
+    }
+
+    .btn:hover:not(:disabled) {
+      border-color: var(--color-accent);
+      color: var(--color-accent);
+      background-color: var(--color-paper-3);
+      transform: translateY(-1px);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background-image: var(--gemini-grad);
+      background-color: var(--color-accent);
+      border: 1px solid transparent;
+      color: var(--color-accent-ink);
+      font-weight: 600;
+      box-shadow: var(--shadow-btn-primary);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background-image: var(--gemini-grad-hover);
+      border-color: transparent;
+      color: var(--color-accent-ink);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .vector-compare-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    @media (max-width: 768px) {
+      .vector-compare-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .vector-pane {
+      background-color: var(--glass-well);
+      color: var(--color-ink);
+      border: var(--rule-hair) solid var(--color-rule);
+      border-radius: var(--radius-input);
+      padding: 16px;
+    }
+
+    .pane-title-b { font-weight: 600; color: var(--sig-b); }
+    .pane-title-ok { font-weight: 600; color: var(--color-accent); }
+
+    .pane-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 14px;
+      color: var(--color-ink-2);
+    }
+
+    .pipe-bar {
+      display: flex;
+      gap: 4px;
+      margin-block: 12px;
+    }
+
+    .pipe-chunk {
+      flex: 1;
+      block-size: 32px;
+      border-radius: var(--radius-card);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .pipe-scalar {
+      background-color: var(--sig-b-bg);
+      border: var(--rule-hair) solid var(--sig-b);
+      color: var(--sig-b);
+    }
+
+    .pipe-vector {
+      background-color: var(--color-accent-bg);
+      border: var(--rule-hair) solid var(--color-accent);
+      color: var(--color-accent);
+    }
+
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+    }
+
+    .slider-readout {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+      font-size: 18px;
+      color: var(--color-accent);
+    }
+
+    .v-range {
+      inline-size: 100%;
+      margin-block: 16px;
+      accent-color: var(--color-accent);
+      cursor: pointer;
+    }
+
+    .align-ruler {
+      display: grid;
+      grid-template-columns: repeat(16, minmax(0, 1fr));
+      gap: 4px;
+      margin-block: 12px;
+    }
+
+    @media (max-width: 640px) {
+      .align-ruler {
+        grid-template-columns: repeat(8, minmax(0, 1fr));
+      }
+    }
+
+    .ruler-byte {
+      block-size: 32px;
+      border: var(--rule-hair) solid var(--color-rule);
+      border-radius: var(--radius-card);
+      background-color: var(--color-paper);
+      color: var(--color-ink-2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ruler-byte.aligned {
+      background-color: var(--color-accent-bg);
+      border-color: var(--color-accent);
+      color: var(--color-accent);
+      font-weight: 700;
+    }
+
+    .ruler-byte.misaligned {
+      background-color: var(--sig-warn-bg);
+      border-color: var(--sig-warn);
+      color: var(--sig-warn);
+      font-weight: 700;
+    }
+
+    .verdict-box {
+      background-color: var(--glass-well);
+      color: var(--color-ink-2);
+      border: var(--rule-hair) solid var(--color-rule);
+      border-radius: var(--radius-card);
+      padding: 16px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.7;
+    }
+
+    .qa-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .qa-btn {
+      justify-content: flex-start;
+      text-align: left;
+      border-radius: var(--radius-input);
+      padding: 12px 16px;
+      white-space: normal;
+      line-height: 1.5;
+    }
+
+    dialog.modal-sheet {
+      border: 1px solid var(--glass-border);
+      backdrop-filter: var(--glass-blur);
+      -webkit-backdrop-filter: var(--glass-blur);
+      box-shadow: var(--shadow-glass);
+      border-radius: var(--radius-card);
+      background-color: var(--color-paper-2);
+      color: var(--color-ink);
+      padding: 24px;
+      max-inline-size: 640px;
+      inline-size: 90%;
+      margin: auto;
+    }
+
+    dialog::backdrop {
+      background-color: var(--color-backdrop);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    dialog .dialog-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-block-end: 16px;
+      padding-block-end: 12px;
+      border-block-end: var(--rule-hair) solid var(--color-rule);
+    }
+
+    dialog .dialog-title {
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--color-accent);
+    }
+
+    dialog .dialog-close {
+      background-color: transparent;
+      border: var(--rule-hair) solid var(--color-rule-2);
+      border-radius: var(--radius-card);
+      color: var(--color-ink-2);
+      font-size: 14px;
+      padding-inline: 12px;
+      padding-block: 4px;
+      cursor: pointer;
+    }
+
+    dialog .dialog-close:hover {
+      border-color: var(--color-accent);
+      color: var(--color-accent);
+    }
+
+    .dialog-content {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      color: var(--color-ink-2);
+      line-height: 1.7;
+    }
+
+    footer {
+      border-block-start: var(--rule-hair) solid var(--color-rule);
+      padding-block: 32px;
+      margin-block-start: 64px;
+      color: var(--color-muted);
+      font-size: 13px;
+    }
+
+    .footer-inner {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.001ms !important;
+        animation-duration: 0.001ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="nav-inner">
+    <div class="brand-cluster">
+      <span class="tag-badge tag-live">V4 向量化访存</span>
+      <span class="brand-sep" aria-hidden="true"></span>
+      <span>GPU 算子架构实验室</span>
+    </div>
+    <nav id="topNav" aria-label="章节导航">
+      <a href="#s0">指令发射瓶颈</a>
+      <a href="#s1">标量与向量</a>
+      <a href="#s2">16 字节对齐</a>
+      <a href="#s3">边界回退</a>
+      <a href="#s4">架构自检</a>
+    </nav>
+    <button class="btn-theme-toggle" id="themeToggle" type="button" title="切换 Gemini 浅色 / 深色液态玻璃主题">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M8 2a6 6 0 0 1 0 12V2z" fill="currentColor"/>
+      </svg>
+      <span id="themeLabel">浅色</span>
+    </button>
+  </div>
+</header>
+
+<main>
+  <section class="hero-section">
+    <h1>V4 向量化访存：别一粒一粒捡，提着 4 格打包箱搬！</h1>
+    <p class="hero-lead">
+      以前每个工人每次只从大仓库拿 <strong>1 个浮点数（32 位，4 字节）</strong>，拿 4 个数要喊 4 次口令；V4 改用 GPU 原生的 <strong>4 格打包箱（<code>float4</code>，一次拿 128 位 = 16 字节）</strong>，口令条数直接减少 <strong>75%</strong>，彻底缓解“调度员喊口令喊不过来”的堵车问题！
+    </p>
+    <div class="meta-strip">
+      <span class="tag-badge tag-live">1 次拿 4 个数</span>
+      <span class="tag-badge tag-a">float4 打包箱</span>
+      <span class="tag-badge tag-b">口令数量少 75%</span>
+    </div>
+  </section>
+
+  <!-- Section 0: 指令发射瓶颈 -->
+  <section id="s0">
+    <h2><span class="sec-index">01</span><span>为什么一粒一粒拿会“喊口令喊到塞车”？</span></h2>
+    <p class="sec-intro">在 V3 里，一个 256 人的车间要搬完 <code>64×16</code> 的 A 切片（共 1,024 个数），相当于要向内存下达 <strong>1,024 条零碎的取数指令</strong>（<code>LDG.E.32</code>，一次只拿 32 位 = 1 个小数）。</p>
+
+    <div class="callout">
+      <strong>包工头（指令发射器）每个节拍最多只能喊几条口令！</strong>
+      <p>GPU 调度器每个时钟节拍能发出的指令条数是有限的。如果 256 个工人都零碎地一次只拿 1 个数，指令队列很快排成一条长龙（监控里叫 MIO Throttle Stall），计算单元只能干等着。</p>
+    </div>
+  </section>
+
+  <!-- Section 1: 标量 vs 向量对比 -->
+  <section id="s1">
+    <h2><span class="sec-index">02</span><span>零碎拿 4 次 (LDG.32) vs 打包拿 1 次 (LDG.128)</span></h2>
+    <p class="sec-intro">对比同一个工人要搬运连续 4 个浮点数（16 字节）时，两种搬法的效率差距。</p>
+
+    <div class="v-panel">
+      <div class="vector-compare-grid">
+        <div class="vector-pane">
+          <div class="pane-title-b">老办法（标量）：跑 4 趟，每次拿 1 个</div>
+          <div class="pipe-bar">
+            <div class="pipe-chunk pipe-scalar">第1个数</div>
+            <div class="pipe-chunk pipe-scalar">第2个数</div>
+            <div class="pipe-chunk pipe-scalar">第3个数</div>
+            <div class="pipe-chunk pipe-scalar">第4个数</div>
+          </div>
+          <ul class="pane-list">
+            <li>口令数：要发 4 条取数指令（<code>LDG.E.32</code>）</li>
+            <li>搬运方式：每次只搬 4 字节，零零碎碎</li>
+            <li>排队压力：100% 满负荷排队</li>
+          </ul>
+        </div>
+
+        <div class="vector-pane">
+          <div class="pane-title-ok">新办法（向量化）：喊 1 声，提走 4 个</div>
+          <div class="pipe-bar">
+            <div class="pipe-chunk pipe-vector" style="flex: 4;">float4 打包箱 (x, y, z, w) 一次提走 16 字节</div>
+          </div>
+          <ul class="pane-list">
+            <li>口令数：<strong>只需 1 条指令（<code>LDG.E.128</code>）</strong>，少发 75% 口令！</li>
+            <li>搬运方式：刚好填满显存总线一次 16 字节的宽车厢</li>
+            <li>排队压力：直接降到原来的 1/4</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 2: 16 字节对齐探测器 -->
+  <section id="s2">
+    <h2><span class="sec-index">03</span><span>使用打包箱的硬规矩：必须停在 4 的倍数门牌号（16 字节对齐）</span></h2>
+    <p class="sec-intro">打包箱就像只能停在“0、4、8、12 号车位”的大卡车，起始格子的编号 <code>pos</code> 必须能被 4 整除（<code>pos % 4 == 0</code>）。拖动滑块试试看！</p>
+
+    <div class="v-panel">
+      <div class="slider-header">
+        <span>测试起始格子编号 (pos)</span>
+        <span class="slider-readout" id="offsetVal">0 (对齐)</span>
+      </div>
+      <input class="v-range" type="range" id="offsetSlider" min="0" max="15" value="0" aria-label="测试物理地址偏移">
+
+      <div class="align-ruler" id="rulerBox"></div>
+
+      <div id="alignVerdict" class="verdict-box"></div>
+    </div>
+  </section>
+
+  <!-- Section 3: 边界回退保底机制 -->
+  <section id="s3">
+    <h2><span class="sec-index">04</span><span>万一凑不齐 4 个或没对齐怎么办？自动退回“一格一格拿”</span></h2>
+    <div class="v-panel">
+      <pre><code>if (row0 + r &lt; M &amp;&amp; base + k + 3 &lt; K &amp;&amp; pos % 4 == 0) {
+    // 1. 行没越界 + 后面够 4 个数 + 门牌号是 4 的倍数 -&gt; 用 float4 一次提走！
+    q = *reinterpret_cast&lt;const float4 *&gt;(A + pos);
+} else {
+    // 2. 不满足条件（比如矩阵尾巴剩 1~3 个数）：乖乖一格一格拿，不够的补 0
+    float *f = &amp;q.x;
+    for (int j = 0; j &lt; 4; ++j)
+        if (row0 + r &lt; M &amp;&amp; base + k + j &lt; K)
+            f[j] = A[size_t(row0 + r) * K + base + k + j];
+}</code></pre>
+      <p class="sec-intro" style="margin-block-start: 12px; margin-block-end: 0;">
+        这样既能让大块整齐的数据跑得飞快，遇到歪瓜裂枣的矩阵边缘（比如宽度不是 4 的倍数）也不会出错或越界！
+      </p>
+    </div>
+  </section>
+
+  <!-- Section 4: 架构自检 -->
+  <section id="s4">
+    <h2><span class="sec-index">05</span><span>小测验：检验你真的读懂了吗</span></h2>
+    <div class="v-panel">
+      <div class="qa-list">
+        <button class="btn qa-btn" id="btnQa1" type="button">
+          问答 1：为什么 float4 一定要从 4 的倍数门牌号（16 字节对齐）开始拿？
+        </button>
+        <button class="btn qa-btn" id="btnQa2" type="button">
+          问答 2：用 float4 一次拿回 4 个数后，放进共享内存公共桌时为什么又要拆成 4 个来写？
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <dialog class="modal-sheet" id="qaModal">
+    <div class="dialog-header">
+      <div class="dialog-title" id="qaModalTitle">深度解析</div>
+      <button class="dialog-close" id="qaModalClose" type="button" aria-label="关闭弹窗">关闭</button>
+    </div>
+    <div class="dialog-content" id="qaModalBody"></div>
+  </dialog>
+
+  <footer>
+    <div class="footer-inner">
+      <span>MLSys Learning Lab (GPU Kernel Optimization Series V4)</span>
+      <span>Gemini 液态玻璃风格</span>
+    </div>
+  </footer>
+</main>
+
+<script>
+"use strict";
+
+/* ---------- 主题管理 (Gemini Light / Dark) ---------- */
+(function initTheme() {
+  const toggleBtn = document.getElementById("themeToggle");
+  const label = document.getElementById("themeLabel");
+
+  function getPreferredTheme() {
+    const saved = localStorage.getItem("gemm-gemini-glass-theme");
+    return saved === "dark" ? "dark" : "light";
+  }
+
+  function applyTheme(theme) {
+    document.documentElement.setAttribute("data-theme", theme);
+    localStorage.setItem("gemm-gemini-glass-theme", theme);
+    if (label) label.textContent = theme === "dark" ? "深色" : "浅色";
+  }
+
+  applyTheme(getPreferredTheme());
+
+  if (toggleBtn) {
+    toggleBtn.addEventListener("click", () => {
+      const cur = document.documentElement.getAttribute("data-theme") || "light";
+      applyTheme(cur === "light" ? "dark" : "light");
+    });
+  }
+})();
+
+/* ---------- §2 对齐标尺交互 ---------- */
+(function initAlignRuler() {
+  const slider = document.getElementById("offsetSlider");
+  const offsetVal = document.getElementById("offsetVal");
+  const rulerBox = document.getElementById("rulerBox");
+  const verdict = document.getElementById("alignVerdict");
+
+  for (let i = 0; i < 16; i++) {
+    const d = document.createElement("div");
+    d.className = "ruler-byte";
+    d.textContent = i;
+    rulerBox.appendChild(d);
+  }
+
+  function update() {
+    const off = +slider.value;
+    const isAligned = off % 4 === 0;
+    offsetVal.textContent = `pos = ${off} (${isAligned ? "16 字节对齐" : "错位不对齐"})`;
+
+    rulerBox.querySelectorAll(".ruler-byte").forEach((b, idx) => {
+      b.className = "ruler-byte";
+      if (idx === off) {
+        b.classList.add(isAligned ? "aligned" : "misaligned");
+      }
+    });
+
+    verdict.innerHTML = isAligned
+      ? `<span style="color:var(--color-accent); font-weight:700;">执行高效向量分支：LDG.E.128</span><br>
+         元素偏移满足 pos % 4 == 0（物理地址为 16 字节整数倍），硬件直接触发 128 位单指令加载。`
+      : `<span style="color:var(--sig-warn); font-weight:700;">触发安全保底回退：降级为标量循环</span><br>
+         当前存在 ${off % 4} 个 float 的非对齐偏移。若强行 reinterpret_cast&lt;float4&gt; 会引发非对齐寻址异常，算子自动切换逐项填充以保证零误差。`;
+  }
+
+  slider.addEventListener("input", update);
+  update();
+})();
+
+/* ---------- §4 答疑原生弹窗 ---------- */
+(function initQaModal() {
+  const modal = document.getElementById("qaModal");
+  const modalTitle = document.getElementById("qaModalTitle");
+  const modalBody = document.getElementById("qaModalBody");
+  const closeBtn = document.getElementById("qaModalClose");
+
+  const qaData = {
+    qa1: {
+      title: "问答 1：为什么 float4 要求 16 字节对齐？非对齐读取会发生什么？",
+      body: `
+        <p><strong>GPU 硬件加载单元的物理总线约束：</strong></p>
+        <p><code>LDG.128</code> 指令要求地址低 4 位二进制全为 0（16 字节对齐）。若对非对齐地址强行 <code>reinterpret_cast&lt;float4*&gt;</code>，可能直接触发非法地址异常或被硬件拆分为多次总线事务，导致性能劣化。</p>
+      `
+    },
+    qa2: {
+      title: "问答 2：向量化加载到寄存器 q 后，写进共享内存 As 为什么拆成 4 次？",
+      body: `
+        <p><strong>为了规避后续共享内存 Bank Conflict：</strong></p>
+        <p>在 V5 中我们为共享内存增加了 Padding（如 <code>BK + 1</code>），每行跨度不再是 16 字节的整数倍。因此在写入共享内存时按 <code>q.x, q.y, q.z, q.w</code> 逐槽存入，确保行间错位散列，消除存储体冲突。</p>
+      `
+    }
+  };
+
+  function openModal(k) {
+    const d = qaData[k];
+    modalTitle.textContent = d.title;
+    modalBody.innerHTML = d.body;
+    modal.showModal();
+  }
+
+  document.getElementById("btnQa1").addEventListener("click", () => openModal("qa1"));
+  document.getElementById("btnQa2").addEventListener("click", () => openModal("qa2"));
+  closeBtn.addEventListener("click", () => modal.close());
+  modal.addEventListener("click", e => { if (e.target === modal) modal.close(); });
+})();
+</script>
+</body>
+</html>

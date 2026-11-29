@@ -1,4 +1,4 @@
-# V5共享内存补齐：Bank Conflict 消除与 Padding 优化
+# V5共享内存补齐
 
 > 💡 **交互式视觉教学辅助**：若想在交互画布上动态查看 32 个物理 Bank 的排布、观察单步步进 $k$ 时的碰撞与错位散列过程，可在浏览器中直接打开本目录下的离线自包含交互页：[bank-conflict-tutor.html](bank-conflict-tutor.html)（严格按照 Google Modern Web Guidance 设计规范打造，支持深色模式与原生无损交互）。
 
@@ -58,7 +58,7 @@
 
 ---
 
-## 数论互质证明：为什么垫 1 位能实现完美散列？
+## 为何垫1位有效
 
 设共享内存行步长为 $S$，Bank 总数为 $B = 32$。
 当线程以跨行间隔 $\Delta r$ 访问同一列时，其在 Bank 空间中的相对偏移步长为：
@@ -75,7 +75,7 @@ $$\Delta \text{bank} = (\Delta r \times S) \pmod B$$
 
 ---
 
-## 网站原文（AIInfraGuide §8）与本仓库实现的对照
+## 原文与本库对照
 
 | 优化维度 | 网站原文（AIInfraGuide §8） | 本仓库工程实现（`gemm_5` / `gemm.cuh`） |
 | :--- | :--- | :--- |

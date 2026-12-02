@@ -1,5 +1,15 @@
 # V1共享内存三遍扫描
 
+> 💡 **交互式视觉教学辅助**：可在浏览器中直接打开本目录下的自适应深浅色交互页：[smem-three-pass-tutor.html](smem-three-pass-tutor.html)（交互演示 256 路跨步分配、中性值陪跑与 `scratch[256]` 八层树形规约）。
+
+## 术语对照
+
+| 缩写 / 术语 | 英文全称 | 中文译名 |
+| --- | --- | --- |
+| `Tree Reduction` | Shared Memory Tree Reduction | 树形共享规约 |
+| `Identity Element` | Identity Element | 中性值（单位元） |
+| `Shared Memory` | On-Chip Shared Memory | 片上共享内存 |
+
 ## 遇到什么麻烦
 
 V0 把数学站稳了，但分工很伤：一行哪怕有 8192 列，也只能由那一个线程从头到尾顺序处理——第一遍数最大值、第二遍数指数和、第三遍写概率，三遍全是它一个人。更刺眼的是行数少的场景：输入只有三行时，整块 256 个线程里只有 3 个在干活，其余 253 个开局就 return。GPU 的本钱是"成千上万个线程同时干"，V0 的"一行 = 一个线程"把这份本钱整个晾在旁边。

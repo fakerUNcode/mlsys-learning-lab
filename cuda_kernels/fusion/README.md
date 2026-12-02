@@ -73,6 +73,19 @@
 
 演示只打印输入与输出；验证遍历本组多尺寸，对照64位浮点结果与语义约束。需要比较速度时再跑 `benchmark.py --family fusion --trials 5 --warmup 10 --iters 10` 保留多轮数据。附加`--output`时使用新文件名，不覆盖旧记录。
 
+## 交互式教学网页
+
+本模块为 4 对 8 个算子融合实验版本均配套制作了**自适应深浅色主题、离线自包含的交互式微架构教学网页**：
+
+- **V0 偏置激活分离**：[bias-relu-unfused-tutor.html](版本V0-偏置激活分离/bias-relu-unfused-tutor.html)（两次启动、`work[i]` 落地搬运与 `i % n` 列偏置）。
+- **V1 偏置激活融合**：[bias-relu-fused-tutor.html](版本V1-偏置激活融合/bias-relu-fused-tutor.html)（寄存器内直通接力，零 `work` 显存读写）。
+- **V2 偏置高斯激活分离**：[bias-gelu-unfused-tutor.html](版本V2-偏置高斯激活分离/bias-gelu-unfused-tutor.html)（精确 `erff` 版 GELU 交互曲线与负值平滑输出）。
+- **V3 偏置高斯激活融合**：[bias-gelu-fused-tutor.html](版本V3-偏置高斯激活融合/bias-gelu-fused-tutor.html)（同核直算精确 GELU 与计算强度占比对比）。
+- **V4 层归一化丢弃分离**：[layernorm-dropout-unfused-tutor.html](版本V4-层归一化丢弃分离/layernorm-dropout-unfused-tutor.html)（总体方差、中心化平方与索引哈希随机数交互）。
+- **V5 层归一化丢弃融合**：[layernorm-dropout-fused-tutor.html](版本V5-层归一化丢弃融合/layernorm-dropout-fused-tutor.html)（`norm<true>` 三阶段图解与统计顺序约束）。
+- **V6 缩放归一化分离**：[scale-softmax-unfused-tutor.html](版本V6-缩放归一化分离/scale-softmax-unfused-tutor.html)（先 `scale_input` 落盘再 `safe_softmax<2>`）。
+- **V7 缩放归一化融合**：[scale-softmax-fused-tutor.html](版本V7-缩放归一化融合/scale-softmax-fused-tutor.html)（`__fmul_rn` 即时缩放与显存流量账本）。
+
 ## 卡住时查哪
 
 - 读不懂线程号、指针、显存和生命周期：[执行与内存](../common/执行与内存.md)。

@@ -1,5 +1,14 @@
 # V1偏置激活融合
 
+> 💡 **交互式视觉教学辅助**：可在浏览器中直接打开本目录下的自适应深浅色交互页：[bias-relu-fused-tutor.html](bias-relu-fused-tutor.html)（对比 V0 分离与 V1 融合，理解寄存器直通接力与零 `work` 访问）。
+
+## 术语对照
+
+| 缩写 / 术语 | 英文全称 | 中文译名 |
+| --- | --- | --- |
+| `Operator Fusion` | Kernel / Operator Fusion | 算子融合 |
+| `Register-Resident` | Register-Resident Intermediate | 寄存器驻留中间值 |
+
 ## 遇到什么麻烦
 
 V0 把账记清楚了：中间数组 work 里每个数只被下一步读一次，却要整块写进显存、再整块读回来。基准形状 [128,1024] 下，这就是 131072 个数的一去一回——全程是"运料"，没有一点"加工"。能不能让这个只用一次的中间值根本不落地？

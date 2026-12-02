@@ -1,5 +1,14 @@
 # V2向量化在线递推
 
+> 💡 **交互式视觉教学辅助**：可在浏览器中直接打开本目录下的自适应深浅色交互页：[vectorized-online-tutor.html](vectorized-online-tutor.html)（演示 `float4` 一次搬 4 列与线程内 4 步顺序 `merge()` 递推依赖）。
+
+## 术语对照
+
+| 缩写 / 术语 | 英文全称 | 中文译名 |
+| --- | --- | --- |
+| `float4` | 16-Byte 4-Float Vector Type | 四元素单精度浮点向量 |
+| `Sequential Dependency` | Sequential Recurrence Dependency | 顺序递推依赖 |
+
 ## 遇到什么麻烦
 
 V1 的合账已经是并行的了，可取数姿势还是"一次一个"：每个线程每趟循环只从显存搬 4 个字节的一个 float，行宽一大，装载的次数又多、每次又窄。想快，最自然的念头是"一次多搬几个"——但先得回答一个问题：四个数一起搬进来，记账也能一起记吗？记错这一点，向量化就会把数学改坏。

@@ -58,6 +58,16 @@
 
 演示只打印输入与输出；验证遍历本组多尺寸，对照64位浮点结果与语义约束。需要比较速度时再用`benchmark.py --family softmax --trials 5 --warmup 10 --iters 10`保留多轮数据。附加`--output`使用新文件名，不覆盖旧记录。
 
+## 交互式教学网页
+
+本模块为 Softmax 从 V0 到 V4 的每一个版本均配套制作了**自适应深浅色主题、离线自包含的交互式微架构教学网页**：
+
+- **V0 单线程稳定实现**：[naive-safe-softmax-tutor.html](版本V0-单线程稳定实现/naive-safe-softmax-tutor.html)（FP32 指数溢出灾难、减最大值稳定变换与三遍扫描状态机）。
+- **V1 共享内存三遍扫描**：[smem-three-pass-tutor.html](版本V1-共享内存三遍扫描/smem-three-pass-tutor.html)（1 块 256 线程跨步认领、中性值陪跑与 8 层树形共享规约）。
+- **V2 线程束交换规约**：[warp-shuffle-softmax-tutor.html](版本V2-线程束交换规约/warp-shuffle-softmax-tutor.html)（`__shfl_down_sync` 寄存器洗牌、8 组 `lane0` 写 `scratch[0..7]` 与 `scratch[31]` 广播）。
+- **V3 向量化加载**：[vectorized-softmax-tutor.html](版本V3-向量化加载/vectorized-softmax-tutor.html)（`float4` 向量加载、16 字节行首对齐检查与标量尾部退回）。
+- **V4 共享缓存两遍扫描**：[smem-cache-softmax-tutor.html](版本V4-共享缓存两遍扫描/smem-cache-softmax-tutor.html)（`extern __shared__ float cached[]` 缓存相对指数与 `n <= 8192` 容量红线）。
+
 ## 卡住时查哪
 
 - 读不懂线程号、指针、显存和生命周期：[执行与内存](../common/执行与内存.md)。

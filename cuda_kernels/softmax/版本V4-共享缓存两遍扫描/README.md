@@ -1,5 +1,14 @@
 # V4共享缓存两遍扫描
 
+> 💡 **交互式视觉教学辅助**：可在浏览器中直接打开本目录下的自适应深浅色交互页：[smem-cache-softmax-tutor.html](smem-cache-softmax-tutor.html)（交互调节行宽 `n`，观察 `cached[n]` 共享内存预算与 `n <= 8192` 容量红线）。
+
+## 术语对照
+
+| 缩写 / 术语 | 英文全称 | 中文译名 |
+| --- | --- | --- |
+| `Dynamic Shared Memory` | `extern __shared__` Dynamic Shared Memory | 动态共享内存 |
+| `cached[]` | Cached Relative Exponential Array | 相对指数共享缓存数组 |
+
 ## 遇到什么麻烦
 
 V3 之后还剩一处明晃晃的浪费：第二遍里，每一列的稳定指数 e=expf(scaled(v,scale)-m) 已经算出来了，可它只被用来累加分母 d，算完就扔；第三遍又要读一遍输入、把同样的指数原样再算一次，才写得出概率。同一行输入读了三遍，同一个指数算了两遍。想省掉，就得有个"每块独有、全员可读"的地方把第二遍的指数存下来——共享内存正合适；但共享内存每块预算有限，一行太长就放不下，这又立起一道新的墙。

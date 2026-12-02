@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="auto">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="description" content="Softmax V0 单线程稳定实现交互演示：FP32 溢出对比、减最大值稳定变换与三遍扫描。" />
+  <title>V0 单线程稳定实现 — Softmax 光学亚克力实验室</title>
+  <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/regular.css" />
+  <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/medium.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" />
+  <script>
+    (function(){try{var t=localStorage.getItem('agy-tutor-theme');document.documentElement.setAttribute('data-theme',(t==='light'||t==='dark')?t:'auto');}catch(e){document.documentElement.setAttribute('data-theme','auto');}})();
+  </script>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg-page: #e8eef5;
+      --bg-grid-line: rgba(15, 23, 42, 0.045);
+      --bg-watermark: rgba(15, 23, 42, 0.042);
+
+      --glass-surface: rgba(255, 255, 255, 0.54);
+      --glass-surface-elevated: rgba(255, 255, 255, 0.78);
+      --glass-surface-subtle: rgba(255, 255, 255, 0.36);
+      --glass-slab-heavy: rgba(248, 250, 252, 0.68);
+      --glass-recessed: rgba(216, 226, 238, 0.55);
+
+      --glass-rim-top: rgba(255, 255, 255, 0.96);
+      --glass-rim-left: rgba(255, 255, 255, 0.82);
+      --glass-rim-right: rgba(15, 23, 42, 0.08);
+      --glass-rim-bottom: rgba(15, 23, 42, 0.14);
+      --glass-border-subtle: rgba(15, 23, 42, 0.08);
+
+      --glass-inner-shadow:
+        inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.92),
+        inset -1.5px -2px 3px 0 rgba(15, 23, 42, 0.06),
+        inset 0 0 28px rgba(255, 255, 255, 0.18);
+      --recess-inner-shadow:
+        inset 2px 4px 10px rgba(15, 23, 42, 0.11),
+        inset -1px -2px 4px rgba(255, 255, 255, 0.75);
+      --shadow-liquid-card:
+        0 18px 42px -16px rgba(15, 23, 42, 0.16),
+        0 4px 12px rgba(15, 23, 42, 0.06);
+
+      --text-main: #0f172a;
+      --text-sub: #334155;
+      --text-muted: #64748b;
+      --blue-main: #2563eb;
+      --emerald-main: #059669;
+      --rose-main: #e11d48;
+      --amber-main: #d97706;
+      --svg-grid: rgba(15, 23, 42, 0.12);
+      --svg-text: #0f172a;
+      --svg-muted: #475569;
+
+      --font-sans: "Inter", "HarmonyOS Sans SC", "HarmonyOS_Regular", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-display: "Inter", "HarmonyOS Sans SC", "HarmonyOS_Medium", "HarmonyOS_Regular", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+      --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg-page: #05080f;
+        --bg-grid-line: rgba(148, 163, 184, 0.055);
+        --bg-watermark: rgba(148, 163, 184, 0.045);
+
+        --glass-surface: rgba(15, 23, 38, 0.58);
+        --glass-surface-elevated: rgba(24, 36, 58, 0.76);
+        --glass-surface-subtle: rgba(10, 16, 28, 0.46);
+        --glass-slab-heavy: rgba(12, 19, 32, 0.74);
+        --glass-recessed: rgba(4, 7, 14, 0.65);
+
+        --glass-rim-top: rgba(255, 255, 255, 0.30);
+        --glass-rim-left: rgba(255, 255, 255, 0.19);
+        --glass-rim-right: rgba(0, 0, 0, 0.48);
+        --glass-rim-bottom: rgba(0, 0, 0, 0.75);
+        --glass-border-subtle: rgba(255, 255, 255, 0.08);
+
+        --glass-inner-shadow:
+          inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.22),
+          inset -1.5px -2px 3px 0 rgba(0, 0, 0, 0.60),
+          inset 0 0 28px rgba(59, 130, 246, 0.09);
+        --recess-inner-shadow:
+          inset 2px 4px 12px rgba(0, 0, 0, 0.75),
+          inset -1px -1px 2px rgba(255, 255, 255, 0.08);
+        --shadow-liquid-card:
+          0 20px 48px -14px rgba(0, 0, 0, 0.65),
+          0 4px 14px rgba(0, 0, 0, 0.35);
+
+        --text-main: #f8fafc;
+        --text-sub: #94a3b8;
+        --text-muted: #64748b;
+        --blue-main: #3b82f6;
+        --emerald-main: #10b981;
+        --rose-main: #f43f5e;
+        --amber-main: #f59e0b;
+        --svg-grid: rgba(148, 163, 184, 0.16);
+        --svg-text: #f8fafc;
+        --svg-muted: #94a3b8;
+      }
+    }
+
+    [data-theme="dark"] {
+      --bg-page: #05080f;
+      --bg-grid-line: rgba(148, 163, 184, 0.055);
+      --bg-watermark: rgba(148, 163, 184, 0.045);
+
+      --glass-surface: rgba(15, 23, 38, 0.58);
+      --glass-surface-elevated: rgba(24, 36, 58, 0.76);
+      --glass-surface-subtle: rgba(10, 16, 28, 0.46);
+      --glass-slab-heavy: rgba(12, 19, 32, 0.74);
+      --glass-recessed: rgba(4, 7, 14, 0.65);
+
+      --glass-rim-top: rgba(255, 255, 255, 0.30);
+      --glass-rim-left: rgba(255, 255, 255, 0.19);
+      --glass-rim-right: rgba(0, 0, 0, 0.48);
+      --glass-rim-bottom: rgba(0, 0, 0, 0.75);
+      --glass-border-subtle: rgba(255, 255, 255, 0.08);
+
+      --glass-inner-shadow:
+        inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.22),
+        inset -1.5px -2px 3px 0 rgba(0, 0, 0, 0.60),
+        inset 0 0 28px rgba(59, 130, 246, 0.09);
+      --recess-inner-shadow:
+        inset 2px 4px 12px rgba(0, 0, 0, 0.75),
+        inset -1px -1px 2px rgba(255, 255, 255, 0.08);
+      --shadow-liquid-card:
+        0 20px 48px -14px rgba(0, 0, 0, 0.65),
+        0 4px 14px rgba(0, 0, 0, 0.35);
+
+      --text-main: #f8fafc;
+      --text-sub: #94a3b8;
+      --text-muted: #64748b;
+      --blue-main: #3b82f6;
+      --emerald-main: #10b981;
+      --rose-main: #f43f5e;
+      --amber-main: #f59e0b;
+      --svg-grid: rgba(148, 163, 184, 0.16);
+      --svg-text: #f8fafc;
+      --svg-muted: #94a3b8;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg-page);
+      color: var(--text-sub);
+      line-height: 1.65;
+      font-size: 15px;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Pillar 1: Depth Plane (z-index: 0) */
+    .depth-plane {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+      background-image:
+        linear-gradient(to right, var(--bg-grid-line) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--bg-grid-line) 1px, transparent 1px);
+      background-size: 64px 64px;
+    }
+    .depth-backlight-a {
+      position: absolute;
+      width: 560px;
+      height: 560px;
+      top: -120px;
+      left: 14%;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(37, 99, 235, 0.18), transparent 70%);
+      filter: blur(55px);
+      animation: breathe 11s ease-in-out infinite alternate;
+    }
+    .depth-backlight-b {
+      position: absolute;
+      width: 480px;
+      height: 480px;
+      bottom: -100px;
+      right: 6%;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(5, 150, 105, 0.14), transparent 70%);
+      filter: blur(55px);
+      animation: breathe 14s ease-in-out infinite alternate-reverse;
+    }
+    .depth-watermark {
+      position: absolute;
+      right: -24px;
+      bottom: 4%;
+      font-family: var(--font-mono);
+      font-size: clamp(4.5rem, 11vw, 9.5rem);
+      font-weight: 700;
+      letter-spacing: -0.04em;
+      color: var(--bg-watermark);
+      user-select: none;
+      white-space: nowrap;
+    }
+    .frosted-grain-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.032;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+    @keyframes breathe {
+      from { transform: translate(0, 0) scale(1); }
+      to { transform: translate(22px, -16px) scale(1.06); }
+    }
+
+    /* Layout Shell: Floating Quartz Dock + Main Stage */
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      gap: 24px;
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 20px 22px 64px;
+    }
+    aside.floating-sidebar {
+      position: sticky;
+      top: 20px;
+      align-self: flex-start;
+      width: 232px;
+      flex-shrink: 0;
+      padding: 18px 16px;
+      border-radius: 28px;
+      background: var(--glass-slab-heavy);
+      backdrop-filter: blur(42px) saturate(190%);
+      -webkit-backdrop-filter: blur(42px) saturate(190%);
+      border-top: 1px solid var(--glass-rim-top);
+      border-left: 1px solid var(--glass-rim-left);
+      border-right: 1px solid var(--glass-rim-right);
+      border-bottom: 1px solid var(--glass-rim-bottom);
+      box-shadow: var(--glass-inner-shadow), var(--shadow-liquid-card);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .dock-brand {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 0.96rem;
+      color: var(--text-main);
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--glass-border-subtle);
+    }
+    .dock-group-title {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin: 0 0 6px 6px;
+    }
+    .dock-nav { display: flex; flex-direction: column; gap: 4px; }
+    .dock-link {
+      display: block;
+      text-decoration: none;
+      color: var(--text-sub);
+      font-size: 0.86rem;
+      font-weight: 500;
+      padding: 7px 11px;
+      border-radius: 12px;
+      transition: transform 0.22s var(--ease-spring), background 0.18s;
+    }
+    .dock-link:hover {
+      background: var(--glass-surface-elevated);
+      color: var(--text-main);
+      transform: translateY(-2px) scale(1.02);
+    }
+
+    /* Milled Recessed Wells (Negative Depth) */
+    .recessed-well {
+      background: var(--glass-recessed);
+      box-shadow: var(--recess-inner-shadow);
+      border-top: 1px solid var(--glass-rim-bottom);
+      border-left: 1px solid var(--glass-rim-right);
+      border-right: 1px solid var(--glass-rim-left);
+      border-bottom: 1px solid var(--glass-rim-top);
+      border-radius: 14px;
+      padding: 4px;
+    }
+    .theme-pill-box { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
+    .theme-btn {
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: var(--font-sans);
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 6px 4px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: transform 0.2s var(--ease-spring), background 0.16s, color 0.16s;
+    }
+    .theme-btn.active {
+      background: var(--glass-surface-elevated);
+      color: var(--blue-main);
+      box-shadow: var(--glass-inner-shadow);
+    }
+
+    /* Main Content Column */
+    .main-stage { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
+    .view-header-strip {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      padding: 18px 22px;
+      border-radius: 22px;
+      background: var(--glass-surface);
+      backdrop-filter: blur(28px) saturate(165%);
+      -webkit-backdrop-filter: blur(28px) saturate(165%);
+      border-top: 1px solid var(--glass-rim-top);
+      border-left: 1px solid var(--glass-rim-left);
+      border-right: 1px solid var(--glass-rim-right);
+      border-bottom: 1px solid var(--glass-rim-bottom);
+      box-shadow: var(--glass-inner-shadow), var(--shadow-liquid-card);
+    }
+    h1, h2 { font-family: var(--font-display); color: var(--text-main); margin: 0; letter-spacing: -0.02em; }
+    h1 { font-size: 1.4rem; }
+    h2 { font-size: 1.08rem; margin-bottom: 10px; }
+    .subtitle { margin: 4px 0 0; font-size: 0.88rem; color: var(--text-muted); max-width: 66ch; }
+
+    /* Elevated Acrylic Slab */
+    .engine-deck, .article-card {
+      padding: 20px 22px;
+      border-radius: 22px;
+      background: var(--glass-surface);
+      backdrop-filter: blur(30px) saturate(170%);
+      -webkit-backdrop-filter: blur(30px) saturate(170%);
+      border-top: 1px solid var(--glass-rim-top);
+      border-left: 1px solid var(--glass-rim-left);
+      border-right: 1px solid var(--glass-rim-right);
+      border-bottom: 1px solid var(--glass-rim-bottom);
+      box-shadow: var(--glass-inner-shadow), var(--shadow-liquid-card);
+    }
+
+    /* Spring Tactile Micro-Switches */
+    .subtab-segmented-control { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+    .tactile-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-sub);
+      font-family: var(--font-sans);
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: transform 0.22s var(--ease-spring), background 0.16s, box-shadow 0.16s;
+    }
+    .tactile-btn:hover { transform: translateY(-2px) scale(1.03); color: var(--text-main); }
+    .tactile-btn:active { transform: translateY(1.5px) scale(0.97); box-shadow: var(--recess-inner-shadow); }
+    .tactile-btn.active {
+      background: var(--glass-surface-elevated);
+      color: var(--blue-main);
+      border-top: 1px solid var(--glass-rim-top);
+      border-left: 1px solid var(--glass-rim-left);
+      box-shadow: var(--glass-inner-shadow);
+    }
+    .action-btn {
+      border-top: 1px solid var(--glass-rim-top);
+      border-left: 1px solid var(--glass-rim-left);
+      border-right: 1px solid var(--glass-rim-right);
+      border-bottom: 1px solid var(--glass-rim-bottom);
+      background: var(--glass-surface-elevated);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 0.83rem;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 12px;
+      cursor: pointer;
+      box-shadow: var(--glass-inner-shadow);
+      transition: transform 0.22s var(--ease-spring);
+    }
+    .action-btn:hover { transform: translateY(-2px) scale(1.03); }
+    .action-btn:active { transform: translateY(1.5px) scale(0.97); box-shadow: var(--recess-inner-shadow); }
+    .action-btn.primary { background: var(--blue-main); color: #ffffff; }
+
+    .sim-action-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .gauge-card {
+      padding: 11px 14px;
+      border-radius: 14px;
+      background: var(--glass-surface-subtle);
+      border-top: 1px solid var(--glass-rim-top);
+      border-left: 1px solid var(--glass-rim-left);
+      border-right: 1px solid var(--glass-rim-right);
+      border-bottom: 1px solid var(--glass-rim-bottom);
+    }
+    .gauge-label { font-size: 0.76rem; color: var(--text-muted); }
+    .gauge-val {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 1.06rem;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-top: 2px;
+    }
+    .conveyor-box {
+      padding: 12px;
+      border-radius: 16px;
+      background: var(--glass-recessed);
+      box-shadow: var(--recess-inner-shadow);
+      border-top: 1px solid var(--glass-rim-bottom);
+      border-left: 1px solid var(--glass-rim-right);
+      border-right: 1px solid var(--glass-rim-left);
+      border-bottom: 1px solid var(--glass-rim-top);
+      overflow-x: auto;
+    }
+    .note-well {
+      margin-top: 14px;
+      padding: 12px 15px;
+      border-radius: 14px;
+      border-left: 4px solid var(--blue-main);
+      background: var(--glass-surface-subtle);
+      font-size: 0.9rem;
+      max-width: 72ch;
+    }
+    .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    code {
+      font-family: var(--font-mono);
+      background: var(--glass-recessed);
+      padding: 1px 6px;
+      border-radius: 6px;
+      font-size: 0.86em;
+    }
+    input[type="range"] { accent-color: var(--blue-main); }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.86rem; }
+    th, td {
+      border: 1px solid var(--glass-border-subtle);
+      padding: 8px 10px;
+      text-align: left;
+      font-variant-numeric: tabular-nums;
+    }
+    th { background: var(--glass-surface-subtle); color: var(--text-main); font-weight: 600; }
+    details.glossary summary { cursor: pointer; font-weight: 600; color: var(--text-main); }
+    button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visible {
+      outline: 2px solid var(--blue-main);
+      outline-offset: 2px;
+    }
+
+    @media (max-width: 980px) {
+      .app-shell { flex-direction: column; padding: 14px 14px 48px; }
+      aside.floating-sidebar { position: static; width: 100%; border-radius: 20px; }
+      .dock-nav { flex-direction: row; flex-wrap: wrap; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .depth-backlight-a, .depth-backlight-b { animation: none !important; }
+      * { transition: none !important; }
+    }
+</style>
+</head>
+<body>
+  <div class="depth-plane" aria-hidden="true">
+    <div class="depth-backlight-a"></div>
+    <div class="depth-backlight-b"></div>
+    <div class="depth-watermark">SAFE_SOFTMAX_V0</div>
+  </div>
+  <div class="frosted-grain-overlay" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <aside class="floating-sidebar" aria-label="实验室导航">
+      <div class="dock-brand">CUDA 算子实验室</div>
+      <div>
+        <div class="dock-group-title">模块视图</div>
+        <nav class="dock-nav">
+          <a class="dock-link" href="#sim-stage">交互仿真实验室</a>
+          <a class="dock-link" href="#arch-guide">参数与硬件归属</a>
+          <a class="dock-link" href="#glossary-sec">术语对照</a>
+        </nav>
+      </div>
+      <div style="margin-top:auto;">
+        <div class="dock-group-title">光学主题</div>
+        <div class="recessed-well theme-pill-box" role="group" aria-label="主题切换">
+          <button class="theme-btn" id="theme-auto" onclick="setTheme('auto')">系统</button>
+          <button class="theme-btn" id="theme-light" onclick="setTheme('light')">浅色</button>
+          <button class="theme-btn" id="theme-dark" onclick="setTheme('dark')">深色</button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main-stage">
+      <header class="view-header-strip">
+        <div>
+          <h1>V0 单线程稳定实现（Safe Softmax）</h1>
+          <p class="subtitle">先解决 FP32（32 位单精度浮点数）指数溢出导致 NaN 的灾难，再建立 1 个线程包揽 1 整行、三遍扫描的正确性基线。</p>
+        </div>
+      </header>
+
+      <section id="sim-stage" class="engine-deck" aria-label="交互仿真实验室">
+        
+        <div class="sim-action-bar">
+          <div class="recessed-well subtab-segmented-control">
+            <button class="tactile-btn active" id="pre-0" onclick="loadPreset(0)">大分数 [1000,1001,1002]</button>
+            <button class="tactile-btn" id="pre-1" onclick="loadPreset(1)">临界 [88,89,90]</button>
+            <button class="tactile-btn" id="pre-2" onclick="loadPreset(2)">负缩放</button>
+            <button class="tactile-btn" id="pre-3" onclick="loadPreset(3)">安全 [1,2,3]</button>
+          </div>
+          <label for="scaleSlider" style="font-size:0.84rem;font-weight:600;">scale:</label>
+          <input type="range" id="scaleSlider" min="-2" max="2" step="0.5" value="1" oninput="onScaleInput()" />
+          <span class="num" id="scaleVal">1.0</span>
+        </div>
+        <div class="kpi-grid">
+          <div class="gauge-card"><div class="gauge-label">最大值 m</div><div class="gauge-val" id="kpiM">1002.00</div></div>
+          <div class="gauge-card"><div class="gauge-label">相对指数和 d</div><div class="gauge-val" id="kpiD">1.503214</div></div>
+          <div class="gauge-card"><div class="gauge-label">朴素版状态</div><div class="gauge-val" id="kpiNaive">Inf / Inf = NaN</div></div>
+          <div class="gauge-card"><div class="gauge-label">单线程读 X</div><div class="gauge-val">3 × n 次</div></div>
+        </div>
+        <div class="sim-action-bar">
+          <div class="recessed-well subtab-segmented-control">
+            <button class="tactile-btn active" id="pass-1" onclick="setPass(1)">第 1 遍：求最大值 m</button>
+            <button class="tactile-btn" id="pass-2" onclick="setPass(2)">第 2 遍：算指数和 d</button>
+            <button class="tactile-btn" id="pass-3" onclick="setPass(3)">第 3 遍：写回概率 Y</button>
+          </div>
+        </div>
+        <div class="conveyor-box">
+          <svg id="stageSvg" viewBox="0 0 880 250" width="100%" height="250" role="img" aria-label="V0 三遍扫描图"></svg>
+        </div>
+        <div class="note-well" id="stageNote"></div>
+        
+      </section>
+
+      <section id="arch-guide" class="article-card">
+        
+        <h2>逐列数值账本与硬件资源归属</h2>
+        <table>
+          <thead><tr><th>列 j</th><th>输入 X[j]</th><th>scaled(X[j], scale)</th><th>朴素 exp(x)</th><th>x - m</th><th>exp(x - m)</th><th>输出 Y[j]</th></tr></thead>
+          <tbody id="calcBody"></tbody>
+        </table>
+        <p style="margin-top:14px;"><strong>参数与资源归属：</strong>演示取 <code>rows = 3, n = 3</code>，暴露 256 线程块中 253 个线程空转 <code>return</code>；每个合法 <strong>CUDA 线程</strong>仅用 2 个寄存器（<code>m, d</code>），每个<strong>线程块</strong>使用 <code>0 B</code> 共享内存。</p>
+        
+      </section>
+
+      <section id="glossary-sec" class="article-card">
+        <details class="glossary">
+          <summary>术语对照（点击展开本页专业缩写）</summary>
+          <table>
+            <thead><tr><th>缩写 / 术语</th><th>英文全称</th><th>中文译名与白话解释</th></tr></thead>
+            <tbody>
+        <tr><td class="num">Softmax</td><td>Normalized Exponential Function</td><td>归一化指数函数：将一行分数映射为非负且和为 1 的概率分布。</td></tr>
+        <tr><td class="num">FP32</td><td>32-bit Single-Precision Float</td><td>32 位单精度浮点数：上限约 3.4e38，exp(88.73) 即溢出。</td></tr>
+        <tr><td class="num">NaN / Inf</td><td>Not a Number / Infinity</td><td>非数值 / 无穷大：Inf / Inf 无法求解，硬件输出 NaN。</td></tr>
+        </tbody>
+          </table>
+        </details>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+    function setTheme(mode) {
+      document.documentElement.setAttribute('data-theme', mode);
+      try { localStorage.setItem('agy-tutor-theme', mode); } catch (e) {}
+      ['auto', 'light', 'dark'].forEach(function(m) {
+        var el = document.getElementById('theme-' + m);
+        if (el) el.classList.toggle('active', m === mode);
+      });
+      if (typeof render === 'function') render();
+    }
+
+    const PRESETS = [{row:[1000,1001,1002],scale:1.0},{row:[88,89,90],scale:1.0},{row:[1000,1001,1002],scale:-1.0},{row:[1,2,3],scale:1.0}];
+    const state = { preset: 0, row: [1000,1001,1002], scale: 1.0, pass: 1 };
+    function loadPreset(i) {
+      state.preset = i; state.row = PRESETS[i].row.slice(); state.scale = PRESETS[i].scale;
+      document.getElementById('scaleSlider').value = state.scale;
+      [0,1,2,3].forEach(function(k){document.getElementById('pre-'+k).classList.toggle('active', k===i);});
+      render();
+    }
+    function onScaleInput() { state.scale = parseFloat(document.getElementById('scaleSlider').value); render(); }
+    function setPass(p) {
+      state.pass = p;
+      [1,2,3].forEach(function(k){document.getElementById('pass-'+k).classList.toggle('active', k===p);});
+      render();
+    }
+    function render() {
+      document.getElementById('scaleVal').textContent = state.scale.toFixed(1);
+      var scaled = state.row.map(function(x){return x*state.scale;});
+      var m = Math.max.apply(null, scaled);
+      var exps = scaled.map(function(x){return Math.exp(x-m);});
+      var d = exps.reduce(function(a,b){return a+b;}, 0);
+      var ov = scaled.some(function(x){return x>88.7228;});
+      document.getElementById('kpiM').textContent = m.toFixed(2);
+      document.getElementById('kpiD').textContent = d.toFixed(6);
+      document.getElementById('kpiNaive').textContent = ov ? 'Inf / Inf = NaN' : '正常';
+      var h = '';
+      for (var j=0; j<3; j++) {
+        var s = scaled[j];
+        h += '<tr><td class="num">'+j+'</td><td class="num">'+state.row[j]+'</td><td class="num">'+s.toFixed(2)+'</td><td class="num">'+(s>88.7228?'+Inf':Math.exp(s).toFixed(4))+'</td><td class="num">'+(s-m).toFixed(2)+'</td><td class="num">'+exps[j].toFixed(6)+'</td><td class="num">'+(exps[j]/d).toFixed(6)+'</td></tr>';
+      }
+      document.getElementById('calcBody').innerHTML = h;
+      var svg = document.getElementById('stageSvg');
+      var txt = css('--svg-text'), grid = css('--svg-grid'), blue = css('--blue-main'), ok = css('--emerald-main'), amber = css('--amber-main'), warn = css('--rose-main');
+      var col = state.pass===1 ? blue : (state.pass===2 ? amber : ok);
+      var out = '<text x="20" y="26" fill="'+txt+'" font-size="13" font-weight="700">'+(state.pass===1?'第 1 遍：求最大值 m':(state.pass===2?'第 2 遍：算指数和 d':'第 3 遍：写回概率 Y'))+'</text>';
+      for (var r=0; r<3; r++) {
+        var y = 48 + r*46;
+        out += '<rect x="20" y="'+y+'" width="134" height="34" rx="8" fill="none" stroke="'+col+'" stroke-width="1.8"/>';
+        out += '<text x="87" y="'+(y+21)+'" text-anchor="middle" fill="'+txt+'" font-size="11" font-family="var(--font-mono)">Thread '+r+' (行'+r+')</text>';
+        out += '<line x1="154" y1="'+(y+17)+'" x2="194" y2="'+(y+17)+'" stroke="'+col+'" stroke-width="1.6"/>';
+        for (var c=0; c<4; c++) {
+          var cx = 198 + c*112;
+          out += '<rect x="'+cx+'" y="'+y+'" width="98" height="34" rx="6" fill="none" stroke="'+grid+'" stroke-width="1.2"/>';
+          out += '<text x="'+(cx+49)+'" y="'+(y+21)+'" text-anchor="middle" fill="'+txt+'" font-size="11" font-family="var(--font-mono)">'+(c<3?('col '+c+'='+scaled[c].toFixed(0)):'... n-1')+'</text>';
+        }
+        out += '<rect x="660" y="'+y+'" width="190" height="34" rx="8" fill="none" stroke="'+ok+'" stroke-width="1.6"/>';
+        out += '<text x="755" y="'+(y+21)+'" text-anchor="middle" fill="'+ok+'" font-size="11" font-weight="600" font-family="var(--font-mono)">'+(state.pass===1?('m='+m.toFixed(1)):(state.pass===2?('d='+d.toFixed(3)):'写 Y['+r+',j]'))+'</text>';
+      }
+      out += '<rect x="20" y="198" width="830" height="34" rx="8" fill="none" stroke="'+warn+'" stroke-dasharray="5,4" stroke-width="1.4"/>';
+      out += '<text x="435" y="219" text-anchor="middle" fill="'+warn+'" font-size="12" font-weight="600">Thread 3 ~ 255：row >= rows 立即 return（253 线程闲置）</text>';
+      svg.innerHTML = out;
+      document.getElementById('stageNote').innerHTML = state.pass===1 ? '第 1 遍：从 <code>-INFINITY</code> 出发先调用 <code>scaled()</code> 再求最大值。' : (state.pass===2 ? '第 2 遍：相对指数被锁在 <code>(0, 1]</code>，绝对不会溢出。' : '第 3 遍：再次重读 <code>X</code> 写出概率，总共读取 <code>3n</code> 次全局显存。');
+    }
+        
+    (function() {
+      setTheme(document.documentElement.getAttribute('data-theme') || 'auto');
+      if (window.matchMedia) {
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function() {
+          if ((document.documentElement.getAttribute('data-theme') || 'auto') === 'auto' && typeof render === 'function') render();
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

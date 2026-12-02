@@ -1,5 +1,14 @@
 # V3寄存器缓存
 
+> 💡 **交互式视觉教学辅助**：可在浏览器中直接打开本目录下的自适应深浅色交互页：[register-cache-online-tutor.html](register-cache-online-tutor.html)（交互查看 `cache[32]` 槽位映射 `j = t + k*256` 与 `256 × 32 = 8192` 列上限）。
+
+## 术语对照
+
+| 缩写 / 术语 | 英文全称 | 中文译名 |
+| --- | --- | --- |
+| `cache[32]` | Thread-Private 32-Slot Cache | 线程私有 32 槽缓存数组 |
+| `Register Spilling` | Register Spill to Local Memory | 寄存器溢出 |
+
 ## 遇到什么麻烦
 
 V2 的两遍扫描都要从显存取原值：第一遍取值攒状态，第二遍取同样的值写概率。同一批数在显存和线程之间来回两趟，第二趟纯粹是因为第一遍没把数留住——读过的值随手扔了，写概率时只好原样再取一遍。行越宽，这趟冤枉路越长。

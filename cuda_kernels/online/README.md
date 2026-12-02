@@ -52,6 +52,16 @@
 
 演示只打印输入与输出；验证遍历本组多尺寸，对照64位浮点结果与语义约束。需要比较速度时再用`benchmark.py --family online --trials 5 --warmup 10 --iters 10`保留多轮数据。附加`--output`使用新文件名，不覆盖旧记录。
 
+## 交互式教学网页
+
+本模块为 Online Softmax 从 V0 到 V4 的每一个版本均配套制作了**自适应深浅色主题、离线自包含的交互式微架构教学网页**：
+
+- **V0 单线程在线递推**：[online-softmax-v0-tutor.html](版本V0-单线程在线递推/online-softmax-v0-tutor.html)（`State{m, d}` 随身账本、最大值抬升时的指数重缩放与两遍扫描本质）。
+- **V1 并行状态合并**：[parallel-state-merge-tutor.html](版本V1-并行状态合并/parallel-state-merge-tutor.html)（`merge(A, B)` 结合律合账、`d == 0` 空状态单位元护栏与两级状态交换）。
+- **V2 向量化在线递推**：[vectorized-online-tutor.html](版本V2-向量化在线递推/vectorized-online-tutor.html)（`float4` 一次搬 4 列与线程内 4 步顺序递推依赖）。
+- **V3 寄存器缓存**：[register-cache-online-tutor.html](版本V3-寄存器缓存/register-cache-online-tutor.html)（每线程 `cache[32]` 跨步映射 `j = t + k*256` 与 `n <= 8192` 容量红线）。
+- **V4 多行跨步循环**：[grid-stride-online-tutor.html](版本V4-多行跨步循环/grid-stride-online-tutor.html)（`min(rows, SM*4)` 块数封顶、跨行循环重置与尾部屏障）。
+
 ## 卡住时查哪
 
 - 读不懂线程号、指针、显存和生命周期：[执行与内存](../common/执行与内存.md)。

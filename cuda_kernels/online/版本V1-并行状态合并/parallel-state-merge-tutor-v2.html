@@ -1,0 +1,1386 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-palette="navy">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Online Softmax V1 并行状态合并交互实验室（新版 tech-orator 对照版）：高斯模糊与哑光质感混用（无液态玻璃）、支持深蓝/墨绿同色系三档渐变及雾霾藕粉/灰紫燕麦莫兰迪四套配色实时切换。">
+  <title>Online Softmax V1 · 并行状态合并（新版 tech-orator 质感对照版）</title>
+  <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/regular.css">
+  <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/medium.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+  <script>
+    (function () {
+      try {
+        var savedTheme = localStorage.getItem('tech-orator-v2-theme');
+        if (savedTheme === 'light' || savedTheme === 'dark') {
+          document.documentElement.setAttribute('data-theme', savedTheme);
+        } else {
+          document.documentElement.removeAttribute('data-theme');
+        }
+        var savedPal = localStorage.getItem('tech-orator-v2-palette');
+        if (savedPal === 'navy' || savedPal === 'forest' || savedPal === 'haze' || savedPal === 'oat') {
+          document.documentElement.setAttribute('data-palette', savedPal);
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    /* =========================================================================
+       New tech-orator Visual System:
+         - NO Liquid Glass (no wet specular rims, no glowing neon rainbow orbs)
+         - Hybrid: Localized Gaussian Blur (Sidebar / Top Strip) + Matte Tactile Slabs
+         - 4 Approved Restrained Palettes:
+             1) navy   : 深蓝 #1F3A5F -> 雾蓝 #6E8CA8 -> 月白 #DCE6EE
+             2) forest : 墨绿 #2E463B -> 鼠尾草 #9CAF88 -> 奶绿 #E6EBE0
+             3) haze   : 雾霾蓝 #A8B0B8 + 藕粉 #C9B3B3 + 豆沙绿 #A9B5A2
+             4) oat    : 灰紫 #B0A8B5 + 燕麦 #CFC4B4 + 灰褐 #B7B0A6
+       ========================================================================= */
+    :root,
+    :root[data-palette="navy"] {
+      color-scheme: light dark;
+      --font-sans: "Inter", "HarmonyOS Sans SC", "HarmonyOS_Regular", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-display: "Inter", "HarmonyOS Sans SC", "HarmonyOS_Medium", "HarmonyOS_Regular", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+
+      /* Palette 1: Tone-on-tone Deep Navy (#1F3A5F -> #6E8CA8 -> #DCE6EE) */
+      --swatch-1: #1F3A5F;
+      --swatch-2: #6E8CA8;
+      --swatch-3: #DCE6EE;
+
+      --bg-page: #DCE6EE;
+      --bg-wash-a: rgba(31, 58, 95, 0.08);
+      --bg-wash-b: rgba(110, 140, 168, 0.14);
+      --bg-grid-line: rgba(31, 58, 95, 0.055);
+      --bg-watermark: rgba(31, 58, 95, 0.045);
+
+      /* Hybrid Material Surfaces: Gaussian Blur Shell + Matte Tactile Content Slabs */
+      --surface-blur: rgba(244, 248, 251, 0.78);
+      --surface-blur-strong: rgba(247, 250, 252, 0.84);
+      --surface-matte: #F6F9FB;
+      --surface-elevated: #FFFFFF;
+      --surface-recessed: rgba(110, 140, 168, 0.16);
+      --border-hairline: rgba(31, 58, 95, 0.13);
+      --border-strong: rgba(31, 58, 95, 0.22);
+
+      --shadow-matte: 0 10px 26px -14px rgba(31, 58, 95, 0.16), 0 1px 3px rgba(31, 58, 95, 0.06);
+      --shadow-dock: 0 16px 36px -18px rgba(31, 58, 95, 0.20), 0 2px 6px rgba(31, 58, 95, 0.07);
+      --recess-inner-shadow: inset 2px 3px 8px rgba(31, 58, 95, 0.11), inset -1px -1px 3px rgba(255, 255, 255, 0.72);
+
+      --text-main: #182940;
+      --text-sub: #3A506B;
+      --text-muted: #5A7088;
+
+      --accent-primary: #1F3A5F;
+      --accent-primary-soft: rgba(31, 58, 95, 0.11);
+      --accent-mid: #4B6E91;
+      --accent-mid-soft: rgba(110, 140, 168, 0.20);
+      --signal-ok: #2E5B4C;
+      --signal-ok-soft: rgba(46, 91, 76, 0.12);
+      --signal-warn: #8A5D2E;
+      --signal-warn-soft: rgba(138, 93, 46, 0.12);
+      --signal-err: #9E434D;
+      --signal-err-soft: rgba(158, 67, 77, 0.13);
+      --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    /* Palette 2: Tone-on-tone Ink Green (#2E463B -> #9CAF88 -> #E6EBE0) */
+    :root[data-palette="forest"] {
+      --swatch-1: #2E463B;
+      --swatch-2: #9CAF88;
+      --swatch-3: #E6EBE0;
+
+      --bg-page: #E6EBE0;
+      --bg-wash-a: rgba(46, 70, 59, 0.08);
+      --bg-wash-b: rgba(156, 175, 136, 0.18);
+      --bg-grid-line: rgba(46, 70, 59, 0.055);
+      --bg-watermark: rgba(46, 70, 59, 0.045);
+
+      --surface-blur: rgba(246, 249, 243, 0.78);
+      --surface-blur-strong: rgba(249, 251, 247, 0.85);
+      --surface-matte: #F7FAF4;
+      --surface-elevated: #FFFFFF;
+      --surface-recessed: rgba(156, 175, 136, 0.22);
+      --border-hairline: rgba(46, 70, 59, 0.14);
+      --border-strong: rgba(46, 70, 59, 0.24);
+
+      --shadow-matte: 0 10px 26px -14px rgba(46, 70, 59, 0.16), 0 1px 3px rgba(46, 70, 59, 0.06);
+      --shadow-dock: 0 16px 36px -18px rgba(46, 70, 59, 0.20), 0 2px 6px rgba(46, 70, 59, 0.07);
+      --recess-inner-shadow: inset 2px 3px 8px rgba(46, 70, 59, 0.11), inset -1px -1px 3px rgba(255, 255, 255, 0.75);
+
+      --text-main: #21332B;
+      --text-sub: #3E5449;
+      --text-muted: #5F7368;
+
+      --accent-primary: #2E463B;
+      --accent-primary-soft: rgba(46, 70, 59, 0.12);
+      --accent-mid: #5E7555;
+      --accent-mid-soft: rgba(156, 175, 136, 0.24);
+      --signal-ok: #2E5A44;
+      --signal-ok-soft: rgba(46, 90, 68, 0.13);
+      --signal-warn: #8B6536;
+      --signal-warn-soft: rgba(139, 101, 54, 0.13);
+      --signal-err: #9A4848;
+      --signal-err-soft: rgba(154, 72, 72, 0.13);
+    }
+
+    /* Palette 3: Muted Morandi Haze Blue + Lotus Pink + Bean Green (#A8B0B8 + #C9B3B3 + #A9B5A2) */
+    :root[data-palette="haze"] {
+      --swatch-1: #A8B0B8;
+      --swatch-2: #C9B3B3;
+      --swatch-3: #A9B5A2;
+
+      --bg-page: #E9ECEE;
+      --bg-wash-a: rgba(168, 176, 184, 0.22);
+      --bg-wash-b: rgba(201, 179, 179, 0.18);
+      --bg-grid-line: rgba(74, 84, 94, 0.055);
+      --bg-watermark: rgba(74, 84, 94, 0.045);
+
+      --surface-blur: rgba(248, 248, 249, 0.80);
+      --surface-blur-strong: rgba(250, 250, 251, 0.86);
+      --surface-matte: #F7F7F8;
+      --surface-elevated: #FFFFFF;
+      --surface-recessed: rgba(168, 176, 184, 0.22);
+      --border-hairline: rgba(88, 96, 105, 0.15);
+      --border-strong: rgba(88, 96, 105, 0.25);
+
+      --shadow-matte: 0 10px 26px -14px rgba(58, 66, 74, 0.14), 0 1px 3px rgba(58, 66, 74, 0.05);
+      --shadow-dock: 0 16px 36px -18px rgba(58, 66, 74, 0.18), 0 2px 6px rgba(58, 66, 74, 0.06);
+      --recess-inner-shadow: inset 2px 3px 8px rgba(74, 84, 94, 0.11), inset -1px -1px 3px rgba(255, 255, 255, 0.75);
+
+      --text-main: #2D343B;
+      --text-sub: #4F5861;
+      --text-muted: #6C757E;
+
+      --accent-primary: #526170;
+      --accent-primary-soft: rgba(168, 176, 184, 0.28);
+      --accent-mid: #856A6A;
+      --accent-mid-soft: rgba(201, 179, 179, 0.28);
+      --signal-ok: #4F644A;
+      --signal-ok-soft: rgba(169, 181, 162, 0.30);
+      --signal-warn: #836A4E;
+      --signal-warn-soft: rgba(196, 174, 146, 0.26);
+      --signal-err: #925359;
+      --signal-err-soft: rgba(201, 179, 179, 0.34);
+    }
+
+    /* Palette 4: Muted Morandi Dusty Purple + Oat + Taupe (#B0A8B5 + #CFC4B4 + #B7B0A6) */
+    :root[data-palette="oat"] {
+      --swatch-1: #B0A8B5;
+      --swatch-2: #CFC4B4;
+      --swatch-3: #B7B0A6;
+
+      --bg-page: #EFECE7;
+      --bg-wash-a: rgba(176, 168, 181, 0.18);
+      --bg-wash-b: rgba(207, 196, 180, 0.24);
+      --bg-grid-line: rgba(94, 86, 79, 0.055);
+      --bg-watermark: rgba(94, 86, 79, 0.045);
+
+      --surface-blur: rgba(250, 248, 245, 0.80);
+      --surface-blur-strong: rgba(252, 250, 247, 0.86);
+      --surface-matte: #F9F7F4;
+      --surface-elevated: #FFFFFF;
+      --surface-recessed: rgba(183, 176, 166, 0.23);
+      --border-hairline: rgba(102, 93, 85, 0.15);
+      --border-strong: rgba(102, 93, 85, 0.25);
+
+      --shadow-matte: 0 10px 26px -14px rgba(72, 64, 58, 0.14), 0 1px 3px rgba(72, 64, 58, 0.05);
+      --shadow-dock: 0 16px 36px -18px rgba(72, 64, 58, 0.18), 0 2px 6px rgba(72, 64, 58, 0.06);
+      --recess-inner-shadow: inset 2px 3px 8px rgba(84, 76, 68, 0.11), inset -1px -1px 3px rgba(255, 255, 255, 0.78);
+
+      --text-main: #322D35;
+      --text-sub: #544D57;
+      --text-muted: #706870;
+
+      --accent-primary: #5D5366;
+      --accent-primary-soft: rgba(176, 168, 181, 0.28);
+      --accent-mid: #7A6B58;
+      --accent-mid-soft: rgba(207, 196, 180, 0.32);
+      --signal-ok: #4E6352;
+      --signal-ok-soft: rgba(169, 181, 162, 0.26);
+      --signal-warn: #866844;
+      --signal-warn-soft: rgba(207, 196, 180, 0.36);
+      --signal-err: #94525B;
+      --signal-err-soft: rgba(196, 152, 158, 0.28);
+    }
+
+    /* Dark Mode Variants (Muted Tone-Matched, Zero Harsh Neon) */
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]),
+      :root[data-palette="navy"]:not([data-theme="light"]) {
+        --bg-page: #111A26;
+        --bg-wash-a: rgba(110, 140, 168, 0.14);
+        --bg-wash-b: rgba(31, 58, 95, 0.26);
+        --bg-grid-line: rgba(220, 230, 238, 0.05);
+        --bg-watermark: rgba(220, 230, 238, 0.04);
+        --surface-blur: rgba(21, 32, 47, 0.80);
+        --surface-blur-strong: rgba(19, 29, 43, 0.86);
+        --surface-matte: #172334;
+        --surface-elevated: #1E2E43;
+        --surface-recessed: rgba(9, 15, 24, 0.62);
+        --border-hairline: rgba(220, 230, 238, 0.12);
+        --border-strong: rgba(220, 230, 238, 0.22);
+        --shadow-matte: 0 12px 30px -14px rgba(0, 0, 0, 0.55), 0 1px 4px rgba(0, 0, 0, 0.34);
+        --shadow-dock: 0 18px 40px -16px rgba(0, 0, 0, 0.65), 0 2px 8px rgba(0, 0, 0, 0.42);
+        --recess-inner-shadow: inset 2px 3px 10px rgba(0, 0, 0, 0.62), inset -1px -1px 2px rgba(220, 230, 238, 0.07);
+        --text-main: #E9F0F6;
+        --text-sub: #BAC8D6;
+        --text-muted: #8FA3B8;
+        --accent-primary: #93B2CE;
+        --accent-primary-soft: rgba(110, 140, 168, 0.22);
+        --accent-mid: #B9CDE0;
+        --accent-mid-soft: rgba(220, 230, 238, 0.14);
+        --signal-ok: #92BA9D;
+        --signal-ok-soft: rgba(146, 186, 157, 0.17);
+        --signal-warn: #D4B284;
+        --signal-warn-soft: rgba(212, 178, 132, 0.17);
+        --signal-err: #D99BA0;
+        --signal-err-soft: rgba(217, 155, 160, 0.18);
+      }
+      :root[data-palette="forest"]:not([data-theme="light"]) {
+        --bg-page: #131D18;
+        --bg-wash-a: rgba(156, 175, 136, 0.13);
+        --bg-wash-b: rgba(46, 70, 59, 0.26);
+        --bg-grid-line: rgba(230, 235, 224, 0.05);
+        --bg-watermark: rgba(230, 235, 224, 0.04);
+        --surface-blur: rgba(24, 36, 30, 0.80);
+        --surface-blur-strong: rgba(21, 33, 27, 0.86);
+        --surface-matte: #1B2A23;
+        --surface-elevated: #23362D;
+        --surface-recessed: rgba(10, 16, 13, 0.64);
+        --border-hairline: rgba(230, 235, 224, 0.12);
+        --border-strong: rgba(230, 235, 224, 0.22);
+        --text-main: #EDF2E8;
+        --text-sub: #C3D0BC;
+        --text-muted: #94A692;
+        --accent-primary: #A6BD95;
+        --accent-primary-soft: rgba(156, 175, 136, 0.20);
+        --accent-mid: #C8D6BC;
+        --accent-mid-soft: rgba(230, 235, 224, 0.14);
+        --signal-ok: #9EC2A2;
+        --signal-ok-soft: rgba(158, 194, 162, 0.18);
+        --signal-warn: #D3B68B;
+        --signal-warn-soft: rgba(211, 182, 139, 0.17);
+        --signal-err: #D69B9B;
+        --signal-err-soft: rgba(214, 155, 155, 0.18);
+      }
+      :root[data-palette="haze"]:not([data-theme="light"]) {
+        --bg-page: #181B1E;
+        --bg-wash-a: rgba(168, 176, 184, 0.12);
+        --bg-wash-b: rgba(201, 179, 179, 0.10);
+        --bg-grid-line: rgba(220, 224, 228, 0.045);
+        --bg-watermark: rgba(220, 224, 228, 0.04);
+        --surface-blur: rgba(31, 35, 39, 0.82);
+        --surface-blur-strong: rgba(28, 31, 35, 0.88);
+        --surface-matte: #212529;
+        --surface-elevated: #2A2F35;
+        --surface-recessed: rgba(13, 15, 18, 0.65);
+        --border-hairline: rgba(208, 214, 220, 0.12);
+        --border-strong: rgba(208, 214, 220, 0.22);
+        --text-main: #ECEFF2;
+        --text-sub: #C1C7CE;
+        --text-muted: #98A0A8;
+        --accent-primary: #B4BDC6;
+        --accent-primary-soft: rgba(168, 176, 184, 0.20);
+        --accent-mid: #D1BCBC;
+        --accent-mid-soft: rgba(201, 179, 179, 0.20);
+        --signal-ok: #B4C1AE;
+        --signal-ok-soft: rgba(169, 181, 162, 0.20);
+        --signal-warn: #D4BE9E;
+        --signal-warn-soft: rgba(212, 190, 158, 0.18);
+        --signal-err: #D9A7AC;
+        --signal-err-soft: rgba(201, 179, 179, 0.22);
+      }
+      :root[data-palette="oat"]:not([data-theme="light"]) {
+        --bg-page: #1C1A1D;
+        --bg-wash-a: rgba(176, 168, 181, 0.12);
+        --bg-wash-b: rgba(207, 196, 180, 0.11);
+        --bg-grid-line: rgba(226, 220, 212, 0.045);
+        --bg-watermark: rgba(226, 220, 212, 0.04);
+        --surface-blur: rgba(36, 33, 38, 0.82);
+        --surface-blur-strong: rgba(32, 29, 34, 0.88);
+        --surface-matte: #252227;
+        --surface-elevated: #302C32;
+        --surface-recessed: rgba(15, 13, 16, 0.65);
+        --border-hairline: rgba(216, 208, 198, 0.12);
+        --border-strong: rgba(216, 208, 198, 0.22);
+        --text-main: #F1ECE6;
+        --text-sub: #CBC3BC;
+        --text-muted: #A19893;
+        --accent-primary: #C2BAC8;
+        --accent-primary-soft: rgba(176, 168, 181, 0.22);
+        --accent-mid: #D8CEBF;
+        --accent-mid-soft: rgba(207, 196, 180, 0.20);
+        --signal-ok: #B4C2B0;
+        --signal-ok-soft: rgba(169, 181, 162, 0.19);
+        --signal-warn: #DAC5A6;
+        --signal-warn-soft: rgba(207, 196, 180, 0.20);
+        --signal-err: #D7A4AA;
+        --signal-err-soft: rgba(215, 164, 170, 0.20);
+      }
+    }
+
+    [data-theme="dark"],
+    [data-theme="dark"][data-palette="navy"] {
+      --bg-page: #111A26;
+      --bg-wash-a: rgba(110, 140, 168, 0.14);
+      --bg-wash-b: rgba(31, 58, 95, 0.26);
+      --bg-grid-line: rgba(220, 230, 238, 0.05);
+      --bg-watermark: rgba(220, 230, 238, 0.04);
+      --surface-blur: rgba(21, 32, 47, 0.80);
+      --surface-blur-strong: rgba(19, 29, 43, 0.86);
+      --surface-matte: #172334;
+      --surface-elevated: #1E2E43;
+      --surface-recessed: rgba(9, 15, 24, 0.62);
+      --border-hairline: rgba(220, 230, 238, 0.12);
+      --border-strong: rgba(220, 230, 238, 0.22);
+      --shadow-matte: 0 12px 30px -14px rgba(0, 0, 0, 0.55), 0 1px 4px rgba(0, 0, 0, 0.34);
+      --shadow-dock: 0 18px 40px -16px rgba(0, 0, 0, 0.65), 0 2px 8px rgba(0, 0, 0, 0.42);
+      --recess-inner-shadow: inset 2px 3px 10px rgba(0, 0, 0, 0.62), inset -1px -1px 2px rgba(220, 230, 238, 0.07);
+      --text-main: #E9F0F6;
+      --text-sub: #BAC8D6;
+      --text-muted: #8FA3B8;
+      --accent-primary: #93B2CE;
+      --accent-primary-soft: rgba(110, 140, 168, 0.22);
+      --accent-mid: #B9CDE0;
+      --accent-mid-soft: rgba(220, 230, 238, 0.14);
+      --signal-ok: #92BA9D;
+      --signal-ok-soft: rgba(146, 186, 157, 0.17);
+      --signal-warn: #D4B284;
+      --signal-warn-soft: rgba(212, 178, 132, 0.17);
+      --signal-err: #D99BA0;
+      --signal-err-soft: rgba(217, 155, 160, 0.18);
+    }
+    [data-theme="dark"][data-palette="forest"] {
+      --bg-page: #131D18;
+      --bg-wash-a: rgba(156, 175, 136, 0.13);
+      --bg-wash-b: rgba(46, 70, 59, 0.26);
+      --bg-grid-line: rgba(230, 235, 224, 0.05);
+      --bg-watermark: rgba(230, 235, 224, 0.04);
+      --surface-blur: rgba(24, 36, 30, 0.80);
+      --surface-blur-strong: rgba(21, 33, 27, 0.86);
+      --surface-matte: #1B2A23;
+      --surface-elevated: #23362D;
+      --surface-recessed: rgba(10, 16, 13, 0.64);
+      --border-hairline: rgba(230, 235, 224, 0.12);
+      --border-strong: rgba(230, 235, 224, 0.22);
+      --text-main: #EDF2E8;
+      --text-sub: #C3D0BC;
+      --text-muted: #94A692;
+      --accent-primary: #A6BD95;
+      --accent-primary-soft: rgba(156, 175, 136, 0.20);
+      --accent-mid: #C8D6BC;
+      --accent-mid-soft: rgba(230, 235, 224, 0.14);
+      --signal-ok: #9EC2A2;
+      --signal-ok-soft: rgba(158, 194, 162, 0.18);
+      --signal-warn: #D3B68B;
+      --signal-warn-soft: rgba(211, 182, 139, 0.17);
+      --signal-err: #D69B9B;
+      --signal-err-soft: rgba(214, 155, 155, 0.18);
+    }
+    [data-theme="dark"][data-palette="haze"] {
+      --bg-page: #181B1E;
+      --bg-wash-a: rgba(168, 176, 184, 0.12);
+      --bg-wash-b: rgba(201, 179, 179, 0.10);
+      --bg-grid-line: rgba(220, 224, 228, 0.045);
+      --bg-watermark: rgba(220, 224, 228, 0.04);
+      --surface-blur: rgba(31, 35, 39, 0.82);
+      --surface-blur-strong: rgba(28, 31, 35, 0.88);
+      --surface-matte: #212529;
+      --surface-elevated: #2A2F35;
+      --surface-recessed: rgba(13, 15, 18, 0.65);
+      --border-hairline: rgba(208, 214, 220, 0.12);
+      --border-strong: rgba(208, 214, 220, 0.22);
+      --text-main: #ECEFF2;
+      --text-sub: #C1C7CE;
+      --text-muted: #98A0A8;
+      --accent-primary: #B4BDC6;
+      --accent-primary-soft: rgba(168, 176, 184, 0.20);
+      --accent-mid: #D1BCBC;
+      --accent-mid-soft: rgba(201, 179, 179, 0.20);
+      --signal-ok: #B4C1AE;
+      --signal-ok-soft: rgba(169, 181, 162, 0.20);
+      --signal-warn: #D4BE9E;
+      --signal-warn-soft: rgba(212, 190, 158, 0.18);
+      --signal-err: #D9A7AC;
+      --signal-err-soft: rgba(201, 179, 179, 0.22);
+    }
+    [data-theme="dark"][data-palette="oat"] {
+      --bg-page: #1C1A1D;
+      --bg-wash-a: rgba(176, 168, 181, 0.12);
+      --bg-wash-b: rgba(207, 196, 180, 0.11);
+      --bg-grid-line: rgba(226, 220, 212, 0.045);
+      --bg-watermark: rgba(226, 220, 212, 0.04);
+      --surface-blur: rgba(36, 33, 38, 0.82);
+      --surface-blur-strong: rgba(32, 29, 34, 0.88);
+      --surface-matte: #252227;
+      --surface-elevated: #302C32;
+      --surface-recessed: rgba(15, 13, 16, 0.65);
+      --border-hairline: rgba(216, 208, 198, 0.12);
+      --border-strong: rgba(216, 208, 198, 0.22);
+      --text-main: #F1ECE6;
+      --text-sub: #CBC3BC;
+      --text-muted: #A19893;
+      --accent-primary: #C2BAC8;
+      --accent-primary-soft: rgba(176, 168, 181, 0.22);
+      --accent-mid: #D8CEBF;
+      --accent-mid-soft: rgba(207, 196, 180, 0.20);
+      --signal-ok: #B4C2B0;
+      --signal-ok-soft: rgba(169, 181, 162, 0.19);
+      --signal-warn: #DAC5A6;
+      --signal-warn-soft: rgba(207, 196, 180, 0.20);
+      --signal-err: #D7A4AA;
+      --signal-err-soft: rgba(215, 164, 170, 0.20);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; min-height: 100%; }
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg-page);
+      color: var(--text-main);
+      line-height: 1.66;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.89em;
+      padding: 1.5px 6px;
+      border-radius: 6px;
+      background: var(--surface-recessed);
+      color: var(--text-main);
+    }
+    :focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+
+    /* Pillar 1: Quiet Matte Mineral/Paper Depth Plane (Zero Neon Orbs) */
+    .depth-plane {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+      background:
+        radial-gradient(65% 55% at 8% 6%, var(--bg-wash-a) 0%, transparent 72%),
+        radial-gradient(58% 50% at 92% 92%, var(--bg-wash-b) 0%, transparent 72%),
+        linear-gradient(to right, var(--bg-grid-line) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--bg-grid-line) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 64px 64px, 64px 64px;
+    }
+    .depth-watermark {
+      position: fixed;
+      right: -1.5vw;
+      bottom: -3.5vh;
+      font-family: var(--font-mono);
+      font-size: clamp(68px, 12.5vw, 164px);
+      font-weight: 700;
+      letter-spacing: -0.04em;
+      color: var(--bg-watermark);
+      white-space: nowrap;
+      user-select: none;
+    }
+    .frosted-grain-overlay {
+      position: fixed;
+      inset: 0;
+      opacity: 0.042;
+      pointer-events: none;
+    }
+
+    /* App Layout */
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: 264px minmax(0, 1fr);
+      gap: 22px;
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px;
+      min-height: 100vh;
+    }
+
+    /* Hybrid Material A: Localized Gaussian Blur Navigation Dock & Header Strip */
+    .blur-surface {
+      background: var(--surface-blur);
+      backdrop-filter: blur(22px) saturate(1.15);
+      -webkit-backdrop-filter: blur(22px) saturate(1.15);
+      border: 1px solid var(--border-hairline);
+      box-shadow: var(--shadow-matte);
+      border-radius: 20px;
+    }
+
+    /* Hybrid Material B: Matte Tactile Content Slabs (Crisp Paper/Stone, NO Liquid Glass) */
+    .matte-slab {
+      background: var(--surface-matte);
+      border: 1px solid var(--border-hairline);
+      box-shadow: var(--shadow-matte);
+      border-radius: 20px;
+    }
+
+    .floating-sidebar {
+      position: sticky;
+      top: 20px;
+      height: calc(100vh - 40px);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding: 18px 15px;
+      border-radius: 22px;
+      background: var(--surface-blur-strong);
+      backdrop-filter: blur(24px) saturate(1.15);
+      -webkit-backdrop-filter: blur(24px) saturate(1.15);
+      border: 1px solid var(--border-hairline);
+      box-shadow: var(--shadow-dock);
+      overflow-y: auto;
+    }
+    .brand-block {
+      padding: 2px 6px 12px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+    .brand-tag {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--accent-primary-soft);
+      color: var(--accent-primary);
+    }
+    .brand-title {
+      margin: 8px 0 2px;
+      font-family: var(--font-display);
+      font-size: 16.5px;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+    .brand-sub { margin: 0; font-size: 12px; color: var(--text-muted); }
+    .nav-group-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      padding: 0 6px;
+      margin-bottom: 6px;
+    }
+    .dock-nav { display: flex; flex-direction: column; gap: 5px; }
+    .dock-btn {
+      width: 100%;
+      text-align: left;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-sub);
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      font-weight: 500;
+      padding: 9px 12px;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: transform 0.2s var(--ease-spring), background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+    }
+    .dock-btn:hover { background: var(--surface-recessed); color: var(--text-main); transform: translateY(-1px); }
+    .dock-btn.active {
+      background: var(--surface-elevated);
+      color: var(--accent-primary);
+      font-weight: 600;
+      border-color: var(--border-strong);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+    }
+
+    .sidebar-kpi {
+      padding: 12px;
+      border-radius: 14px;
+      background: var(--surface-recessed);
+      box-shadow: var(--recess-inner-shadow);
+      font-size: 12px;
+      color: var(--text-sub);
+    }
+    .sidebar-kpi strong {
+      display: block;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 15px;
+      color: var(--signal-ok);
+      margin-top: 2px;
+    }
+
+    /* Live 4-Palette Switcher (Showcases All New tech-orator Palettes) */
+    .palette-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .pal-btn {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding: 8px 9px;
+      border-radius: 11px;
+      border: 1px solid var(--border-hairline);
+      background: var(--surface-elevated);
+      color: var(--text-sub);
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+      transition: transform 0.18s var(--ease-spring), border-color 0.16s ease;
+    }
+    .pal-btn:hover { transform: translateY(-1px); border-color: var(--border-strong); }
+    .pal-btn.active {
+      border-color: var(--accent-primary);
+      color: var(--text-main);
+      font-weight: 600;
+      box-shadow: 0 0 0 1.5px var(--accent-primary-soft);
+    }
+    .swatch-strip {
+      display: flex;
+      height: 8px;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(0, 0, 0, 0.08);
+    }
+    .swatch-strip span { flex: 1; }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-hairline);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* Milled Recessed Track (Negative Depth) */
+    .recessed-well {
+      background: var(--surface-recessed);
+      border: 1px solid var(--border-hairline);
+      box-shadow: var(--recess-inner-shadow);
+      border-radius: 12px;
+      padding: 3.5px;
+      display: inline-flex;
+      gap: 3px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-sub);
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 6px 11px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: transform 0.18s var(--ease-spring), background 0.16s ease, color 0.16s ease;
+    }
+    .seg-btn.active {
+      background: var(--surface-elevated);
+      color: var(--text-main);
+      font-weight: 600;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    }
+    .seg-btn:active { transform: translateY(1px) scale(0.98); }
+
+    /* Workspace */
+    .workspace { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+    .view-header-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 18px 22px;
+    }
+    .view-header-strip h1 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(20px, 2.3vw, 25px);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .view-subtitle { margin: 4px 0 0; font-size: 13.5px; color: var(--text-sub); }
+    .palette-chip-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+    .tone-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 1px solid var(--border-strong);
+    }
+
+    .view-panel { display: none; flex-direction: column; gap: 18px; }
+    .view-panel.active { display: flex; }
+    .article-card, .engine-deck, .gauge-card { padding: 22px 24px; }
+    .section-title {
+      margin: 0 0 10px;
+      font-family: var(--font-display);
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .mini-card {
+      padding: 15px 16px;
+      border-radius: 14px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border-hairline);
+    }
+    .mini-card h3 { margin: 0 0 6px; font-size: 14.5px; font-weight: 700; color: var(--text-main); }
+    .mini-card p { margin: 0; font-size: 13px; color: var(--text-sub); }
+    .pill {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 7px;
+    }
+    .pill.primary { background: var(--accent-primary-soft); color: var(--accent-primary); }
+    .pill.mid { background: var(--accent-mid-soft); color: var(--accent-mid); }
+    .pill.ok { background: var(--signal-ok-soft); color: var(--signal-ok); }
+    .pill.warn { background: var(--signal-warn-soft); color: var(--signal-warn); }
+    .pill.err { background: var(--signal-err-soft); color: var(--signal-err); }
+
+    .data-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+    .data-table th, .data-table td {
+      text-align: left;
+      padding: 10px;
+      border-bottom: 1px solid var(--border-hairline);
+      vertical-align: top;
+    }
+    .data-table th { color: var(--text-muted); font-weight: 600; font-size: 12px; }
+    .data-table tbody tr:last-child td { border-bottom: none; }
+
+    .sim-action-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .tactile-btn {
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 11px;
+      cursor: pointer;
+      color: var(--text-main);
+      background: var(--surface-elevated);
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+      transition: transform 0.2s var(--ease-spring), box-shadow 0.16s ease, background 0.16s ease;
+    }
+    .tactile-btn:hover { transform: translateY(-1.5px); }
+    .tactile-btn:active { transform: translateY(1px) scale(0.98); box-shadow: var(--recess-inner-shadow); }
+    .tactile-btn.primary {
+      background: var(--accent-primary);
+      color: var(--surface-elevated);
+      border-color: transparent;
+    }
+    .step-badge {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 10px;
+      background: var(--accent-primary-soft);
+      color: var(--accent-primary);
+    }
+    .tabular { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+    .svg-stage-wrap {
+      padding: 14px;
+      border-radius: 16px;
+      background: var(--surface-recessed);
+      border: 1px solid var(--border-hairline);
+      box-shadow: var(--recess-inner-shadow);
+      overflow-x: auto;
+    }
+    .svg-stage-wrap svg { display: block; width: 100%; height: auto; }
+    .narration-box {
+      margin-top: 14px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border-hairline);
+      border-left: 4px solid var(--accent-primary);
+      font-size: 14px;
+      color: var(--text-main);
+    }
+    .fault-btn {
+      width: 100%;
+      text-align: left;
+      cursor: pointer;
+      transition: transform 0.2s var(--ease-spring), border-color 0.16s ease;
+    }
+    .fault-btn:hover { transform: translateY(-1.5px); border-color: var(--border-strong); }
+    .fault-btn.active { border-color: var(--signal-err); box-shadow: 0 0 0 2px var(--signal-err-soft); }
+
+    details.glossary-drawer {
+      margin-top: 14px;
+      padding: 12px 16px;
+      border-radius: 14px;
+      background: var(--surface-recessed);
+      border: 1px solid var(--border-hairline);
+    }
+    details.glossary-drawer summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+
+    @media (max-width: 980px) {
+      .app-shell { grid-template-columns: 1fr; padding: 12px; gap: 14px; }
+      .floating-sidebar { position: static; height: auto; border-radius: 18px; }
+      .dock-nav { flex-direction: row; flex-wrap: wrap; }
+      .dock-btn { width: auto; flex: 1 1 140px; text-align: center; }
+      .grid-3 { grid-template-columns: 1fr; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="depth-plane" aria-hidden="true">
+    <div class="depth-watermark">MERGE·V1</div>
+    <svg class="frosted-grain-overlay" viewBox="0 0 200 200" preserveAspectRatio="none">
+      <filter id="grainFilter"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" stitchTiles="stitch"/></filter>
+      <rect width="200" height="200" filter="url(#grainFilter)"/>
+    </svg>
+  </div>
+
+  <div class="app-shell">
+    <aside class="floating-sidebar" aria-label="单元导航">
+      <div class="brand-block">
+        <span class="brand-tag">ONLINE · V1 · NEW STYLE</span>
+        <div class="brand-title">并行状态合并</div>
+        <p class="brand-sub">高斯模糊 + 哑光质感 · 无液态玻璃</p>
+      </div>
+      <div>
+        <div class="nav-group-label">学习视图</div>
+        <nav class="dock-nav">
+          <button class="dock-btn active" id="nav-concept" onclick="switchView('concept')">1. 原理与参数透视</button>
+          <button class="dock-btn" id="nav-sim" onclick="switchView('sim')">2. 交互仿真实验室</button>
+          <button class="dock-btn" id="nav-eval" onclick="switchView('eval')">3. 对比与避坑指南</button>
+        </nav>
+      </div>
+      <div class="sidebar-kpi">
+        相对 V0 提速约 10.7x
+        <strong>0.019792 ms</strong>
+        <span>高频轮 0.00576 ms · 54 项全过</span>
+      </div>
+
+      <div>
+        <div class="nav-group-label">新版稳健色系（4 套实时对照）</div>
+        <div class="palette-grid" role="group" aria-label="切换色系方案">
+          <button class="pal-btn active" id="pal-navy" onclick="setPalette('navy')">
+            <div class="swatch-strip"><span style="background:#1F3A5F"></span><span style="background:#6E8CA8"></span><span style="background:#DCE6EE"></span></div>
+            <span>深蓝月白（同色系）</span>
+          </button>
+          <button class="pal-btn" id="pal-forest" onclick="setPalette('forest')">
+            <div class="swatch-strip"><span style="background:#2E463B"></span><span style="background:#9CAF88"></span><span style="background:#E6EBE0"></span></div>
+            <span>墨绿奶绿（同色系）</span>
+          </button>
+          <button class="pal-btn" id="pal-haze" onclick="setPalette('haze')">
+            <div class="swatch-strip"><span style="background:#A8B0B8"></span><span style="background:#C9B3B3"></span><span style="background:#A9B5A2"></span></div>
+            <span>雾霾藕粉（莫兰迪）</span>
+          </button>
+          <button class="pal-btn" id="pal-oat" onclick="setPalette('oat')">
+            <div class="swatch-strip"><span style="background:#B0A8B5"></span><span style="background:#CFC4B4"></span><span style="background:#B7B0A6"></span></div>
+            <span>灰紫燕麦（莫兰迪）</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="nav-group-label">界面明暗</div>
+        <div class="recessed-well" role="group" aria-label="切换明暗主题">
+          <button class="seg-btn" id="theme-light" onclick="setTheme('light')">浅色</button>
+          <button class="seg-btn active" id="theme-auto" onclick="setTheme('auto')">自动</button>
+          <button class="seg-btn" id="theme-dark" onclick="setTheme('dark')">深色</button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="workspace">
+      <header class="view-header-strip blur-surface">
+        <div>
+          <h1>Online Softmax V1：8 大区成对合账与两大防爆护栏</h1>
+          <p class="view-subtitle">256 线程各自攒出 State{m, d}，再经两级洗牌整体换汇率合并——紧盯 d == 0 防 NaN 与 lane + s &lt; 32 防重复计数。</p>
+          <div class="palette-chip-bar" id="palette-caption">
+            <span class="tone-dot" style="background:var(--swatch-1)"></span>
+            <span class="tone-dot" style="background:var(--swatch-2)"></span>
+            <span class="tone-dot" style="background:var(--swatch-3)"></span>
+            <span id="palette-label">同色系三档渐变：深蓝 #1F3A5F → 雾蓝 #6E8CA8 → 月白 #DCE6EE</span>
+          </div>
+        </div>
+        <div class="recessed-well subtab-segmented-control" role="tablist">
+          <button class="seg-btn active" id="tab-concept" onclick="switchView('concept')">原理透视</button>
+          <button class="seg-btn" id="tab-sim" onclick="switchView('sim')">仿真实验室</button>
+          <button class="seg-btn" id="tab-eval" onclick="switchView('eval')">对比避坑</button>
+        </div>
+      </header>
+
+      <section class="view-panel active" id="view-concept">
+        <article class="article-card matte-slab">
+          <h2 class="section-title">12 岁大白话类比：回形针别紧 (m, d) 成对合账</h2>
+          <p>8 个大区（8 个 Warp），每大区 32 家分店各自记账 <code>State{m, d}</code>。合账时必须用两条 <code>__shfl_down_sync</code> 同时取回邻居的汇率 <code>m</code> 与金额 <code>d</code>，先挑出共同最高汇率，各自折算后再相加。遇到没开张的分店（<code>d == 0</code>）直接跳过，遇到桌尾没有右邻的位置（<code>lane + s &gt;= 32</code>）严禁自我合并。</p>
+          <div class="grid-3">
+            <div class="mini-card">
+              <span class="pill primary">严格结合律</span>
+              <h3>任意切分都能合出同一总账</h3>
+              <p><code>merge(merge(A,B), C) == merge(A, merge(B,C))</code>，这才是并行化的数学许可证。</p>
+            </div>
+            <div class="mini-card">
+              <span class="pill err">防 NaN 护栏</span>
+              <h3>d == 0 空状态短路</h3>
+              <p>若把 <code>{-INF, 0}</code> 直接送进 <code>expf(a.m - m)</code>，<code>-INF - (-INF)</code> 立刻变 NaN 污染全行。</p>
+            </div>
+            <div class="mini-card">
+              <span class="pill warn">洗牌边界护栏</span>
+              <h3>lane + s &lt; 32 防自我翻倍</h3>
+              <p>越过 lane 31 的洗牌会返回自己，若不挡住，高通道会把自身 <code>d</code> 重复累加翻倍。</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="article-card matte-slab">
+          <h2 class="section-title">参数三要素透视看板</h2>
+          <table class="data-table">
+            <thead>
+              <tr><th>参数</th><th>物理含义</th><th>为何选它做教学演示</th><th>真实大模型尺度映射</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code class="tabular">n = 2：[1] 归 t0，[2] 归 t1</code></td>
+                <td>2 个有效线程 + 254 个空状态线程</td>
+                <td>一眼同时检验“跨线程换汇率合账”与“254 个空状态零 NaN 护栏”</td>
+                <td>短行或掩码稀疏行同样会产生大量空状态线程</td>
+              </tr>
+              <tr>
+                <td><code class="tabular">__shared__ State scratch[32]</code></td>
+                <td>每槽 8 字节（m + d），共 256 B</td>
+                <td>槽 0..7 接 8 个 Warp 总账，槽 31 广播全行唯一 State，绝不拆开广播</td>
+                <td>FlashAttention 块间合并同样把 (m, l) 成对维护</td>
+              </tr>
+              <tr>
+                <td><code class="tabular">lane + s &lt; 32</code></td>
+                <td>warp_state 独有的右邻有效性判断</td>
+                <td>对比标量 warp_reduce，精准暴露自定义结构体洗牌的隐藏暗礁</td>
+                <td>所有非幂等自定义归约的洗牌循环均必须做此边界检验</td>
+              </tr>
+            </tbody>
+          </table>
+        </article>
+      </section>
+
+      <section class="view-panel" id="view-sim">
+        <div class="engine-deck matte-slab">
+          <div class="sim-action-bar">
+            <div class="btn-group">
+              <div class="recessed-well" role="group" aria-label="选择正常或反面破坏模式">
+                <button class="seg-btn active" id="mode-ok" onclick="setMode('ok')">正确 V1（双护栏全开）</button>
+                <button class="seg-btn" id="mode-nonan" onclick="setMode('nonan')">反面：关闭 d==0（爆 NaN）</button>
+                <button class="seg-btn" id="mode-nobound" onclick="setMode('nobound')">反面：关闭 lane+s&lt;32（双倍计数）</button>
+              </div>
+            </div>
+            <div class="btn-group">
+              <button class="tactile-btn primary" id="btn-play" onclick="togglePlay()">▶ 自动推演</button>
+              <button class="tactile-btn" id="btn-step" onclick="stepForward()">+ 单步</button>
+              <button class="tactile-btn" id="btn-reset" onclick="resetSim()">↺ 重置</button>
+              <div class="recessed-well" role="group" aria-label="推演速度">
+                <button class="seg-btn" id="spd-05" onclick="setSpeed(0.5)">0.5x</button>
+                <button class="seg-btn active" id="spd-10" onclick="setSpeed(1)">1x</button>
+                <button class="seg-btn" id="spd-20" onclick="setSpeed(2)">2x</button>
+              </div>
+              <span class="step-badge" id="step-badge">步骤 0 / 5</span>
+            </div>
+          </div>
+
+          <div class="svg-stage-wrap">
+            <svg id="sim-svg" viewBox="0 0 880 390" role="img" aria-label="Online Softmax V1 结合律状态合并与 d==0 空状态护栏仿真图"></svg>
+          </div>
+          <div class="narration-box" id="narration-box">点击“单步”或切换上方两个反面开关，亲眼见证删掉 d == 0 或 lane + s &lt; 32 时的现场崩溃。</div>
+        </div>
+      </section>
+
+      <section class="view-panel" id="view-eval">
+        <article class="gauge-card matte-slab">
+          <h2 class="section-title">历史实测对比（Online V0 → V1 · 形状 [128, 1024]）</h2>
+          <div class="grid-3">
+            <div class="mini-card">
+              <span class="pill ok">10.7x 提速</span>
+              <h3 class="tabular">0.211808 → 0.019792 ms</h3>
+              <p>256 线程并发合账立竿见影，5 轮中高频轮次甚至跑至 <code>0.005760 ms</code>。</p>
+            </div>
+            <div class="mini-card">
+              <span class="pill primary">正确性全过</span>
+              <h3 class="tabular">54 / 54 · max_err 1.017e-5</h3>
+              <p>短行、非整除行与负 scale 全通过，验证了结合律合账与空状态护栏的完备性。</p>
+            </div>
+            <div class="mini-card">
+              <span class="pill warn">诚实边界</span>
+              <h3>双字段洗牌 + expf 算术开销</h3>
+              <p>相比传统 Softmax V2（0.005072 ms），每轮状态合并都带 expf 运算；WSL/WDDM 动态检查未完成。</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="article-card matte-slab">
+          <h2 class="section-title">反面推演：V1 并行状态合并的 3 大雷区</h2>
+          <div class="grid-3">
+            <button class="mini-card fault-btn active" id="fault-0" onclick="showFault(0)">
+              <span class="pill err">灾难 1</span>
+              <h3>删掉 <code>d == 0</code> 单位元判断</h3>
+              <p>空线程 <code>{-INF, 0}</code> 相遇算 <code>expf(-INF - (-INF))</code>，瞬间产出 NaN 传遍全块。</p>
+            </button>
+            <button class="mini-card fault-btn" id="fault-1" onclick="showFault(1)">
+              <span class="pill warn">灾难 2</span>
+              <h3>删掉 <code>lane + s &lt; 32</code></h3>
+              <p>高半区通道和自己重复合并把 <code>d</code> 翻倍，下一轮被低半区吸收，总分母算错。</p>
+            </button>
+            <button class="mini-card fault-btn" id="fault-2" onclick="showFault(2)">
+              <span class="pill mid">灾难 3</span>
+              <h3>只对 m 求大、对 d 直接求和</h3>
+              <p>把不同汇率下的 <code>d</code> 直接相加，丢失指数折算，全行概率和不等于 1。</p>
+            </button>
+          </div>
+          <div class="narration-box" id="fault-detail"></div>
+
+          <details class="glossary-drawer">
+            <summary>展开术语小词典（Associativity / warp_state / block_state）</summary>
+            <table class="data-table">
+              <thead><tr><th>术语</th><th>英文全称</th><th>中文大白话</th></tr></thead>
+              <tbody>
+                <tr><td><code>结合律</code></td><td>Associative Operator</td><td>(A 合并 B) 再合并 C 等于 A 合并 (B 合并 C)，允许任意树形并行</td></tr>
+                <tr><td><code>warp_state</code></td><td>Warp-Level State Reduction</td><td>32 线程内用两条 __shfl_down_sync 同时交换 m 与 d 并带越界护栏</td></tr>
+                <tr><td><code>block_state</code></td><td>Block-Level State Reduction</td><td>8 个 Warp 交账到 scratch[0..7] 再经 scratch[31] 三屏障广播</td></tr>
+              </tbody>
+            </table>
+          </details>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const PALETTE_META = {
+      navy: '同色系三档渐变：深蓝 #1F3A5F → 雾蓝 #6E8CA8 → 月白 #DCE6EE',
+      forest: '同色系三档渐变：墨绿 #2E463B → 鼠尾草 #9CAF88 → 奶绿 #E6EBE0',
+      haze: '莫兰迪掺灰配色：雾霾蓝 #A8B0B8 + 藕粉 #C9B3B3 + 豆沙绿 #A9B5A2',
+      oat: '莫兰迪掺灰配色：灰紫 #B0A8B5 + 燕麦 #CFC4B4 + 灰褐 #B7B0A6'
+    };
+
+    const FAULTS = [
+      '【灾难 1 · 删掉 a.d == 0 / b.d == 0 护栏】当 n = 2 时，线程 2..255 全是空状态 {-INF, 0}。两空状态一旦进入通用的 fmaxf(-INF, -INF) = -INF 与 expf(-INF - (-INF))，硬件按 IEEE 754 直接吐出 NaN，经洗牌一路污染到最终总账！',
+      '【灾难 2 · 删掉 warp_state 中的 if (lane + s < 32)】当 s = 16 时，lane 16..31 右边已无通道，__shfl_down_sync 会把它们自己的值原样返回。若不加判断而执行 merge(a, a)，lane 16..31 的分母 d 立刻翻倍，随后在 s = 8..1 轮次中被 lane 0 吸收，导致整行分母严重多算！',
+      '【灾难 3 · 把 m 和 d 拆开分别做标量归约】如果先算出全行最大值 m，却把各线程在不同局部 m 下算出的 d 直接加起来，就会把不同汇率的账混为一谈，写出完全错误的概率。'
+    ];
+
+    const state = {
+      view: 'concept',
+      mode: 'ok',
+      step: 0,
+      maxStep: 5,
+      playing: false,
+      speed: 1,
+      timer: null,
+      themeMode: 'auto',
+      palette: 'navy',
+      customNote: ''
+    };
+
+    function getTokens() {
+      const s = getComputedStyle(document.documentElement);
+      return {
+        text: s.getPropertyValue('--text-main').trim() || '#182940',
+        sub: s.getPropertyValue('--text-sub').trim() || '#3A506B',
+        muted: s.getPropertyValue('--text-muted').trim() || '#5A7088',
+        primary: s.getPropertyValue('--accent-primary').trim() || '#1F3A5F',
+        primarySoft: s.getPropertyValue('--accent-primary-soft').trim() || 'rgba(31,58,95,0.11)',
+        mid: s.getPropertyValue('--accent-mid').trim() || '#4B6E91',
+        midSoft: s.getPropertyValue('--accent-mid-soft').trim() || 'rgba(110,140,168,0.20)',
+        ok: s.getPropertyValue('--signal-ok').trim() || '#2E5B4C',
+        okSoft: s.getPropertyValue('--signal-ok-soft').trim() || 'rgba(46,91,76,0.12)',
+        warn: s.getPropertyValue('--signal-warn').trim() || '#8A5D2E',
+        warnSoft: s.getPropertyValue('--signal-warn-soft').trim() || 'rgba(138,93,46,0.12)',
+        err: s.getPropertyValue('--signal-err').trim() || '#9E434D',
+        errSoft: s.getPropertyValue('--signal-err-soft').trim() || 'rgba(158,67,77,0.13)',
+        border: s.getPropertyValue('--border-hairline').trim() || 'rgba(31,58,95,0.13)',
+        surface: s.getPropertyValue('--surface-elevated').trim() || '#FFFFFF'
+      };
+    }
+
+    function explainNode(tag) {
+      const notes = {
+        t0: '【线程 0（列 0 = 1）】局部状态 (m=1, d=1)。与线程 1 合并时，自身基准 1 低于统一基准 2，d 乘 exp(1-2)=0.3679 折算过来。',
+        t1: '【线程 1（列 1 = 2）】局部状态 (m=2, d=1)。它的基准 2 成为统一基准，折算因子为 exp(2-2)=1.0。',
+        empty: '【空线程 2..255】没有分到任何列，持有合法空状态 (-INF, 0)。必须靠 d == 0 护栏短路返回非空侧，绝不能算 -INF - (-INF)！',
+        bcast: '【共享广播槽 scratch[31]】保存全行唯一最终 State{m, d}（8 字节成对广播），3 道块屏障确保写齐、广播与读完保护。'
+      };
+      state.customNote = notes[tag] || '';
+      document.getElementById('narration-box').textContent = state.customNote;
+    }
+
+    function getStepInfo() {
+      const m = state.mode;
+      const s = state.step;
+      if (s === 0) {
+        return {
+          title: '步骤 0 · 256 线程局部扫描（n = 2 输入 [1, 2]）',
+          note: '步骤 0：线程 0 读列 0 得 (1, 1)，线程 1 读列 1 得 (2, 1)，其余 254 个线程未分到列，保持合法空状态 (-INF, 0)。'
+        };
+      }
+      if (s === 1) {
+        if (m === 'nonan') {
+          return { title: '步骤 1 · Warp 内洗牌（关闭 d==0 → NaN 爆炸）', note: '【灾难现场】线程 2..31 全是 (-INF, 0)，因为关闭了 d == 0 短路，它们执行 expf(-INF - (-INF)) 当场产出 NaN 病毒！' };
+        }
+        if (m === 'nobound') {
+          return { title: '步骤 1 · Warp 内洗牌（关闭 lane+s<32 → 自我重复合并）', note: '【灾难现场】s = 16/8/4/2/1 轮次中，右邻越界的通道把自身值原样读回并再次 merge(a, a)，自身 d 被无中生有地乘 2 倍增！' };
+        }
+        return { title: '步骤 1 · Warp 内双通道 __shfl_down_sync + merge()', note: '步骤 1：每组 32 线程同时洗牌交换 m 与 d。lane + s < 32 拦截越界自合，d == 0 拦截空状态，Warp 0 顺利把 (1,1) 与 (2,1) 换汇率合并为 (2, 1.3679)。' };
+      }
+      if (s === 2) {
+        return {
+          title: '步骤 2 · 8 个 lane 0 写入 scratch[0..7] + 屏障 1',
+          note: m === 'nonan'
+            ? '步骤 2：NaN 病毒已彻底传染到 Warp 0..7 的 lane 0，8 个共享槽 scratch[0..7] 全被写入 (NaN, NaN)。'
+            : (m === 'nobound'
+              ? '步骤 2：带双倍计数污染的错误分母被写入 scratch[0..7]，全块过第 1 道屏障。'
+              : '步骤 2：Warp 0 的 lane 0 把 (2, 1.3679) 写进 scratch[0]，Warp 1..7 写入空状态 (-INF, 0)，全块 256 线程过第 1 道 __syncthreads()。')
+        };
+      }
+      if (s === 3) {
+        return {
+          title: '步骤 3 · 第 0 组二次 warp_state 汇总 8 组总账',
+          note: m === 'ok'
+            ? '步骤 3：Warp 0 低 8 通道读 scratch[0..7]，高 24 通道填 (-INF, 0)，再次 5 轮洗牌汇总出全行唯一 State(2, 1.3679) 落在线程 0 手中。'
+            : '步骤 3：第 0 组继续把已损坏的状态往上汇总，错误无法自我修复。'
+        };
+      }
+      if (s === 4) {
+        return {
+          title: '步骤 4 · 线程 0 写 scratch[31] + 屏障 2 & 3 广播全块',
+          note: '步骤 4：线程 0 把最终 State 成对写入 scratch[31]，过屏障 2 让全块 256 线程抄回私有寄存器，再过屏障 3 保护共享区复用。'
+        };
+      }
+      return {
+        title: '步骤 5 · 第 2 遍重读 X 写出最终概率 Y',
+        note: m === 'ok'
+          ? '步骤 5（收官验证）：256 线程用统一 State(2, 1.3679) 第 2 遍读 X，线程 0 写 y[0] = 0.2689，线程 1 写 y[1] = 0.7311，总和严格等于 1.0。'
+          : (m === 'nonan'
+            ? '步骤 5（整行报废）：全行输出 [NaN, NaN]，这就是删掉 d == 0 单位元护栏的代价。'
+            : '步骤 5（概率和不等于 1）：分母被越界自合算大，整行概率和严重小于 1.0。')
+      };
+    }
+
+    function renderSvg() {
+      const svg = document.getElementById('sim-svg');
+      const t = getTokens();
+      const info = getStepInfo();
+      const s = state.step;
+      const m = state.mode;
+      const broken = m !== 'ok' && s >= 1;
+      let html = '';
+
+      // Top status bar
+      html += '<rect x="16" y="14" width="848" height="44" rx="12" fill="' + t.surface + '" stroke="' + (broken ? t.err : t.border) + '" stroke-width="' + (broken ? '1.8' : '1.2') + '"/>';
+      html += '<text x="34" y="41" fill="' + (broken ? t.err : t.text) + '" font-size="14" font-weight="700">' + info.title + '</text>';
+
+      // Row 1: Thread local states (clickable)
+      const cards = [
+        { x: 16, w: 196, title: '线程 0（读列 0 = 1）', val: '(m=1, d=1.0)', tag: 't0', color: t.primary, soft: t.primarySoft },
+        { x: 228, w: 196, title: '线程 1（读列 1 = 2）', val: '(m=2, d=1.0)', tag: 't1', color: t.mid, soft: t.midSoft },
+        { x: 440, w: 204, title: '线程 2..31（无列空状态）', val: broken && m === 'nonan' ? '(NaN, NaN)!' : '(-INF, d=0)', tag: 'empty', color: broken && m === 'nonan' ? t.err : t.muted, soft: broken && m === 'nonan' ? t.errSoft : t.surface },
+        { x: 660, w: 204, title: 'Warp 1..7（线程 32..255）', val: broken && m === 'nonan' ? '(NaN, NaN)!' : '(-INF, d=0)', tag: 'empty', color: broken && m === 'nonan' ? t.err : t.muted, soft: broken && m === 'nonan' ? t.errSoft : t.surface }
+      ];
+      for (let i = 0; i < cards.length; i++) {
+        const c = cards[i];
+        html += '<g style="cursor:pointer" onclick="explainNode(\'' + c.tag + '\')">';
+        html += '<rect x="' + c.x + '" y="74" width="' + c.w + '" height="74" rx="12" fill="' + c.soft + '" stroke="' + c.color + '" stroke-width="1.4"/>';
+        html += '<text x="' + (c.x + 14) + '" y="98" fill="' + c.color + '" font-size="12" font-weight="700">' + c.title + '</text>';
+        html += '<text x="' + (c.x + c.w / 2) + '" y="130" text-anchor="middle" fill="' + t.text + '" font-size="15" font-weight="700" font-family="JetBrains Mono,monospace">' + c.val + '</text>';
+        html += '</g>';
+      }
+
+      // Subtle directional flow connectors
+      const flowCol = broken ? t.err : (s >= 1 ? t.primary : t.border);
+      html += '<path d="M114 148 L114 176 M326 148 L326 176 M542 148 L542 176" stroke="' + flowCol + '" stroke-width="1.6" stroke-dasharray="' + (s >= 1 ? 'none' : '4 4') + '"/>';
+      html += '<path d="M556 235 L576 235" stroke="' + (s >= 4 ? (broken ? t.err : t.primary) : t.border) + '" stroke-width="2" stroke-dasharray="' + (s >= 4 ? 'none' : '4 4') + '"/>';
+
+      // Middle Left: Currency Conversion Merge Box
+      const mergeColor = broken ? t.err : (s >= 1 ? t.ok : t.border);
+      const mergeFill = broken ? t.errSoft : (s >= 1 ? t.okSoft : t.surface);
+      html += '<rect x="16" y="178" width="540" height="114" rx="14" fill="' + mergeFill + '" stroke="' + mergeColor + '" stroke-width="1.6"/>';
+      html += '<text x="34" y="204" fill="' + (broken ? t.err : t.text) + '" font-size="13.5" font-weight="700">核心合并器 merge(A, B) 换汇率运算过程</text>';
+      if (m === 'ok') {
+        html += '<text x="34" y="232" fill="' + t.text + '" font-size="13" font-family="JetBrains Mono,monospace">m = max(1, 2) = 2 · d_A·e^(1-2) + d_B·e^(2-2) = 0.3679 + 1.0 = 1.3679</text>';
+        html += '<text x="34" y="258" fill="' + t.ok + '" font-size="12.5" font-weight="600">✓ d == 0 护栏开启（空线程安全短路） · ✓ lane + s &lt; 32 护栏开启（零自合污染）</text>';
+      } else if (m === 'nonan') {
+        html += '<text x="34" y="232" fill="' + t.err + '" font-size="13" font-weight="700" font-family="JetBrains Mono,monospace">expf(-INF - (-INF)) = expf(NaN) = NaN !</text>';
+        html += '<text x="34" y="258" fill="' + t.err + '" font-size="12.5" font-weight="600">✗ d == 0 护栏已关闭：空线程互相合并瞬间引爆 NaN 传染全块</text>';
+      } else {
+        html += '<text x="34" y="232" fill="' + t.err + '" font-size="13" font-weight="700" font-family="JetBrains Mono,monospace">越界通道读回自身 State → merge(a, a) 导致 d 无端翻倍</text>';
+        html += '<text x="34" y="258" fill="' + t.err + '" font-size="12.5" font-weight="600">✗ lane + s &lt; 32 护栏已关闭：最终分母严重偏大，概率之和 &lt; 1.0</text>';
+      }
+
+      // Middle Right: Broadcast scratch[31]
+      const bVal = s < 4 ? '等待广播' : (m === 'ok' ? '(m=2, d=1.3679)' : (m === 'nonan' ? '(NaN, NaN)' : '(m=2, d=2.7358!)'));
+      html += '<g style="cursor:pointer" onclick="explainNode(\'bcast\')">';
+      html += '<rect x="576" y="178" width="288" height="114" rx="14" fill="' + (s >= 4 ? (broken ? t.errSoft : t.primarySoft) : t.surface) + '" stroke="' + (s >= 4 ? (broken ? t.err : t.primary) : t.border) + '" stroke-width="1.6"/>';
+      html += '<text x="594" y="204" fill="' + (broken ? t.err : t.primary) + '" font-size="13" font-weight="700">共享广播槽 scratch[31]</text>';
+      html += '<text x="720" y="242" text-anchor="middle" fill="' + t.text + '" font-size="17" font-weight="700" font-family="JetBrains Mono,monospace">' + bVal + '</text>';
+      html += '<text x="720" y="272" text-anchor="middle" fill="' + t.muted + '" font-size="11.5">m 与 d 成对广播 · 3 道 __syncthreads()</text>';
+      html += '</g>';
+
+      // Bottom output strip
+      const outTxt = s < 5 ? '等待第 2 遍重读 X 写回概率 Y...' : (m === 'ok' ? '最终输出 y = [0.2689, 0.7311] · 总和 = 1.0000（验证通过）' : (m === 'nonan' ? '最终输出 y = [NaN, NaN]（整行崩溃）' : '最终输出 y = [0.1345, 0.3655] · 总和 = 0.5000（分母多算）'));
+      html += '<rect x="16" y="316" width="848" height="56" rx="12" fill="' + t.surface + '" stroke="' + (s === 5 ? (broken ? t.err : t.ok) : t.border) + '" stroke-width="1.5"/>';
+      html += '<text x="440" y="349" text-anchor="middle" fill="' + (s === 5 ? (broken ? t.err : t.ok) : t.sub) + '" font-size="14" font-weight="700" font-family="JetBrains Mono,monospace">' + outTxt + '</text>';
+
+      svg.innerHTML = html;
+      if (!state.customNote) {
+        document.getElementById('narration-box').textContent = info.note;
+      }
+    }
+
+    function switchView(v) {
+      state.view = v;
+      ['concept', 'sim', 'eval'].forEach(function (k) {
+        document.getElementById('view-' + k).classList.toggle('active', k === v);
+        document.getElementById('nav-' + k).classList.toggle('active', k === v);
+        document.getElementById('tab-' + k).classList.toggle('active', k === v);
+      });
+      renderSvg();
+    }
+
+    function setPalette(pal) {
+      state.palette = pal;
+      document.documentElement.setAttribute('data-palette', pal);
+      try { localStorage.setItem('tech-orator-v2-palette', pal); } catch (e) {}
+      ['navy', 'forest', 'haze', 'oat'].forEach(function (k) {
+        document.getElementById('pal-' + k).classList.toggle('active', k === pal);
+      });
+      document.getElementById('palette-label').textContent = PALETTE_META[pal];
+      renderSvg();
+    }
+
+    function setMode(m) {
+      state.mode = m;
+      state.customNote = '';
+      ['ok', 'nonan', 'nobound'].forEach(function (k) {
+        document.getElementById('mode-' + k).classList.toggle('active', k === m);
+      });
+      resetSim();
+    }
+
+    function showFault(idx) {
+      [0, 1, 2].forEach(function (i) {
+        document.getElementById('fault-' + i).classList.toggle('active', i === idx);
+      });
+      document.getElementById('fault-detail').textContent = FAULTS[idx];
+    }
+
+    function setTheme(mode) {
+      state.themeMode = mode;
+      try {
+        if (mode === 'auto') {
+          localStorage.removeItem('tech-orator-v2-theme');
+          document.documentElement.removeAttribute('data-theme');
+        } else {
+          localStorage.setItem('tech-orator-v2-theme', mode);
+          document.documentElement.setAttribute('data-theme', mode);
+        }
+      } catch (e) {}
+      ['light', 'auto', 'dark'].forEach(function (m) {
+        document.getElementById('theme-' + m).classList.toggle('active', m === mode);
+      });
+      renderSvg();
+    }
+
+    function setSpeed(spd) {
+      state.speed = spd;
+      document.getElementById('spd-05').classList.toggle('active', spd === 0.5);
+      document.getElementById('spd-10').classList.toggle('active', spd === 1);
+      document.getElementById('spd-20').classList.toggle('active', spd === 2);
+      if (state.playing) { stopTimer(); startTimer(); }
+    }
+
+    function stopTimer() { if (state.timer !== null) { clearInterval(state.timer); state.timer = null; } }
+
+    function startTimer() {
+      stopTimer();
+      state.timer = setInterval(function () {
+        if (state.step >= state.maxStep) {
+          state.playing = false;
+          stopTimer();
+          document.getElementById('btn-play').textContent = '▶ 自动推演';
+          return;
+        }
+        stepForward();
+      }, Math.max(250, Math.round(1200 / state.speed)));
+    }
+
+    function togglePlay() {
+      state.playing = !state.playing;
+      document.getElementById('btn-play').textContent = state.playing ? '⏸ 暂停' : '▶ 自动推演';
+      if (state.playing) {
+        if (state.step >= state.maxStep) state.step = 0;
+        state.customNote = '';
+        renderAll();
+        startTimer();
+      } else {
+        stopTimer();
+      }
+    }
+
+    function stepForward() {
+      state.customNote = '';
+      state.step = Math.min(state.maxStep, state.step + 1);
+      renderAll();
+    }
+
+    function resetSim() {
+      state.playing = false;
+      stopTimer();
+      document.getElementById('btn-play').textContent = '▶ 自动推演';
+      state.step = 0;
+      state.customNote = '';
+      renderAll();
+    }
+
+    function renderAll() {
+      document.getElementById('step-badge').textContent = '步骤 ' + state.step + ' / ' + state.maxStep;
+      renderSvg();
+    }
+
+    (function init() {
+      var savedTheme = null;
+      var savedPal = null;
+      try {
+        savedTheme = localStorage.getItem('tech-orator-v2-theme');
+        savedPal = localStorage.getItem('tech-orator-v2-palette');
+      } catch (e) {}
+      setTheme((savedTheme === 'light' || savedTheme === 'dark') ? savedTheme : 'auto');
+      setPalette((savedPal === 'navy' || savedPal === 'forest' || savedPal === 'haze' || savedPal === 'oat') ? savedPal : 'navy');
+      var mq = window.matchMedia('(prefers-color-scheme: dark)');
+      if (mq && mq.addEventListener) {
+        mq.addEventListener('change', function () { renderSvg(); });
+      }
+      showFault(0);
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

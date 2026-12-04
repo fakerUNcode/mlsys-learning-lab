@@ -1,875 +1,508 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="light">
+<html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="V8 cuBLAS 工业级对照与零拷贝转置魔术交互演示：行主序与列主序内存眼镜切换、转置恒等式调用及 V0–V8 算子性能天梯。">
-  <title>V8 cuBLAS 对照与转置魔术：GPU 算子架构实验室</title>
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="GEMM V8 cuBLAS 对照光学亚克力交互微架构实验室：行主序 vs 列主序零搬运内存眼镜、(AB)^T=B^T A^T 参数映射魔术与 V0-V8 全版本实测天梯。">
+  <title>GEMM V8 cuBLAS 对照 · 光学亚克力交互实验室</title>
   <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/regular.css">
   <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/medium.css">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('cuda-lab-theme');
+        if (saved === 'light' || saved === 'dark') document.documentElement.setAttribute('data-theme', saved);
+        else document.documentElement.removeAttribute('data-theme');
+      } catch (e) {}
+    })();
+  </script>
   <style>
-    /* Gemini Liquid Glass · Comfortable Reading System */
     :root {
-      /* Gemini Light Palette */
-      --color-paper: #f6f8fd;
-      --color-paper-2: rgba(255, 255, 255, 0.66);
-      --color-paper-3: rgba(255, 255, 255, 0.84);
-      --glass-well: rgba(255, 255, 255, 0.52);
-      --glass-header: rgba(246, 248, 253, 0.72);
-      --glass-border: rgba(255, 255, 255, 0.82);
-      --glass-sheen: rgba(255, 255, 255, 0.92);
-
-      --color-ink: #1b2232;
-      --color-ink-2: #3b4559;
-      --color-muted: #5d687e;
-      --color-rule: rgba(66, 133, 244, 0.16);
-      --color-rule-2: rgba(66, 133, 244, 0.28);
-
-      /* Gemini Brand Accents */
-      --gemini-blue: #2563eb;
-      --gemini-iris: #7c5dfa;
-      --gemini-rose: #d96570;
-      --gemini-grad: linear-gradient(135deg, #2b70f5 0%, #7c5dfa 58%, #c9628b 100%);
-      --gemini-grad-hover: linear-gradient(135deg, #1d5fe6 0%, #6d4cf2 58%, #bc527d 100%);
-
-      --color-accent: #1a66e8;
-      --color-accent-hi: #1455c8;
-      --color-accent-ink: #ffffff;
-      --color-accent-bg: rgba(37, 99, 235, 0.11);
-      --color-focus: #2563eb;
-
-      /* Semantic Visualization Signals */
-      --sig-a: #1a66e8;
-      --sig-a-bg: rgba(37, 99, 235, 0.12);
-      --sig-b: #b45309;
-      --sig-b-ink: #ffffff;
-      --sig-b-bg: rgba(217, 119, 6, 0.13);
-      --sig-c: #0d8a6a;
-      --sig-c-bg: rgba(13, 138, 106, 0.13);
-      --sig-reg: #6d4cf2;
-      --sig-reg-bg: rgba(124, 93, 250, 0.13);
-      --sig-warn: #c83e54;
-      --sig-warn-ink: #ffffff;
-      --sig-warn-bg: rgba(217, 101, 112, 0.14);
-
-      --color-code-bg: rgba(235, 241, 252, 0.72);
-      --color-backdrop: rgba(15, 23, 42, 0.42);
-      --color-disabled-bg: rgba(226, 232, 240, 0.65);
-      --color-disabled-ink: #64748b;
-      --color-disabled-rule: rgba(148, 163, 184, 0.35);
-
-      /* Comfortable Chinese + Latin Typography */
+      color-scheme: light dark;
       --font-sans: "Inter", "HarmonyOS Sans SC", "HarmonyOS_Regular", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
       --font-display: "Inter", "HarmonyOS Sans SC", "HarmonyOS_Medium", "HarmonyOS_Regular", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
       --font-mono: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
-
-      --radius-card: 20px;
-      --radius-input: 12px;
-      --radius-pill: 999px;
-      --rule-hair: 1px;
-      --glass-blur: blur(22px) saturate(180%);
-      --shadow-glass: 0 12px 36px -12px rgba(37, 99, 235, 0.14), 0 2px 10px rgba(15, 23, 42, 0.05), inset 0 1px 0 var(--glass-sheen);
-      --shadow-btn: 0 2px 8px rgba(37, 99, 235, 0.08), inset 0 1px 0 var(--glass-sheen);
-      --shadow-btn-primary: 0 6px 18px -4px rgba(66, 133, 244, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.38);
-      --tracking-display: -0.02em;
-      --dur-short: 0.18s;
-      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-
-      /* Ambient Gemini Mesh Light */
-      --bg-mesh:
-        radial-gradient(60% 45% at 12% 8%, rgba(66, 133, 244, 0.16) 0%, transparent 70%),
-        radial-gradient(50% 45% at 88% 12%, rgba(155, 114, 203, 0.15) 0%, transparent 70%),
-        radial-gradient(55% 45% at 72% 88%, rgba(217, 101, 112, 0.10) 0%, transparent 72%),
-        radial-gradient(45% 40% at 18% 82%, rgba(56, 189, 248, 0.11) 0%, transparent 70%);
-
-      scrollbar-color: var(--color-rule-2) var(--color-paper);
-      caret-color: var(--color-accent);
+      --bg-page: #e8eef5; --bg-grid-line: rgba(15,23,42,0.045); --bg-watermark: rgba(15,23,42,0.042);
+      --glass-surface: rgba(255,255,255,0.56); --glass-surface-elevated: rgba(255,255,255,0.82); --glass-surface-subtle: rgba(255,255,255,0.38);
+      --glass-slab-heavy: rgba(248,250,252,0.72); --glass-recessed: rgba(214,224,237,0.58);
+      --glass-rim-top: rgba(255,255,255,0.96); --glass-rim-left: rgba(255,255,255,0.82); --glass-rim-right: rgba(15,23,42,0.08); --glass-rim-bottom: rgba(15,23,42,0.14);
+      --glass-border-subtle: rgba(15,23,42,0.09);
+      --glass-inner-shadow: inset 1.5px 2px 2px 0 rgba(255,255,255,0.92), inset -1.5px -2px 3px 0 rgba(15,23,42,0.06), inset 0 0 28px rgba(255,255,255,0.18);
+      --recess-inner-shadow: inset 2px 4px 10px rgba(15,23,42,0.12), inset -1px -2px 4px rgba(255,255,255,0.78);
+      --shadow-liquid-card: 12px 18px 40px -14px rgba(15,23,42,0.14), 2px 6px 14px -4px rgba(15,23,42,0.07);
+      --shadow-liquid-float: 16px 24px 48px -16px rgba(15,23,42,0.18), 4px 8px 18px -6px rgba(15,23,42,0.08);
+      --orb-a: rgba(37,99,235,0.20); --orb-b: rgba(124,58,237,0.18); --orb-c: rgba(5,150,105,0.16);
+      --text-main: #0f172a; --text-sub: #334155; --text-muted: #5b687c;
+      --blue-main: #2563eb; --blue-soft: rgba(37,99,235,0.14);
+      --emerald-main: #059669; --emerald-soft: rgba(5,150,105,0.14);
+      --rose-main: #e11d48; --rose-soft: rgba(225,29,72,0.14);
+      --amber-main: #d97706; --amber-soft: rgba(217,119,6,0.15);
+      --violet-main: #7c3aed; --violet-soft: rgba(124,58,237,0.14);
+      --ease-spring: cubic-bezier(0.34,1.56,0.64,1);
     }
-
-    html[data-theme="dark"] {
-      --color-paper: #0d1017;
-      --color-paper-2: rgba(24, 28, 40, 0.62);
-      --color-paper-3: rgba(34, 40, 56, 0.78);
-      --glass-well: rgba(16, 20, 30, 0.56);
-      --glass-header: rgba(13, 16, 23, 0.72);
-      --glass-border: rgba(255, 255, 255, 0.13);
-      --glass-sheen: rgba(255, 255, 255, 0.16);
-
-      --color-ink: #eef2fa;
-      --color-ink-2: #c6d0e4;
-      --color-muted: #93a0b8;
-      --color-rule: rgba(138, 180, 248, 0.16);
-      --color-rule-2: rgba(138, 180, 248, 0.30);
-
-      --gemini-grad: linear-gradient(135deg, #4f8ef7 0%, #9b72cb 56%, #d96570 100%);
-      --gemini-grad-hover: linear-gradient(135deg, #6aa1ff 0%, #aa84d6 56%, #e37983 100%);
-
-      --color-accent: #8ab4f8;
-      --color-accent-hi: #a8c7fa;
-      --color-accent-ink: #ffffff;
-      --color-accent-bg: rgba(138, 180, 248, 0.16);
-      --color-focus: #8ab4f8;
-
-      --sig-a: #7ab3ff;
-      --sig-a-bg: rgba(122, 179, 255, 0.16);
-      --sig-b: #f6b756;
-      --sig-b-ink: #1a1408;
-      --sig-b-bg: rgba(246, 183, 86, 0.16);
-      --sig-c: #5ce0b8;
-      --sig-c-bg: rgba(92, 224, 184, 0.16);
-      --sig-reg: #b99cff;
-      --sig-reg-bg: rgba(185, 156, 255, 0.16);
-      --sig-warn: #f28492;
-      --sig-warn-ink: #1f0a0e;
-      --sig-warn-bg: rgba(242, 132, 146, 0.16);
-
-      --color-code-bg: rgba(10, 13, 20, 0.72);
-      --color-backdrop: rgba(4, 6, 12, 0.66);
-      --color-disabled-bg: rgba(30, 35, 48, 0.65);
-      --color-disabled-ink: #7d89a0;
-      --color-disabled-rule: rgba(148, 163, 184, 0.18);
-
-      --shadow-glass: 0 18px 44px -14px rgba(0, 0, 0, 0.55), inset 0 1px 0 var(--glass-sheen);
-      --shadow-btn: 0 4px 12px rgba(0, 0, 0, 0.25), inset 0 1px 0 var(--glass-sheen);
-      --shadow-btn-primary: 0 8px 24px -6px rgba(79, 142, 247, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28);
-
-      --bg-mesh:
-        radial-gradient(55% 45% at 14% 8%, rgba(66, 133, 244, 0.20) 0%, transparent 68%),
-        radial-gradient(48% 45% at 86% 12%, rgba(155, 114, 203, 0.18) 0%, transparent 68%),
-        radial-gradient(52% 45% at 75% 88%, rgba(217, 101, 112, 0.13) 0%, transparent 70%),
-        radial-gradient(45% 40% at 16% 84%, rgba(56, 189, 248, 0.12) 0%, transparent 68%);
-    }
-
-    ::selection {
-      background-color: var(--color-accent-bg);
-      color: var(--color-ink);
-    }
-
-    *, *::before, *::after {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    html, body {
-      overflow-x: clip;
-    }
-
-    body {
-      background-color: var(--color-paper);
-      background-image: var(--bg-mesh);
-      background-attachment: fixed;
-      -webkit-font-smoothing: antialiased;
-      color: var(--color-ink);
-      font-family: var(--font-sans);
-      line-height: 1.75;
-      font-size: 16px;
-      min-block-size: 100dvb;
-      transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
-    }
-
-    a:focus-visible,
-    button:focus-visible,
-    input:focus-visible {
-      outline: 2px solid var(--color-focus);
-      outline-offset: 2px;
-    }
-
-    header {
-      position: sticky;
-      inset-block-start: 0;
-      z-index: 50;
-      background-color: var(--glass-header);
-      backdrop-filter: var(--glass-blur);
-      -webkit-backdrop-filter: var(--glass-blur);
-      color: var(--color-ink);
-      border-block-end: var(--rule-hair) solid var(--color-rule);
-    }
-
-    .nav-inner {
-      max-inline-size: 1200px;
-      margin-inline: auto;
-      padding-inline: 24px;
-      block-size: 64px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-    }
-
-    .brand-cluster {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      font-weight: 500;
-      font-size: 15px;
-      min-inline-size: 0;
-    }
-
-    .brand-sep {
-      inline-size: 1px;
-      block-size: 16px;
-      background-color: var(--color-rule-2);
-    }
-
-    .tag-badge {
-      display: inline-flex;
-      align-items: center;
-      padding-inline: 8px;
-      padding-block: 4px;
-      border-radius: var(--radius-pill);
-      font-family: var(--font-sans);
-      font-size: 13px;
-      font-weight: 500;
-      line-height: 1.1;
-      border: var(--rule-hair) solid var(--color-rule-2);
-      color: var(--color-ink-2);
-      background-color: var(--color-paper-2);
-    }
-
-    .tag-live { background-color: var(--color-accent-bg); color: var(--color-accent); border-color: var(--color-accent); }
-    .tag-b { background-color: var(--sig-b-bg); color: var(--sig-b); border-color: var(--sig-b); }
-    .tag-reg { background-color: var(--sig-reg-bg); color: var(--sig-reg); border-color: var(--sig-reg); }
-
-    nav { display: flex; gap: 4px; overflow-x: auto; }
-
-    nav a {
-      color: var(--color-muted);
-      text-decoration: none;
-      font-size: 14px;
-      font-weight: 400;
-      padding-inline: 12px;
-      padding-block: 8px;
-      border-radius: var(--radius-card);
-      transition: color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out);
-      white-space: nowrap;
-    }
-
-    nav a:hover { color: var(--color-ink); background-color: var(--color-paper-2); }
-    nav a:active { background-color: var(--color-paper-3); }
-
-    .btn-theme-toggle {
-      background-color: var(--color-paper-2);
-      border: var(--rule-hair) solid var(--color-rule-2);
-      border-radius: var(--radius-pill);
-      padding-inline: 12px;
-      padding-block: 8px;
-      font-size: 13px;
-      font-family: var(--font-sans);
-      color: var(--color-ink);
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      white-space: nowrap;
-      transition: border-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out);
-    }
-
-    .btn-theme-toggle:hover { border-color: var(--color-accent); color: var(--color-accent); }
-    .btn-theme-toggle:active { background-color: var(--color-paper-3); }
-
-    main {
-      max-inline-size: 1200px;
-      margin-inline: auto;
-      padding-inline: 24px;
-      padding-block-end: 80px;
-    }
-
-    .hero-section {
-      margin-block-start: 40px;
-      padding-block-end: 32px;
-      border-block-end: var(--rule-hair) solid var(--color-rule);
-    }
-
-    .meta-strip { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 20px; }
-
-    section { margin-block-start: 48px; }
-
-    h1 {
-      font-family: var(--font-display);
-      font-size: 36px;
-      font-weight: 700;
-      background: var(--gemini-grad);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-      letter-spacing: var(--tracking-display);
-      line-height: 1.2;
-      margin-block-end: 16px;
-      text-wrap: balance;
-      overflow-wrap: break-word;
-      min-inline-size: 0;
-    }
-
-    .hero-lead { font-size: 17px; color: var(--color-ink-2); max-inline-size: 780px; line-height: 1.7; }
-
-    h2 {
-      font-family: var(--font-display);
-      font-size: 22px;
-      font-weight: 700;
-      letter-spacing: var(--tracking-display);
-      line-height: 1.25;
-      margin-block-end: 16px;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      text-wrap: balance;
-      overflow-wrap: break-word;
-      min-inline-size: 0;
-    }
-
-    .sec-index {
-      font-family: var(--font-mono);
-      font-size: 13px;
-      font-variant-numeric: tabular-nums;
-      padding-inline: 8px;
-      padding-block: 4px;
-      border: var(--rule-hair) solid var(--color-rule-2);
-      border-radius: var(--radius-card);
-      background-color: var(--color-paper-2);
-    }
-
-    .sec-intro { color: var(--color-ink-2); margin-block-end: 16px; }
-
-    . {
-      position: relative;
-      background-color: var(--color-paper-2);
-      color: var(--color-ink);
-      border: 0;
-      border-radius: var(--radius-card);
-      box-shadow: var(--shadow-card);
-      padding: 24px;
-      margin-block: 20px;
-    }
-
-    .callout {
-      border: var(--rule-hair) solid var(--sig-warn);
-      background-color: var(--sig-warn-bg);
-      color: var(--color-ink);
-      border-radius: var(--radius-input);
-      padding: 16px 20px;
-      margin-block: 16px;
-      font-size: 15px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    code {
-      font-family: var(--font-mono);
-      background-color: var(--color-code-bg);
-      padding-inline: 8px;
-      padding-block: 2px;
-      border-radius: var(--radius-card);
-      font-size: 13px;
-      color: var(--color-accent);
-      border: var(--rule-hair) solid var(--color-rule);
-    }
-
-    pre {
-      font-family: var(--font-mono);
-      background-color: var(--color-code-bg);
-      color: var(--color-ink);
-      border: var(--rule-hair) solid var(--color-rule);
-      border-radius: var(--radius-card);
-      padding: 16px;
-      overflow-x: auto;
-      font-size: 13px;
-      line-height: 1.75;
-      margin-block: 12px;
-    }
-
-    pre code { background: transparent; border: 0; padding: 0; color: var(--color-ink); }
-
-    .btn-row { display: flex; flex-wrap: wrap; gap: 12px; margin-block-start: 16px; }
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      min-block-size: 42px;
-      background-color: var(--color-paper-2);
-      backdrop-filter: var(--glass-blur);
-      -webkit-backdrop-filter: var(--glass-blur);
-      border: 1px solid var(--glass-border);
-      border-radius: var(--radius-pill);
-      padding-inline: 18px;
-      padding-block: 8px;
-      font-size: 14.5px;
-      font-weight: 500;
-      color: var(--color-ink);
-      cursor: pointer;
-      box-shadow: var(--shadow-btn);
-      transition: transform var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out);
-      font-family: var(--font-sans);
-    }
-
-    .btn:hover:not(:disabled) {
-      border-color: var(--color-accent);
-      color: var(--color-accent);
-      background-color: var(--color-paper-3);
-      transform: translateY(-1px);
-    }
-
-    .btn:active:not(:disabled) {
-      transform: scale(0.98);
-    }
-
-    .btn-primary {
-      background-image: var(--gemini-grad);
-      background-color: var(--color-accent);
-      border: 1px solid transparent;
-      color: var(--color-accent-ink);
-      font-weight: 600;
-      box-shadow: var(--shadow-btn-primary);
-    }
-
-    .btn-primary:hover:not(:disabled) {
-      background-image: var(--gemini-grad-hover);
-      border-color: transparent;
-      color: var(--color-accent-ink);
-      transform: translateY(-1px);
-    }
-
-    .btn-primary:active:not(:disabled) {
-      transform: scale(0.98);
-    }
-
-    .memory-1d {
-      display: flex;
-      gap: 8px;
-      background-color: var(--glass-well);
-      padding: 12px;
-      border-radius: var(--radius-card);
-      border: var(--rule-hair) solid var(--color-rule);
-      overflow-x: auto;
-    }
-
-    .mem-byte {
-      inline-size: 52px;
-      block-size: 48px;
-      background-color: var(--color-paper-2);
-      border: var(--rule-hair) solid var(--color-rule-2);
-      border-radius: var(--radius-card);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-      font-size: 14px;
-      font-weight: 600;
-    }
-
-    .mem-idx { font-size: 11px; color: var(--color-muted); font-weight: 400; }
-
-    .stage-desc {
-      background-color: var(--glass-well);
-      color: var(--color-ink-2);
-      border: var(--rule-hair) solid var(--color-rule);
-      border-radius: var(--radius-input);
-      padding: 16px 20px;
-      min-block-size: 64px;
-      margin-block-start: 16px;
-      font-size: 15px;
-      line-height: 1.7;
-    }
-
-    .identity-banner {
-      font-family: var(--font-mono);
-      font-size: 17px;
-      font-weight: 600;
-      text-align: center;
-      color: var(--color-accent);
-      padding-block: 12px;
-    }
-
-    .ladder-row {
-      display: grid;
-      grid-template-columns: 152px 1fr 84px;
-      align-items: center;
-      gap: 12px;
-      padding-block: 12px;
-      border-block-end: var(--rule-hair) solid var(--color-rule);
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-      font-size: 13px;
-    }
-
-    .ladder-row:last-child { border-block-end: none; }
-
-    .ladder-bar {
-      block-size: 20px;
-      border-radius: var(--radius-card);
-      background-color: var(--color-paper);
-      border: var(--rule-hair) solid var(--color-rule);
-      position: relative;
-      overflow: hidden;
-    }
-
-    .ladder-fill {
-      position: absolute;
-      inset-inline-start: 0;
-      inset-block-start: 0;
-      inset-block-end: 0;
-    }
-
-    .qa-list { display: flex; flex-direction: column; gap: 12px; }
-
-    .qa-btn {
-      justify-content: flex-start;
-      text-align: left;
-      border-radius: var(--radius-input);
-      padding: 12px 16px;
-      white-space: normal;
-      line-height: 1.5;
-    }
-
-    dialog.modal-sheet {
-      border: 1px solid var(--glass-border);
-      backdrop-filter: var(--glass-blur);
-      -webkit-backdrop-filter: var(--glass-blur);
-      box-shadow: var(--shadow-glass);
-      border-radius: var(--radius-card);
-      background-color: var(--color-paper-2);
-      color: var(--color-ink);
-      padding: 24px;
-      max-inline-size: 640px;
-      inline-size: 90%;
-      margin: auto;
-    }
-
-    dialog::backdrop { background-color: var(--color-backdrop);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px); }
-
-    dialog .dialog-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      margin-block-end: 16px;
-      padding-block-end: 12px;
-      border-block-end: var(--rule-hair) solid var(--color-rule);
-    }
-
-    dialog .dialog-title { font-size: 18px; font-weight: 600; color: var(--color-accent); }
-
-    dialog .dialog-close {
-      background-color: transparent;
-      border: var(--rule-hair) solid var(--color-rule-2);
-      border-radius: var(--radius-card);
-      color: var(--color-ink-2);
-      font-size: 14px;
-      padding-inline: 12px;
-      padding-block: 4px;
-      cursor: pointer;
-    }
-
-    dialog .dialog-close:hover { border-color: var(--color-accent); color: var(--color-accent); }
-
-    .dialog-content { display: flex; flex-direction: column; gap: 12px; color: var(--color-ink-2); line-height: 1.7; }
-
-    footer {
-      border-block-start: var(--rule-hair) solid var(--color-rule);
-      padding-block: 32px;
-      margin-block-start: 64px;
-      color: var(--color-muted);
-      font-size: 13px;
-    }
-
-    .footer-inner { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
-
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after {
-        transition-duration: 0.001ms !important;
-        animation-duration: 0.001ms !important;
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg-page: #05080f; --bg-grid-line: rgba(148,163,184,0.055); --bg-watermark: rgba(148,163,184,0.045);
+        --glass-surface: rgba(15,23,38,0.60); --glass-surface-elevated: rgba(24,36,58,0.80); --glass-surface-subtle: rgba(10,16,28,0.48);
+        --glass-slab-heavy: rgba(12,19,32,0.76); --glass-recessed: rgba(4,7,14,0.68);
+        --glass-rim-top: rgba(255,255,255,0.30); --glass-rim-left: rgba(255,255,255,0.19); --glass-rim-right: rgba(0,0,0,0.50); --glass-rim-bottom: rgba(0,0,0,0.76);
+        --glass-border-subtle: rgba(255,255,255,0.10);
+        --glass-inner-shadow: inset 1.5px 2px 2px 0 rgba(255,255,255,0.22), inset -1.5px -2px 3px 0 rgba(0,0,0,0.60), inset 0 0 28px rgba(59,130,246,0.09);
+        --recess-inner-shadow: inset 2px 4px 12px rgba(0,0,0,0.76), inset -1px -1px 2px rgba(255,255,255,0.08);
+        --shadow-liquid-card: 14px 20px 44px -14px rgba(0,0,0,0.62), 2px 6px 16px -4px rgba(0,0,0,0.40);
+        --shadow-liquid-float: 18px 26px 52px -16px rgba(0,0,0,0.72), 4px 8px 20px -6px rgba(0,0,0,0.48);
+        --orb-a: rgba(59,130,246,0.22); --orb-b: rgba(167,139,250,0.18); --orb-c: rgba(52,211,153,0.16);
+        --text-main: #f8fafc; --text-sub: #cbd5e1; --text-muted: #94a3b8;
+        --blue-main: #60a5fa; --blue-soft: rgba(96,165,250,0.18);
+        --emerald-main: #34d399; --emerald-soft: rgba(52,211,153,0.17);
+        --rose-main: #fb7185; --rose-soft: rgba(251,113,133,0.17);
+        --amber-main: #fbbf24; --amber-soft: rgba(251,191,36,0.17);
+        --violet-main: #a78bfa; --violet-soft: rgba(167,139,250,0.18);
       }
+    }
+    [data-theme="dark"] {
+      --bg-page: #05080f; --bg-grid-line: rgba(148,163,184,0.055); --bg-watermark: rgba(148,163,184,0.045);
+      --glass-surface: rgba(15,23,38,0.60); --glass-surface-elevated: rgba(24,36,58,0.80); --glass-surface-subtle: rgba(10,16,28,0.48);
+      --glass-slab-heavy: rgba(12,19,32,0.76); --glass-recessed: rgba(4,7,14,0.68);
+      --glass-rim-top: rgba(255,255,255,0.30); --glass-rim-left: rgba(255,255,255,0.19); --glass-rim-right: rgba(0,0,0,0.50); --glass-rim-bottom: rgba(0,0,0,0.76);
+      --glass-border-subtle: rgba(255,255,255,0.10);
+      --glass-inner-shadow: inset 1.5px 2px 2px 0 rgba(255,255,255,0.22), inset -1.5px -2px 3px 0 rgba(0,0,0,0.60), inset 0 0 28px rgba(59,130,246,0.09);
+      --recess-inner-shadow: inset 2px 4px 12px rgba(0,0,0,0.76), inset -1px -1px 2px rgba(255,255,255,0.08);
+      --shadow-liquid-card: 14px 20px 44px -14px rgba(0,0,0,0.62), 2px 6px 16px -4px rgba(0,0,0,0.40);
+      --shadow-liquid-float: 18px 26px 52px -16px rgba(0,0,0,0.72), 4px 8px 20px -6px rgba(0,0,0,0.48);
+      --orb-a: rgba(59,130,246,0.22); --orb-b: rgba(167,139,250,0.18); --orb-c: rgba(52,211,153,0.16);
+      --text-main: #f8fafc; --text-sub: #cbd5e1; --text-muted: #94a3b8;
+      --blue-main: #60a5fa; --blue-soft: rgba(96,165,250,0.18);
+      --emerald-main: #34d399; --emerald-soft: rgba(52,211,153,0.17);
+      --rose-main: #fb7185; --rose-soft: rgba(251,113,133,0.17);
+      --amber-main: #fbbf24; --amber-soft: rgba(251,191,36,0.17);
+      --violet-main: #a78bfa; --violet-soft: rgba(167,139,250,0.18);
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; min-height: 100%; }
+    body { font-family: var(--font-sans); background: var(--bg-page); color: var(--text-main); line-height: 1.65; overflow-x: hidden; -webkit-font-smoothing: antialiased; }
+    code { font-family: var(--font-mono); font-size: 0.9em; padding: 1px 6px; border-radius: 6px; background: var(--glass-recessed); }
+    .depth-plane { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; background-image: linear-gradient(to right, var(--bg-grid-line) 1px, transparent 1px), linear-gradient(to bottom, var(--bg-grid-line) 1px, transparent 1px); background-size: 64px 64px; }
+    .depth-watermark { position: fixed; right: -2vw; bottom: -4vh; font-family: var(--font-mono); font-size: clamp(72px, 15vw, 188px); font-weight: 700; letter-spacing: -0.04em; color: var(--bg-watermark); white-space: nowrap; user-select: none; }
+    .ambient-orb { position: absolute; border-radius: 50%; filter: blur(55px); animation: orbBreath 14s ease-in-out infinite alternate; }
+    .ambient-orb.a { width: 42vw; height: 42vw; left: -10vw; top: -12vh; background: radial-gradient(circle, var(--orb-a), transparent 70%); }
+    .ambient-orb.b { width: 38vw; height: 38vw; right: -8vw; top: 18vh; background: radial-gradient(circle, var(--orb-b), transparent 70%); animation-delay: -5s; }
+    .ambient-orb.c { width: 34vw; height: 34vw; left: 28vw; bottom: -14vh; background: radial-gradient(circle, var(--orb-c), transparent 70%); animation-delay: -9s; }
+    .frosted-grain-overlay { position: fixed; inset: 0; opacity: 0.035; pointer-events: none; }
+    @keyframes orbBreath { 0% { transform: translate3d(0,0,0) scale(1); } 100% { transform: translate3d(20px,-16px,0) scale(1.07); } }
+    .app-shell { position: relative; z-index: 1; display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: 22px; max-width: 1440px; margin: 0 auto; padding: 20px; min-height: 100vh; }
+    .acrylic-slab { background: var(--glass-surface); backdrop-filter: blur(30px) saturate(180%); -webkit-backdrop-filter: blur(30px) saturate(180%); border-radius: 24px; border-top: 1.5px solid var(--glass-rim-top); border-left: 1.5px solid var(--glass-rim-left); border-right: 1.5px solid var(--glass-rim-right); border-bottom: 1.5px solid var(--glass-rim-bottom); box-shadow: var(--glass-inner-shadow), var(--shadow-liquid-card); }
+    .floating-sidebar { position: sticky; top: 20px; height: calc(100vh - 40px); display: flex; flex-direction: column; gap: 16px; padding: 20px 16px; border-radius: 28px; background: var(--glass-slab-heavy); backdrop-filter: blur(42px) saturate(190%); -webkit-backdrop-filter: blur(42px) saturate(190%); border-top: 1.5px solid var(--glass-rim-top); border-left: 1.5px solid var(--glass-rim-left); border-right: 1.5px solid var(--glass-rim-right); border-bottom: 1.5px solid var(--glass-rim-bottom); box-shadow: var(--glass-inner-shadow), var(--shadow-liquid-float); overflow-y: auto; }
+    .brand-block { padding: 4px 6px 12px; border-bottom: 1px solid var(--glass-border-subtle); }
+    .brand-tag { display: inline-block; font-family: var(--font-mono); font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--blue-soft); color: var(--blue-main); }
+    .brand-title { margin: 8px 0 2px; font-family: var(--font-display); font-size: 16px; font-weight: 700; line-height: 1.3; }
+    .brand-sub { margin: 0; font-size: 12px; color: var(--text-muted); }
+    .nav-group-label { font-size: 11px; font-weight: 600; color: var(--text-muted); padding: 0 8px; margin-bottom: 6px; }
+    .dock-nav { display: flex; flex-direction: column; gap: 6px; }
+    .dock-btn { width: 100%; text-align: left; border: 1px solid transparent; background: transparent; color: var(--text-sub); font-family: var(--font-sans); font-size: 13.5px; font-weight: 500; padding: 10px 12px; border-radius: 14px; cursor: pointer; transition: transform 0.22s var(--ease-spring), background 0.18s ease, color 0.18s ease; }
+    .dock-btn:hover { background: var(--glass-surface-subtle); color: var(--text-main); transform: translateY(-1.5px); }
+    .dock-btn.active { background: var(--glass-surface-elevated); color: var(--blue-main); font-weight: 600; border-top: 1px solid var(--glass-rim-top); border-left: 1px solid var(--glass-rim-left); border-right: 1px solid var(--glass-rim-right); border-bottom: 1px solid var(--glass-rim-bottom); box-shadow: var(--glass-inner-shadow); }
+    .sidebar-kpi { padding: 10px 12px; border-radius: 14px; background: var(--glass-recessed); box-shadow: var(--recess-inner-shadow); font-size: 12px; color: var(--text-sub); }
+    .sidebar-kpi strong { display: block; font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 14px; color: var(--emerald-main); }
+    .sidebar-footer { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--glass-border-subtle); display: flex; flex-direction: column; gap: 10px; }
+    .recessed-well { background: var(--glass-recessed); border-top: 1px solid var(--glass-rim-bottom); border-left: 1px solid var(--glass-rim-right); border-right: 1px solid var(--glass-rim-left); border-bottom: 1px solid var(--glass-rim-top); box-shadow: var(--recess-inner-shadow); border-radius: 14px; padding: 4px; display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+    .seg-btn { border: none; background: transparent; color: var(--text-sub); font-family: var(--font-sans); font-size: 12.5px; font-weight: 500; padding: 6px 12px; border-radius: 10px; cursor: pointer; transition: transform 0.2s var(--ease-spring), background 0.18s ease, color 0.18s ease; }
+    .seg-btn.active { background: var(--glass-surface-elevated); color: var(--text-main); font-weight: 600; box-shadow: var(--glass-inner-shadow); }
+    .seg-btn:active { transform: translateY(1.5px) scale(0.97); }
+    .workspace { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+    .view-header-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 18px 22px; }
+    .view-header-strip h1 { margin: 0; font-family: var(--font-display); font-size: clamp(20px, 2.3vw, 26px); font-weight: 700; letter-spacing: -0.02em; }
+    .view-subtitle { margin: 4px 0 0; font-size: 13.5px; color: var(--text-sub); }
+    .view-panel { display: none; flex-direction: column; gap: 18px; }
+    .view-panel.active { display: flex; }
+    .article-card, .engine-deck, .gauge-card { padding: 20px 22px; }
+    .section-title { margin: 0 0 12px; font-family: var(--font-display); font-size: 17px; font-weight: 700; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+    .mini-card { padding: 14px 16px; border-radius: 16px; background: var(--glass-surface-elevated); border: 1px solid var(--glass-border-subtle); }
+    .mini-card h3 { margin: 0 0 6px; font-size: 14.5px; font-weight: 700; color: var(--blue-main); }
+    .mini-card p { margin: 0; font-size: 13px; color: var(--text-sub); }
+    .pill { display: inline-block; font-family: var(--font-mono); font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; margin-bottom: 6px; }
+    .pill.blue { background: var(--blue-soft); color: var(--blue-main); }
+    .pill.emerald { background: var(--emerald-soft); color: var(--emerald-main); }
+    .pill.rose { background: var(--rose-soft); color: var(--rose-main); }
+    .pill.amber { background: var(--amber-soft); color: var(--amber-main); }
+    .sim-action-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .tactile-btn { font-family: var(--font-sans); font-size: 13px; font-weight: 600; padding: 8px 14px; border-radius: 12px; cursor: pointer; color: var(--text-main); background: var(--glass-surface-elevated); border-top: 1.5px solid var(--glass-rim-top); border-left: 1.5px solid var(--glass-rim-left); border-right: 1.5px solid var(--glass-rim-right); border-bottom: 1.5px solid var(--glass-rim-bottom); box-shadow: var(--glass-inner-shadow); transition: transform 0.22s var(--ease-spring), box-shadow 0.16s ease; }
+    .tactile-btn:hover { transform: translateY(-2px) scale(1.03); }
+    .tactile-btn:active { transform: translateY(1.5px) scale(0.97); box-shadow: var(--recess-inner-shadow); }
+    .tactile-btn.primary { background: var(--blue-main); color: #ffffff; border-color: transparent; }
+    .step-badge { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 12.5px; font-weight: 600; padding: 6px 12px; border-radius: 10px; background: var(--blue-soft); color: var(--blue-main); }
+    .tabular { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .svg-stage-wrap { padding: 14px; border-radius: 18px; background: var(--glass-recessed); box-shadow: var(--recess-inner-shadow); overflow-x: auto; }
+    .svg-stage-wrap svg { display: block; width: 100%; height: auto; }
+    .narration-box { margin-top: 14px; padding: 14px 16px; border-radius: 16px; background: var(--glass-surface-elevated); border-left: 4px solid var(--blue-main); font-size: 14px; color: var(--text-main); }
+    details.glossary { margin-top: 12px; padding: 12px 16px; border-radius: 16px; background: var(--glass-recessed); box-shadow: var(--recess-inner-shadow); }
+    details.glossary summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+    @media (max-width: 980px) {
+      .app-shell { grid-template-columns: 1fr; padding: 12px; gap: 14px; }
+      .floating-sidebar { position: static; height: auto; border-radius: 20px; }
+      .dock-nav { flex-direction: row; flex-wrap: wrap; }
+      .dock-btn { width: auto; flex: 1 1 140px; text-align: center; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
     }
   </style>
 </head>
 <body>
-
-<header>
-  <div class="nav-inner">
-    <div class="brand-cluster">
-      <span class="tag-badge tag-live">V8 工业基准</span>
-      <span class="brand-sep" aria-hidden="true"></span>
-      <span>cuBLAS 工业级对照</span>
-    </div>
-    <nav id="topNav" aria-label="章节导航">
-      <a href="#s0">盲区打破</a>
-      <a href="#s1">内存眼镜</a>
-      <a href="#s2">转置恒等式</a>
-      <a href="#s3">性能天梯</a>
-      <a href="#s4">架构自检</a>
-    </nav>
-    <button class="btn-theme-toggle" id="themeToggle" type="button" title="切换 Gemini 浅色 / 深色液态玻璃主题">
-      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.5"/>
-        <path d="M8 2a6 6 0 0 1 0 12V2z" fill="currentColor"/>
-      </svg>
-      <span id="themeLabel">浅色</span>
-    </button>
+  <div class="depth-plane" aria-hidden="true">
+    <div class="ambient-orb a"></div><div class="ambient-orb b"></div><div class="ambient-orb c"></div>
+    <div class="depth-watermark">BLAS·V8</div>
+    <svg class="frosted-grain-overlay" viewBox="0 0 200 200" preserveAspectRatio="none">
+      <filter id="grainFilter"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" stitchTiles="stitch"/></filter>
+      <rect width="200" height="200" filter="url(#grainFilter)"/>
+    </svg>
   </div>
-</header>
 
-<main>
-  <section class="hero-section">
-    <h1>V8 cuBLAS 对照：请来“官方满级学霸”对答案、比速度</h1>
-    <p class="hero-lead">
-      前面 V0～V7 都是我们亲手写的教学版本，算得对不对、离显卡的极限速度还有多远？V8 请来了 NVIDIA 官方的王牌库 <strong>cuBLAS</strong> 当裁判！唯一的小插曲是：<strong>C++ 是横着一行一行数表格（行主序），而 cuBLAS 是竖着一列一列数表格（列主序）</strong>，我们用一个小魔术把它们零成本对齐！
-    </p>
-    <div class="meta-strip">
-      <span class="tag-badge tag-live">官方真理裁判</span>
-      <span class="tag-badge tag-b">不搬数据的转置魔术</span>
-      <span class="tag-badge tag-reg">NVIDIA cuBLAS</span>
-    </div>
-  </section>
-
-  <!-- Section 0: 盲区打破 -->
-  <section id="s0">
-    <h2><span class="sec-index">01</span><span>为什么一定要请一个“外校裁判”来对答案？</span></h2>
-    <div class="callout">
-      <strong>自己改自己的卷子，万一题目就抄错了呢？</strong>
-      <p>V0～V7 都是我们自己写的程序，如果我们在“怎么数行列坐标”或者“怎么处理表格边缘”上从一开始就理解反了，自己跟自己对答案照样显示“完全一致”。</p>
-      <p>请来完全独立的官方库 <strong>cuBLAS</strong> 当裁判，既能抓出隐藏的逻辑错误，又能测出我们手写代码离硬件满速还有多少差距。</p>
-    </div>
-  </section>
-
-  <!-- Section 1: 内存眼镜 -->
-  <section id="s1">
-    <h2><span class="sec-index">02</span><span>不搬数据的转置：换一副“内存眼镜”</span></h2>
-    <p class="sec-intro">cuBLAS 默认采用列主序（Column-Major），而 C/C++ 采用行主序（Row-Major）。同一段物理连续显存，换一副解读规则，逻辑形态即刻转置。</p>
-
-    <div class="v-panel">
-      <div style="font-size: 14px; font-weight: 500; color: var(--color-ink-2); margin-block-end: 8px;">
-        底层 1D 物理显存地址空间（连续 6 个浮点数，物理位置恒定不动）：
+  <div class="app-shell">
+    <aside class="floating-sidebar" aria-label="V8 导航">
+      <div class="brand-block">
+        <span class="brand-tag">GEMM · V8 CUBLAS</span>
+        <div class="brand-title">V8 cuBLAS 工业对照</div>
+        <p class="brand-sub">零搬运列主序眼镜 · 全族实测天梯</p>
       </div>
-      <div class="memory-1d">
-        <div class="mem-byte"><span>10</span><span class="mem-idx">#0</span></div>
-        <div class="mem-byte"><span>20</span><span class="mem-idx">#1</span></div>
-        <div class="mem-byte"><span>30</span><span class="mem-idx">#2</span></div>
-        <div class="mem-byte"><span>40</span><span class="mem-idx">#3</span></div>
-        <div class="mem-byte"><span>50</span><span class="mem-idx">#4</span></div>
-        <div class="mem-byte"><span>60</span><span class="mem-idx">#5</span></div>
+      <div>
+        <div class="nav-group-label">学习视图</div>
+        <nav class="dock-nav">
+          <button class="dock-btn active" id="nav-concept" onclick="switchView('concept')">1. 原理与参数透视</button>
+          <button class="dock-btn" id="nav-sim" onclick="switchView('sim')">2. 交互仿真实验室</button>
+          <button class="dock-btn" id="nav-eval" onclick="switchView('eval')">3. 全族天梯与避坑</button>
+        </nav>
       </div>
-
-      <div class="btn-row">
-        <button class="btn btn-primary" id="btnRowMajor" type="button">戴上行主序眼镜 (2 行 × 3 列)</button>
-        <button class="btn" id="btnColMajor" type="button">戴上列主序眼镜 (3 行 × 2 列)</button>
+      <div class="sidebar-kpi">
+        官方工业基准 (RTX 5080 · 256³)
+        <strong>0.014544 ms</strong>
+        <span>最大误差 3.57e-06</span>
       </div>
-
-      <div id="glassesView" class="stage-desc" aria-live="polite"></div>
-    </div>
-  </section>
-
-  <!-- Section 2: 转置恒等式 -->
-  <section id="s2">
-    <h2><span class="sec-index">03</span><span>数学转置恒等式调用魔术</span></h2>
-    <p class="sec-intro">在 C++ 中计算行主序的 Y = A × B 时，利用线性代数转置恒等式直接交换操作数顺序传给 cuBLAS：</p>
-
-    <div class="v-panel">
-      <div class="identity-banner">Y = A × B 等价于 Y<sup>T</sup> = B<sup>T</sup> × A<sup>T</sup></div>
-
-      <pre><code>// 向 cuBLAS 传入反向参数（零拷贝转置）：
-cublasSgemm(
-    handle,
-    CUBLAS_OP_N, CUBLAS_OP_N,
-    N, M, K,             // 交换 M 与 N
-    &amp;alpha,
-    B, N,                // 传入 B 充当第一操作数，跨度 lda = N
-    A, K,                // 传入 A 充当第二操作数，跨度 ldb = K
-    &amp;zero,
-    Y, N                 // 输出跨度 ldc = N
-);</code></pre>
-
-      <p class="sec-intro" style="margin-block-start: 12px; margin-block-end: 0;">
-        零开销原理：cuBLAS 以为自己在计算列主序的 B<sup>T</sup> × A<sup>T</sup> 并输出列主序的 Y<sup>T</sup>；而 C++ 按行主序读取同一块输出显存时，得到的恰好就是行主序矩阵 Y，全程无需任何额外转置内核。
-      </p>
-    </div>
-  </section>
-
-  <!-- Section 3: 优化天梯 -->
-  <section id="s3">
-    <h2><span class="sec-index">04</span><span>全系列 GEMM 算子性能进阶天梯</span></h2>
-    <div class="v-panel">
-      <div class="sec-intro">在相同硬件环境下，各优化版本达到的相对算力吞吐进阶梯级（以 cuBLAS 为 100% 参考基准）：</div>
-
-      <div class="ladder-row">
-        <span>V0 朴素基线</span>
-        <div class="ladder-bar"><div class="ladder-fill" style="inline-size: 2%; background-color: var(--sig-warn);"></div></div>
-        <span>~1.8%</span>
+      <div class="sidebar-footer">
+        <div class="nav-group-label">界面主题</div>
+        <div class="recessed-well" role="group" aria-label="切换明暗主题">
+          <button class="seg-btn" id="theme-light" onclick="setTheme('light')">浅色</button>
+          <button class="seg-btn active" id="theme-auto" onclick="setTheme('auto')">自动</button>
+          <button class="seg-btn" id="theme-dark" onclick="setTheme('dark')">深色</button>
+        </div>
       </div>
-      <div class="ladder-row">
-        <span>V1 线程块分块</span>
-        <div class="ladder-bar"><div class="ladder-fill" style="inline-size: 15%; background-color: var(--sig-b);"></div></div>
-        <span>~15.2%</span>
-      </div>
-      <div class="ladder-row">
-        <span>V2 寄存器外积</span>
-        <div class="ladder-bar"><div class="ladder-fill" style="inline-size: 42%; background-color: var(--sig-a);"></div></div>
-        <span>~42.0%</span>
-      </div>
-      <div class="ladder-row">
-        <span>V4 向量化访存</span>
-        <div class="ladder-bar"><div class="ladder-fill" style="inline-size: 58%; background-color: var(--sig-a);"></div></div>
-        <span>~58.5%</span>
-      </div>
-      <div class="ladder-row">
-        <span>V5 Bank 补齐</span>
-        <div class="ladder-bar"><div class="ladder-fill" style="inline-size: 69%; background-color: var(--sig-reg);"></div></div>
-        <span>~69.0%</span>
-      </div>
-      <div class="ladder-row">
-        <span>V6 双缓冲流水</span>
-        <div class="ladder-bar"><div class="ladder-fill" style="inline-size: 82%; background-color: var(--color-accent);"></div></div>
-        <span>~82.4%</span>
-      </div>
-      <div class="ladder-row">
-        <span>V7 异步直通</span>
-        <div class="ladder-bar"><div class="ladder-fill" style="inline-size: 91%; background-color: var(--color-accent);"></div></div>
-        <span>~91.2%</span>
-      </div>
-      <div class="ladder-row" style="font-weight: 700; color: var(--color-accent);">
-        <span>V8 cuBLAS 对照</span>
-        <div class="ladder-bar"><div class="ladder-fill" style="inline-size: 100%; background-color: var(--color-accent);"></div></div>
-        <span>100.0%</span>
-      </div>
-    </div>
-  </section>
+    </aside>
 
-  <!-- Section 4: 架构自检 -->
-  <section id="s4">
-    <h2><span class="sec-index">05</span><span>架构师自检</span></h2>
-    <div class="v-panel">
-      <div class="qa-list">
-        <button class="btn qa-btn" id="btnQa1" type="button">
-          问答 1：为什么 cuBLAS 内部能够达到近乎 100% 的硬件峰值性能？
-        </button>
-        <button class="btn qa-btn" id="btnQa2" type="button">
-          问答 2：为什么调用 cuBLAS 时先把 beta 设为 0，再单独用 add_c 内核累加？
-        </button>
-      </div>
-    </div>
-  </section>
+    <main class="workspace">
+      <header class="view-header-strip acrylic-slab">
+        <div>
+          <h1>V8 cuBLAS 对照：不搬数据的列主序转置与 V0–V8 实测天梯</h1>
+          <p class="view-subtitle">巧用 (AB)^T = B^T A^T 零字节搬运对接列主序官方库，同时把 beta*C0 拆给独立 add_c 守住只读契约。</p>
+        </div>
+        <div class="recessed-well subtab-segmented-control" role="tablist">
+          <button class="seg-btn active" id="tab-concept" onclick="switchView('concept')">原理透视</button>
+          <button class="seg-btn" id="tab-sim" onclick="switchView('sim')">仿真实验室</button>
+          <button class="seg-btn" id="tab-eval" onclick="switchView('eval')">天梯避坑</button>
+        </div>
+      </header>
 
-  <dialog class="modal-sheet" id="qaModal">
-    <div class="dialog-header">
-      <div class="dialog-title" id="qaModalTitle">深度解析</div>
-      <button class="dialog-close" id="qaModalClose" type="button" aria-label="关闭弹窗">关闭</button>
-    </div>
-    <div class="dialog-content" id="qaModalBody"></div>
-  </dialog>
+      <section class="view-panel active" id="view-concept">
+        <article class="article-card acrylic-slab">
+          <h2 class="section-title">12 岁大白话类比：横排账本递给竖排老会计</h2>
+          <p>同一排数字 <code>[1, 2, 3, 4, 5, 6]</code> 躺在显存里一动不动：你戴<strong>行主序眼镜</strong>看它是 <code>2×3</code> 的 A；习惯竖排的 cuBLAS 老会计戴<strong>列主序眼镜</strong>看它，天生就是 <code>3×2</code> 的 <code>A^T</code>！于是你把 B 放前面、A 放后面交给老会计算 <code>B^T × A^T</code>，他按竖排写下的 <code>Y^T</code>，你摘下眼镜按横排一读，正好一字不差是你要的 <code>Y = A×B</code>！</p>
+          <p><strong>类比边界：</strong>官方库同样存在 FP32 舍入误差；且 <code>beta != 0</code> 时额外启动的 <code>add_c</code> 核函数也会计入完整算子计时区间。</p>
+        </article>
 
-  <footer>
-    <div class="footer-inner">
-      <span>MLSys Learning Lab (GPU Kernel Optimization Series V8)</span>
-      <span>Gemini 液态玻璃风格</span>
-    </div>
-  </footer>
-</main>
+        <article class="article-card acrylic-slab">
+          <h2 class="section-title">参数三要素与调用魔术拆解</h2>
+          <div class="grid-3">
+            <div class="mini-card">
+              <span class="pill blue">CUBLAS_OP_N, OP_N</span>
+              <h3>为何不传 OP_T？</h3>
+              <p>戴上列主序眼镜已经免费转置过一次了！再传 <code>OP_T</code> 就会负负得正转回错误矩阵。</p>
+            </div>
+            <div class="mini-card">
+              <span class="pill emerald">N, M, K · b, N, a, K, y, N</span>
+              <h3>顺序与主维度跨度 (LD)</h3>
+              <p>交换 <code>M↔N</code> 与 <code>a↔b</code>，列主序相邻列跨度对应 <code>B^T</code> 的行数 <code>N</code>、<code>A^T</code> 的行数 <code>K</code>、<code>Y^T</code> 的行数 <code>N</code>。</p>
+            </div>
+            <div class="mini-card">
+              <span class="pill amber">&amp;zero + 条件 add_c</span>
+              <h3>为何把 beta 拆成两步？</h3>
+              <p>防止 <code>cublasSgemm</code> 把上一轮旧 <code>Y</code> 当初值反复滚雪球累加，严格保住“C0 只读、Y 独立”的可复现基准契约。</p>
+            </div>
+          </div>
+        </article>
+      </section>
 
-<script>
-"use strict";
+      <section class="view-panel" id="view-sim">
+        <div class="engine-deck acrylic-slab">
+          <div class="sim-action-bar">
+            <div class="btn-group">
+              <button class="tactile-btn primary" id="btn-play" onclick="togglePlay()">▶ 演示转置</button>
+              <button class="tactile-btn" id="btn-step" onclick="stepForward()">+ 下一步</button>
+              <button class="tactile-btn" id="btn-reset" onclick="resetSim()">↺ 重置</button>
+            </div>
+            <div class="btn-group">
+              <div class="recessed-well" role="group" aria-label="切换内存眼镜">
+                <button class="seg-btn active" id="lens-row" onclick="setLens('row')">行主序眼镜 (V0-V7)</button>
+                <button class="seg-btn" id="lens-col" onclick="setLens('col')">列主序眼镜 (cuBLAS)</button>
+              </div>
+              <div class="recessed-well" role="group" aria-label="推演速度">
+                <button class="seg-btn" id="spd-05" onclick="setSpeed(0.5)">0.5x</button>
+                <button class="seg-btn active" id="spd-10" onclick="setSpeed(1)">1x</button>
+                <button class="seg-btn" id="spd-20" onclick="setSpeed(2)">2x</button>
+              </div>
+              <span class="step-badge" id="step-badge">步骤 0 / 3</span>
+            </div>
+          </div>
 
-/* ---------- 主题管理 (Gemini Light / Dark) ---------- */
-(function initTheme() {
-  const toggleBtn = document.getElementById("themeToggle");
-  const label = document.getElementById("themeLabel");
+          <div class="svg-stage-wrap">
+            <svg id="sim-svg" viewBox="0 0 880 330" role="img" aria-label="V8 行主序与列主序零搬运内存眼镜演示"></svg>
+          </div>
+          <div class="narration-box" id="narration-box">点击上方“行主序眼镜 / 列主序眼镜”切换视角，亲眼见证物理内存中 6 个字节完全不动，矩阵却免费完成转置！</div>
+        </div>
+      </section>
 
-  function getPreferredTheme() {
-    const saved = localStorage.getItem("gemm-gemini-glass-theme");
-    return saved === "dark" ? "dark" : "light";
-  }
+      <section class="view-panel" id="view-eval">
+        <article class="gauge-card acrylic-slab">
+          <h2 class="section-title">V0–V8 全版本真实历史实测天梯（RTX 5080 Laptop · [256,256,256]）</h2>
+          <div class="svg-stage-wrap">
+            <svg id="ladder-svg" viewBox="0 0 880 280" role="img" aria-label="GEMM V0 到 V8 实测中位耗时天梯柱状图"></svg>
+          </div>
+          <p style="font-size:13px;color:var(--text-sub);margin-top:10px;">
+            注：以上数值全部直引 <code>2026-11-01-delivery-benchmark.json</code>（5 轮 × 10 次采样中位数，不含主机传输）。<strong>诚实边界</strong>：笔记本功耗频率波动与 WSL/WDDM 动态检查未初始化记录均如实保留；版本号不保证小尺寸单调加速。
+          </p>
+        </article>
 
-  function applyTheme(theme) {
-    document.documentElement.setAttribute("data-theme", theme);
-    localStorage.setItem("gemm-gemini-glass-theme", theme);
-    if (label) label.textContent = theme === "dark" ? "深色" : "浅色";
-  }
+        <article class="article-card acrylic-slab">
+          <h2 class="section-title">反面避坑推演</h2>
+          <div class="recessed-well" style="margin-bottom:12px;">
+            <button class="seg-btn active" id="bug-0" onclick="selectBug(0)">坑 1：照抄 M,N 和 a,b 顺序</button>
+            <button class="seg-btn" id="bug-1" onclick="selectBug(1)">坑 2：把主机 &amp;alpha 混成设备指针</button>
+            <button class="seg-btn" id="bug-2" onclick="selectBug(2)">坑 3：原地复用 Y 传非零 beta</button>
+          </div>
+          <div class="mini-card" id="bug-detail"></div>
 
-  applyTheme(getPreferredTheme());
+          <details class="glossary">
+            <summary>展开本单元术语速查表</summary>
+            <p style="font-size:13px;margin:8px 0 0;color:var(--text-sub);">
+              <strong>Column-Major（列主序）</strong>：一列挨着一列连续存放的布局，Fortran 与 cuBLAS 默认采用。<br>
+              <strong>Leading Dimension（主维度跨度）</strong>：列主序下相邻两列元素之间的步长（等于行数）。<br>
+              <strong>cublasHandle_t</strong>：官方库上下文句柄，由 api.cu 持有并在计时外创建与销毁。
+            </p>
+          </details>
+        </article>
+      </section>
+    </main>
+  </div>
 
-  if (toggleBtn) {
-    toggleBtn.addEventListener("click", () => {
-      const cur = document.documentElement.getAttribute("data-theme") || "light";
-      applyTheme(cur === "light" ? "dark" : "light");
-    });
-  }
-})();
+  <script>
+    const BENCH = [
+      { v: 'V0 朴素', ms: 0.031392, note: 'REG 37 · L2 兜底' },
+      { v: 'V1 块分块', ms: 0.028080, note: 'REG 40 · 16×16 共享' },
+      { v: 'V2 寄存器', ms: 0.040528, note: 'REG 56 · 仅16块喂不满60SM' },
+      { v: 'V3 线程束', ms: 0.031040, note: 'REG 56 · 降23.4%!' },
+      { v: 'V4 float4', ms: 0.016976, note: 'REG 64 · 指令降75%腰斩!' },
+      { v: 'V5 补齐+1', ms: 0.016608, note: 'REG 64 · 手写最低中位!' },
+      { v: 'V6 双缓冲', ms: 0.024896, note: 'REG 72 · 掉至3块/SM' },
+      { v: 'V7 异步cp', ms: 0.027760, note: 'REG 64 · 4B指令多于float4' },
+      { v: 'V8 cuBLAS', ms: 0.014544, note: '官方工业标杆 (err 3.57e-6)' }
+    ];
+    const BUGS = [
+      { title: '按行主序习惯直接把 (M, N, K, a, M, b, K) 传给 cublasSgemm', body: 'cuBLAS 会把 a 当成 A^T、b 当成 B^T 去乘，2×3 × 3×2 立刻维度错乱算出错误答案！必须交换成 (N, M, K, b, N, a, K, y, N)。' },
+      { title: '混淆主机标量指针 (&alpha, &zero) 与设备矩阵指针 (a, b, y)', body: '默认 CUBLAS_POINTER_MODE_HOST 下，&alpha 与 &zero 必须是 CPU 栈/内存地址，而 a/b/y 必须是 GPU 显存地址，传反会直接段错误！' },
+      { title: '直接传真实 beta 且把同一块输出 Y 反复喂给 cublasSgemm', body: '热身 10 轮后 Y 里早就不是最初的 C0，每轮都会继续乘 beta 叠加旧 Y，数值雪球失真。本库用 &zero + 独立 add_c 彻底根绝污染。' }
+    ];
+    const state = { view: 'concept', step: 0, maxStep: 3, playing: false, speed: 1, timer: null, themeMode: 'auto', lens: 'row', bugIdx: 0 };
 
-/* ---------- §1 眼镜切换交互 ---------- */
-(function initGlasses() {
-  const btnRow = document.getElementById("btnRowMajor");
-  const btnCol = document.getElementById("btnColMajor");
-  const view = document.getElementById("glassesView");
-
-  function setGlasses(isRow) {
-    btnRow.className = "btn" + (isRow ? " btn-primary" : "");
-    btnCol.className = "btn" + (!isRow ? " btn-primary" : "");
-
-    if (isRow) {
-      view.innerHTML = `
-        <strong>行主序眼镜 (Row-Major 2×3)：一行接一行数</strong><br>
-        Row 0：<code>[10, 20, 30]</code>（偏移 0, 1, 2）<br>
-        Row 1：<code>[40, 50, 60]</code>（偏移 3, 4, 5）<br>
-        <span style="color:var(--color-muted); font-size:14px;">C/C++ 原生读法：同一行内列坐标 +1 时内存偏移 +1，跨行需要跨越整行宽度 3。</span>
-      `;
-    } else {
-      view.innerHTML = `
-        <strong>列主序眼镜 (Column-Major 3×2)：一列接一列数</strong><br>
-        Col 0：<code>[10, 20, 30]</code>（偏移 0, 1, 2）<br>
-        Col 1：<code>[40, 50, 60]</code>（偏移 3, 4, 5）<br>
-        <span style="color:var(--color-accent); font-size:14px;">cuBLAS 原生读法：同一列内行坐标 +1 时内存偏移 +1，底层物理数据纹丝不动，逻辑形态自然转置为 3×2。</span>
-      `;
+    function getTokens() {
+      const s = getComputedStyle(document.documentElement);
+      return {
+        text: s.getPropertyValue('--text-main').trim() || '#0f172a',
+        sub: s.getPropertyValue('--text-sub').trim() || '#334155',
+        muted: s.getPropertyValue('--text-muted').trim() || '#5b687c',
+        blue: s.getPropertyValue('--blue-main').trim() || '#2563eb',
+        blueSoft: s.getPropertyValue('--blue-soft').trim() || 'rgba(37,99,235,0.14)',
+        emerald: s.getPropertyValue('--emerald-main').trim() || '#059669',
+        emeraldSoft: s.getPropertyValue('--emerald-soft').trim() || 'rgba(5,150,105,0.14)',
+        rose: s.getPropertyValue('--rose-main').trim() || '#e11d48',
+        amber: s.getPropertyValue('--amber-main').trim() || '#d97706',
+        violet: s.getPropertyValue('--violet-main').trim() || '#7c3aed',
+        violetSoft: s.getPropertyValue('--violet-soft').trim() || 'rgba(124,58,237,0.14)',
+        border: s.getPropertyValue('--glass-border-subtle').trim() || 'rgba(15,23,42,0.12)',
+        surface: s.getPropertyValue('--glass-surface-elevated').trim() || 'rgba(255,255,255,0.82)'
+      };
     }
-  }
 
-  btnRow.addEventListener("click", () => setGlasses(true));
-  btnCol.addEventListener("click", () => setGlasses(false));
-
-  setGlasses(true);
-})();
-
-/* ---------- §4 答疑原生弹窗 ---------- */
-(function initQaModal() {
-  const modal = document.getElementById("qaModal");
-  const modalTitle = document.getElementById("qaModalTitle");
-  const modalBody = document.getElementById("qaModalBody");
-  const closeBtn = document.getElementById("qaModalClose");
-
-  const qaData = {
-    qa1: {
-      title: "问答 1：为什么 cuBLAS 能够达到近乎 100% 的硬件峰值性能？",
-      body: `
-        <p><strong>深层汇编级调优与动态启发式选择：</strong></p>
-        <p>1. cuBLAS 内部核心内核直接针对 SASS 机器码级指令调度、寄存器 Bank 分配与记分牌进行深度调优。</p>
-        <p>2. 针对不同的 M、N、K 与 GPU 微架构代际，运行时会从几十个预调优内核中选择最优分块尺寸与流水线级数。</p>
-      `
-    },
-    qa2: {
-      title: "问答 2：为什么先传 beta=0，再用独立 add_c 内核补全？",
-      body: `
-        <p><strong>遵守基准测试的只读输入隔离约定：</strong></p>
-        <p>在基准评测中，输入矩阵 C0 是只读的，输出 Y 是独立的。拆分为“cuBLAS 计算乘积”加“独立内核补加”可防止多次计时循环污染输入并保证对照实验独立性。</p>
-      `
+    function switchView(v) {
+      state.view = v;
+      ['concept', 'sim', 'eval'].forEach(function (k) {
+        document.getElementById('view-' + k).classList.toggle('active', k === v);
+        document.getElementById('nav-' + k).classList.toggle('active', k === v);
+        document.getElementById('tab-' + k).classList.toggle('active', k === v);
+      });
+      renderSvg();
+      renderLadder();
     }
-  };
+    function setTheme(mode) {
+      state.themeMode = mode;
+      try {
+        if (mode === 'auto') { localStorage.removeItem('cuda-lab-theme'); document.documentElement.removeAttribute('data-theme'); }
+        else { localStorage.setItem('cuda-lab-theme', mode); document.documentElement.setAttribute('data-theme', mode); }
+      } catch (e) {}
+      ['light', 'auto', 'dark'].forEach(function (m) { document.getElementById('theme-' + m).classList.toggle('active', m === mode); });
+      renderSvg();
+      renderLadder();
+    }
+    function setSpeed(spd) {
+      state.speed = spd;
+      document.getElementById('spd-05').classList.toggle('active', spd === 0.5);
+      document.getElementById('spd-10').classList.toggle('active', spd === 1);
+      document.getElementById('spd-20').classList.toggle('active', spd === 2);
+      if (state.playing) { stopTimer(); startTimer(); }
+    }
+    function stopTimer() { if (state.timer !== null) { clearInterval(state.timer); state.timer = null; } }
+    function startTimer() {
+      stopTimer();
+      state.timer = setInterval(function () {
+        state.step = (state.step + 1) % 4;
+        state.lens = (state.step === 0) ? 'row' : 'col';
+        syncLensButtons();
+        renderAll();
+      }, Math.max(300, Math.round(1400 / state.speed)));
+    }
+    function togglePlay() {
+      state.playing = !state.playing;
+      document.getElementById('btn-play').textContent = state.playing ? '⏸ 暂停' : '▶ 演示转置';
+      if (state.playing) startTimer(); else stopTimer();
+    }
+    function stepForward() {
+      state.step = (state.step + 1) % 4;
+      state.lens = (state.step === 0) ? 'row' : 'col';
+      syncLensButtons();
+      renderAll();
+    }
+    function resetSim() {
+      state.playing = false; stopTimer();
+      document.getElementById('btn-play').textContent = '▶ 演示转置';
+      state.step = 0; state.lens = 'row'; syncLensButtons(); renderAll();
+    }
+    function syncLensButtons() {
+      document.getElementById('lens-row').classList.toggle('active', state.lens === 'row');
+      document.getElementById('lens-col').classList.toggle('active', state.lens === 'col');
+    }
+    function setLens(l) {
+      state.lens = l;
+      state.step = (l === 'row') ? 0 : Math.max(1, state.step);
+      syncLensButtons();
+      renderAll();
+    }
+    function selectBug(idx) {
+      state.bugIdx = idx;
+      [0, 1, 2].forEach(function (i) { document.getElementById('bug-' + i).classList.toggle('active', i === idx); });
+      document.getElementById('bug-detail').innerHTML = '<h3>' + BUGS[idx].title + '</h3><p>' + BUGS[idx].body + '</p>';
+    }
 
-  function openModal(k) {
-    const d = qaData[k];
-    modalTitle.textContent = d.title;
-    modalBody.innerHTML = d.body;
-    modal.showModal();
-  }
+    function renderSvg() {
+      var svg = document.getElementById('sim-svg');
+      var t = getTokens();
+      var isCol = state.lens === 'col', st = state.step;
+      var out = [];
 
-  document.getElementById("btnQa1").addEventListener("click", () => openModal("qa1"));
-  document.getElementById("btnQa2").addEventListener("click", () => openModal("qa2"));
-  closeBtn.addEventListener("click", () => modal.close());
-  modal.addEventListener("click", e => { if (e.target === modal) modal.close(); });
-})();
-</script>
+      // Top 1D unchanged memory tape
+      out.push('<text x="28" y="24" fill="' + t.text + '" font-size="13.5" font-weight="700">设备显存 1D 原始字节流（零拷贝！无论切换哪种眼镜，下面 6 个数位置一动不动）</text>');
+      var vals = [1, 2, 3, 4, 5, 6];
+      for (var i = 0; i < 6; i++) {
+        var mx = 28 + i * 74;
+        var grp = i < 3 ? t.blue : t.emerald;
+        var bg = i < 3 ? t.blueSoft : t.emeraldSoft;
+        out.push('<rect x="' + mx + '" y="36" width="66" height="44" rx="10" fill="' + bg + '" stroke="' + grp + '" stroke-width="1.5"/>');
+        out.push('<text x="' + (mx + 33) + '" y="62" text-anchor="middle" fill="' + t.text + '" font-size="16" font-family="monospace" font-weight="700">' + vals[i] + '</text>');
+        out.push('<text x="' + (mx + 33) + '" y="76" text-anchor="middle" fill="' + t.muted + '" font-size="9.5">idx=' + i + '</text>');
+      }
+      out.push('<rect x="492" y="36" width="360" height="44" rx="11" fill="' + t.surface + '" stroke="' + (isCol ? t.violet : t.blue) + '" stroke-width="1.5"/>');
+      out.push('<text x="672" y="63" text-anchor="middle" fill="' + (isCol ? t.violet : t.blue) + '" font-size="13" font-weight="700">当前佩戴：' + (isCol ? '列主序眼镜 (cuBLAS 视角 → A^T[3×2])' : '行主序眼镜 (V0-V7 视角 → A[2×3])') + '</text>');
+
+      // Left matrix interpretation
+      out.push('<rect x="28" y="100" width="320" height="208" rx="16" fill="' + t.surface + '" stroke="' + (isCol ? t.violet : t.blue) + '" stroke-width="1.5"/>');
+      if (!isCol) {
+        out.push('<text x="188" y="128" text-anchor="middle" fill="' + t.blue + '" font-size="13.5" font-weight="700">行主序解读：A [2 行 × 3 列]</text>');
+        for (var r = 0; r < 2; r++) {
+          for (var c = 0; c < 3; c++) {
+            var x = 82 + c * 74, y = 148 + r * 66;
+            out.push('<rect x="' + x + '" y="' + y + '" width="62" height="54" rx="11" fill="' + (r === 0 ? t.blueSoft : t.emeraldSoft) + '" stroke="' + (r === 0 ? t.blue : t.emerald) + '"/>');
+            out.push('<text x="' + (x + 31) + '" y="' + (y + 33) + '" text-anchor="middle" fill="' + t.text + '" font-size="17" font-weight="700">' + vals[r * 3 + c] + '</text>');
+          }
+        }
+        out.push('<text x="188" y="294" text-anchor="middle" fill="' + t.muted + '" font-size="11.5">横着读：第 0 行 [1,2,3]，第 1 行 [4,5,6]</text>');
+      } else {
+        out.push('<text x="188" y="124" text-anchor="middle" fill="' + t.violet + '" font-size="13.5" font-weight="700">列主序免费转置：A^T [3 行 × 2 列]</text>');
+        for (var cr = 0; cr < 3; cr++) {
+          for (var cc = 0; cc < 2; cc++) {
+            var cx = 114 + cc * 82, cy = 136 + cr * 46;
+            out.push('<rect x="' + cx + '" y="' + cy + '" width="66" height="38" rx="10" fill="' + (cc === 0 ? t.blueSoft : t.emeraldSoft) + '" stroke="' + (cc === 0 ? t.blue : t.emerald) + '"/>');
+            out.push('<text x="' + (cx + 33) + '" y="' + (cy + 25) + '" text-anchor="middle" fill="' + t.text + '" font-size="16" font-weight="700">' + vals[cc * 3 + cr] + '</text>');
+          }
+        }
+        out.push('<text x="188" y="294" text-anchor="middle" fill="' + t.violet + '" font-size="11.5">竖着读：第 0 列 [1,2,3]，第 1 列 [4,5,6] (LD=3)</text>');
+      }
+
+      // Right: cublasSgemm call signature breakdown
+      out.push('<rect x="372" y="100" width="480" height="208" rx="16" fill="' + t.surface + '" stroke="' + t.border + '" stroke-width="1.3"/>');
+      out.push('<text x="394" y="128" fill="' + t.text + '" font-size="13.5" font-weight="700">核心调用与两步 beta 契约（kernel.cu 第 33 & 42 行）</text>');
+      var lines = [
+        { txt: 'Step 1: 戴列主序眼镜 → (A·B)^T = B^T · A^T', col: t.violet, act: st === 1 },
+        { txt: 'Step 2: cublasSgemm(h, OP_N, OP_N, N, M, K,', col: t.blue, act: st === 2 },
+        { txt: '        &alpha, b, N, a, K, &zero, y, N);', col: t.blue, act: st === 2 },
+        { txt: 'Step 3: if (beta != 0) add_c<<<...>>>(c, y, M*N, beta);', col: t.emerald, act: st === 3 }
+      ];
+      lines.forEach(function (ln, idx) {
+        var ly = 148 + idx * 36;
+        out.push('<rect x="390" y="' + ly + '" width="444" height="28" rx="8" fill="' + (ln.act ? ln.col : t.surface) + '" stroke="' + ln.col + '" stroke-width="' + (ln.act ? 2 : 0.9) + '"/>');
+        out.push('<text x="404" y="' + (ly + 19) + '" fill="' + (ln.act ? '#ffffff' : t.text) + '" font-size="11.5" font-family="monospace" font-weight="600">' + ln.txt + '</text>');
+      });
+
+      svg.innerHTML = out.join('');
+    }
+
+    function renderLadder() {
+      var svg = document.getElementById('ladder-svg');
+      var t = getTokens();
+      var maxMs = 0.045;
+      var out = [];
+      BENCH.forEach(function (b, idx) {
+        var y = 14 + idx * 28.5;
+        var bw = Math.round((b.ms / maxMs) * 430);
+        var col = idx === 8 ? t.emerald : (idx === 5 || idx === 4 ? t.blue : (idx === 2 || idx === 6 ? t.rose : t.amber));
+        out.push('<text x="108" y="' + (y + 16) + '" text-anchor="end" fill="' + t.text + '" font-size="12" font-weight="700">' + b.v + '</text>');
+        out.push('<rect x="120" y="' + y + '" width="' + bw + '" height="22" rx="7" fill="' + col + '"/>');
+        out.push('<text x="' + (128 + bw) + '" y="' + (y + 15.5) + '" fill="' + t.text + '" font-size="11.5" font-family="monospace" font-weight="700">' + b.ms.toFixed(6) + ' ms · ' + b.note + '</text>');
+      });
+      svg.innerHTML = out.join('');
+    }
+
+    function renderAll() {
+      document.getElementById('step-badge').textContent = '步骤 ' + state.step + ' / ' + state.maxStep;
+      var msgs = [
+        '<strong>【步骤 0 · 行主序原始视角】</strong>物理显存按顺序存放 <code>[1,2,3,4,5,6]</code>，V0–V7 按行主序将其解读为 <code>A[2×3]</code>。',
+        '<strong>【步骤 1 · 零搬运换列主序眼镜】</strong>字节丝毫不动！cuBLAS 按列主序读同一块显存，它瞬间自动成为 <code>A^T[3×2]</code>（主维度跨度 <code>LD=K=3</code>）与 <code>B^T[2×3]</code>（<code>LD=N=2</code>）！',
+        '<strong>【步骤 2 · 交换顺序调用 cublasSgemm】</strong>传入 <code>(N, M, K)</code> 与 <code>b, N, a, K</code> 且用 <code>&zero</code> 屏蔽旧 Y，算出的列主序 <code>Y^T</code> 原地字节就是行主序 <code>Y = [[4,5],[10,11]]</code>！',
+        '<strong>【步骤 3 · 独立 add_c 补 beta*C0】</strong>仅当 <code>beta != 0</code> 时再启动轻量核函数 <code>add_c</code>（REG: 10）累加只读 <code>C0</code>，确保重复基准采样绝不污染输入！'
+      ];
+      document.getElementById('narration-box').innerHTML = msgs[state.step];
+      renderSvg();
+    }
+
+    (function init() {
+      var saved = null;
+      try { saved = localStorage.getItem('cuda-lab-theme'); } catch (e) {}
+      setTheme((saved === 'light' || saved === 'dark') ? saved : 'auto');
+      var mq = window.matchMedia('(prefers-color-scheme: dark)');
+      if (mq && mq.addEventListener) { mq.addEventListener('change', function () { renderSvg(); renderLadder(); }); }
+      selectBug(0);
+      renderAll();
+      renderLadder();
+    })();
+  </script>
 </body>
 </html>

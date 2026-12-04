@@ -1,185 +1,145 @@
 # V8cuBLAS对照
 
-> 💡 **交互式视觉教学辅助**：若想直观查看“不搬数据的转置：行主序 vs 列主序内存眼镜切换”、“cuBLAS 数学转置恒等式调用魔术”以及“GEMM 全版本算子性能进阶天梯”，可在浏览器中直接打开本目录下的自适应深浅色交互页：[cublas-compare-tutor.html](cublas-compare-tutor.html)（自适应深浅色主题，严格遵循 Google Modern Web Guidance 与 Anthropic Frontend-Design 规范）。
+## 术语对照
 
-## 遇到什么麻烦
+| 缩写 | 英文全称 | 中文大白话含义 |
+|---|---|---|
+| GEMM | General Matrix Multiplication | 通用矩阵乘法，计算 $Y = \alpha A B + \beta C_0$ |
+| cuBLAS | CUDA Basic Linear Algebra Subprograms | 官方高性能基础线性代数库，用作完全独立的工业级对照路径 |
+| GPU | Graphics Processing Unit | 图形处理器，执行官方优化微内核与标量叠加核函数的硬件 |
+| CUDA | Compute Unified Device Architecture | 统一计算设备架构，编写和调度显卡核函数的平台 |
+| FP32 | Single-Precision Floating-Point | 32 位单精度浮点数，每个元素占 4 字节 |
+| LD | Leading Dimension | 主维度跨度，列主序下从一列跳到相邻下一列所需跨越的元素数 |
+| FMA | Fused Multiply-Add | 融合乘加，单条指令完成 $a \times b + c$ |
+| RAII | Resource Acquisition Is Initialization | 资源获取即初始化，对象析构时自动释放显存与库句柄 |
+| WSL | Windows Subsystem for Linux | Windows 下的 Linux 子系统环境 |
+| WDDM | Windows Display Driver Model | Windows 显示驱动模型 |
 
-V0～V7 是同一支模板代码一族：共用一张座位表、一套共享布局、一套验证程序。这在验证上有个盲区：如果它们在布局或语义上一起错了——比如都把行列主序弄反、都在同一个边界上补错——相互对照也发现不了，一家人对同一处代码说同一句话。"误差在容差内"只能证明"和参考实现一致"，不能证明"对矩阵的解释没有共同偏差"。
+---
 
-需要一个从源码到指令都独立于这族手写代码的对照方，最好连数据布局都换一副眼光看。
+## 全局主线定位
 
-## 怎么解决
+- **课题总目标**：为 V0–V7 整条手写 GEMM（General Matrix Multiplication，通用矩阵乘法）路线引入一条完全独立的工业级交叉对照基准，既验证语义布局零偏差，又看清手写算子与官方库之间的真实差距。
+- **上阶段遗留卡点**：V0–V7 共用同一套行主序约定、公共模板与测试思路；一旦手写代码在矩阵布局解释或边界处理上犯了**共同偏差**，内部互相核对根本查不出来。
+- **本阶段核心问题与抽象思想**：官方库 cuBLAS（Basic Linear Algebra Subprograms，NVIDIA 官方高性能基础线性代数库）默认按**列主序**读取内存，而我们的输入是**行主序**。难道要先耗费显存把 $A, B$ 转置拷贝一遍吗？完全不用！利用线性代数恒等式 $(A B)^T = B^T A^T$，**一字节都不搬运**，只需换一副“列主序眼镜”看同一块显存、在调用参数中把 `M/N` 与 `A/B` 顺序对调，算出来的列主序 $Y^T$ 原地就是我们需要的行主序 $Y$！同时把 $\beta C_0$ 拆由独立核函数 `add_c` 累加，严守“$C_0$ 只读、$Y$ 独立”的实验契约。
+- **本阶段完成后主线推进到哪里**：得到误差 `3.5666595e-06` 与耗时 `0.014544 ms` 的独立工业标杆；带着“为什么手写 V5/V7 仍略慢于官方库”的终极疑问，顺势跨入 [专题11-SASS级优化与寄存器调度](../专题11-SASS级优化与寄存器调度/README.md) 一探究竟。
+- **推荐先玩交互页**：打开 [cublas-compare-tutor.html](cublas-compare-tutor.html)，亲手切换“行主序 vs 列主序内存眼镜”、单步拆解 $(AB)^T = B^T A^T$ 参数映射魔术，并纵览 V0–V8 完整实测性能天梯。
 
-先看一个小事实：同一块内存，读法可以换。行主序的A[2,3]，它的字节从头到尾排下来，与列主序的A转置[3,2]一模一样——数据一个不用动，换一副"眼镜"看它就行。于是行主序的Y=A×B可以改写成列主序的Y转置=B转置×A转置，而这正是 cuBLAS（CUDA Basic Linear Algebra Subprograms，CUDA基础线性代数子程序）期待的读法。
+## 困境与核心思路
 
-**核心思路：不搬数据、不写新内核，把行主序输入原地重新解释成列主序的转置矩阵交给 cuBLAS 计算，作为一条完全独立实现路径的对照基准。**它不是 V7 之上的又一层优化。
+### 生活类比与边界
 
-## 打个比方
+把 V8 想象成**请隔壁用惯了竖排账本的老会计帮忙复核你的横排账本**：
+- 你的数据（设备显存里的连续字节流）一个字都不用重抄！你按横排（行主序）写的 2 行 3 列数字 `[1,2,3,4,5,6]`，递给习惯竖排（列主序）的老会计，在他眼里天然就是一张 **3 行 2 列的转置账本** $A^T$！
+- 于是你把账本 $B$ 递到左手、账本 $A$ 递到右手，告诉他算 $B^T \times A^T$；老会计按他的竖排习惯把答案写进结果本 $Y^T$。等你接回来按横排眼镜一看，竟然分毫不差正是你要的 $Y = A \times B$！
+- 至于旧账本 $\beta C_0$：如果直接让老会计在结果本上原位累加，连测 10 轮就会把旧结果越滚越大；所以我们先让老会计按 `beta = 0` 算出干净的 $\alpha A B$，再由自家轻量核函数 `add_c` 另补 $\beta C_0$。
 
-像请隔壁会计用他熟悉的成熟计算器核对你手写的账：数字不用重抄（设备内存原地不动），但得先把你的横栏竖栏翻译成他的读法——库调用里行数列数对调（N 在前、M 在后）、两个矩阵换个次序（b 在前、a 在后），跨度参数按列主序给（N/K/N）。他算完的账本按他的读法摆着，换回你的读法正好就是想要的 Y。beta 那部分他先不算（库调用传 beta=0），由自家的`add_c`内核把beta*C0补加上去，保住"C0 只读、Y 独立"的实验约定。
+**类比的适用边界**：官方库同样执行 FP32（Single-Precision Floating-Point，32 位单精度浮点数）有限精度舍入，并非无限精度神谕；且 $\beta \ne 0$ 时多出一次 `add_c` 核函数启动，该耗时也计入完整算子采样区间，不可直接当作纯单次库调用时间。
 
-比方的边界：会计的计算器也做浮点舍入，也有调用开销（beta 非零时还多一次`add_c`启动）；他是交叉证据，不是无限精度的真理——数值仍要和 64 位浮点参考、容差一起看。
+### 参数三要素
 
-这一页从小输入一直追到实际输出，不要求先记住整个项目。入口是本目录[kernel.cu](kernel.cu)；若还分不清线程、线程块、共享内存和设备指针，可先看[执行与内存](../../common/执行与内存.md)，再回到本页的第一张状态表。
+| 关键参数 | 物理含义 | 为何在教学中选这个数字 | 真实大模型或显卡尺度映射 |
+| --- | --- | --- | --- |
+| $A[2,3], B[3,2]$ | 验证列主序转置调用的长方形测试输入 | 刻意选用非方阵（$M=2, N=2, K=3$），如果把 `lda=K` 与 `ldb=N` 或 `A/B` 顺序写错，长方形跨度立刻错位报错（方阵可能碰巧蒙混过关） | 真实推理框架（PyTorch / TensorRT）底层调用 `cublasSgemm` / `cublasLtMatmul` 时对所有行主序张量都使用这套零搬运恒等式 |
+| `op = CUBLAS_OP_N` | 告诉官方库“不要再额外转置输入” | 因为“换列主序眼镜看行主序内存”本身已经免费完成了转置；若再误传 `CUBLAS_OP_T` 就会负负得正转回错误矩阵 | 任何行主序 C/C++/Python 框架对接列主序 BLAS 库时的铁律 |
+| `zero = 0.0f` + `add_c` | 库调用强制设 `beta=0`，独立核函数另补 `beta*C0` | 保住基准测试中多次迭代不污染只读初值 `C0` 的契约；$\alpha=0.5, \beta=2, C_0\equiv 1$ 时每轮都稳得 `[[4,4.5],[7,7.5]]` | 工程基准框架中严禁原地覆盖只读输入张量，否则计时热身会改写输入 |
 
-## 先对原文
+### 方法全景定位
 
-本版主线对应[AIInfraGuide 4.1](https://github.com/caomaolufei/AIInfraGuide/blob/c09d316f677a3f0111d5a218da6f120bf527c40e/docs/guides/%E6%A8%A1%E5%9D%97%E4%BA%8C-CUDA%E7%BC%96%E7%A8%8B%E4%B8%8E%E7%AE%97%E5%AD%90%E4%BC%98%E5%8C%96/4.1-CUDA%20GEMM%E7%AE%97%E5%AD%90%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96.md)中的**库对照讨论**。按原文这一节的主问题读，不把整个公共模板都当本版必读。原文若只给框架或省略边界，这里补可运行装载/尾部。当前64×64、每线程4×4与片段暂存属于既有教学配置，本次不改参数、不继续调优，也不把它们当原文唯一参数。
-
-原文的优化梯级是学习主题，不是必须取得的速度排名。先读“输入是什么、这一版只改哪件事”，再跟下面的当前文件；不为追求数字继续添加精度、调参或调度技巧。
-
-## 先补基础
-
-- General Matrix Multiplication（通用矩阵乘法）在这里接收A形状[M,K]、B形状[K,N]，输出Y形状[M,N]。M是输出行数，N是输出列数，K是每个点积相加的项数。本页把同一份数据换个说法交给库，形状本身没变。
-- 行主序（Row-Major Order，一行挨着一行存）下，A[r,k]的元素偏移是`r*K+k`，B[k,c]是`k*N+c`；它们不是字节地址。列主序（Column-Major Order，一列挨着一列存）是库的默认读法，同一块内存的另一种解释。
-- 完整语义是先得到A乘B，再乘alpha，加上beta乘原始C0。C0与Y是两份独立数组，避免重复实验继续累加上次输出。本页把它拆成"库算 alpha*A*B"加"自家 add_c 补 beta*C0"两步。
-- `fmaf(a,b,sum)`（Fused Multiply-Add，融合乘加）执行浮点乘加；其一次舍入与"乘法先舍入再加"可能不同，所以参考比较允许明确的小误差。库内部的指令选择不承诺与手写版本一致。
-- cuBLAS的这个接口按列主序解释数据；不搬数据而直接调用时，必须转换解释方式。
-- Leading Dimension（主维度跨度）描述列主序相邻列的元素跨度，本页将它对应到实际参数N/K/N——列主序里"下一列"隔多少个元素。
-
-## 不搬数据的转置
-
-本组演示固定使用A为`[[1,2,3],[4,5,6]]`，B为`[[1,0],[0,1],[1,1]]`，alpha为1、beta为0。预期Y为`[[4,5],[10,11]]`。这个小输入只用来定位正确性；不会把实际线程块或内部片尺寸改成2。
-
-先把"换眼镜"说严实：同一行主序A[2,3]内存可以被解释成列主序A转置[3,2]，B[3,2]可解释成列主序B转置[2,3]，Y[2,2]可解释成Y转置[2,2]。所以库里计算的是B转置乘A转置，写出的列主序Y转置恰好就是我们需要的行主序Y。逐个参数对号入座：
-
-| 库调用参数 | 本例数值 | 解释 |
+| 对比维度 | 手写算子族（V0–V7） | V8 官方库对照（本版） |
 | --- | --- | --- |
-| 输出行数N | 2 | 列主序Y转置的行数 |
-| 输出列数M | 2 | 列主序Y转置的列数 |
-| 内维K | 3 | 点积长度不变 |
-| 第一个矩阵b，跨度N | 2 | 列主序B转置[2,3] |
-| 第二个矩阵a，跨度K | 3 | 列主序A转置[3,2] |
-| 输出y，跨度N | 2 | 列主序Y转置[2,2] |
+| 内存布局视角 | 直接按行主序写索引 `r*K+k` | **零搬运换视角**：按列主序将 $(A, B)$ 视为 $(A^T, B^T)$ |
+| 底层执行内核 | 自主编写的 CUDA（Compute Unified Device Architecture，统一计算设备架构）教学模板 | 官方闭源高度调优微内核（`cublasSgemm`）+ 自家 `add_c` |
+| 句柄与数学模式 | 无额外库上下文 | `api.cu` 持 `cublasHandle_t`（创建不计时）并设 `PEDANTIC` 严格浮点模式 |
+| 历史定位角色 | 逐级拆解单点硬件机制 | 独立语义交叉验证 + 工业级性能参照天花板 |
 
-`CUBLAS_OP_N`表示不再让库额外转置——我们已经通过解释布局、交换输入顺序完成了转换，不能又把两个op都改成转置，那样等于转了两次。
+## 四问讲透原理
 
-## beta为什么拆开
+零搬运内存重解释与矩阵转置乘积恒等式如下：
 
-本实验C0保持只读，Y是独立输出。如果直接把beta传给库、又把Y既当输入又当输出，库会把Y的旧值累进去：重复采样时每轮都在上一轮结果上继续加，基准数据被污染。所以库先用beta=0生成alpha*A*B，再由add_c加入beta*C0；alpha=.5、beta=2、C0全1时，本例应得到[[4,4.5],[7,7.5]]，每轮都一样。
+$$\text{RowMajor}(X_{p\times q}) \equiv \text{ColMajor}(X^T_{q\times p})$$
 
-## 按行领读
+$$\underbrace{Y^T_{N\times M}}_{\text{ColMajor 写入}} = \alpha \cdot \underbrace{B^T_{N\times K}}_{\text{参数 1, }\text{LD}=N} \cdot \underbrace{A^T_{K\times M}}_{\text{参数 2, }\text{LD}=K} + 0 \cdot Y^T, \quad Y_i \leftarrow Y_i + \beta C_{0,i}\;(\beta \ne 0)$$
 
-这是库对照补充：先理解行主序怎样换成库的列主序解释，再看独立C0如何加入，不把库实现当手写版本必读。
+### 公式四问拆解
 
-看某一行时先认变量属于“输入、私有小计、共享交接、最终输出”哪一类，再看它更新了什么。源码中每条主要语句前已有对应解释。下表按阅读定位连接调用者与助手：遇到调用先进入该助手，读完回到调用处；循环中的阶段顺序仍看上面的状态表。
+1. **Q1 它是什么（零幽灵符号）**：
+   - $\text{RowMajor}(X_{p\times q})$ 表示 $p$ 行 $q$ 列按行连续存储的一维内存数组，其字节顺序与 $q$ 行 $p$ 列按列连续存储的转置矩阵 $\text{ColMajor}(X^T_{q\times p})$ 逐字节完全相同；
+   - 参数 `N, M, K` 分别是列主序结果矩阵 $Y^T$ 的行数、列数与点积内维；
+   - LD（Leading Dimension，主维度跨度）对列主序矩阵而言就是“相邻两列相隔的元素数（即行数）”：因此 `B^T[N,K]` 传 `N`，`A^T[K,M]` 传 `K`，`Y^T[N,M]` 传 `N`。
+2. **Q2 为什么这样设计（反面推演）**：
+   - **如果把行主序 `M, N, K` 和 `a, b` 原样传给 `cublasSgemm` 会怎样？** 官方库会把 `a` 当成 $A^T$、把 `b` 当成 $B^T$ 去乘，形状和数学结果全盘错乱！
+   - **如果既交换了 `b, a` 顺序，又顺手把 `CUBLAS_OP_N` 改成了 `CUBLAS_OP_T` 会怎样？** 相当于转置了两次，结果再次出错。
+   - **如果把 `beta` 直接传给 `cublasSgemm` 且复用同一块 `Y` 会怎样？** 第 1 轮热身算完后 `Y` 不再是 $C_0$，第 2 轮起 `cublasSgemm` 会把上一轮的 `Y` 乘上 `beta` 不断雪球累加，数值彻底失真。
+3. **Q3 解决什么工程问题**：
+   - 以 **零显存额外拷贝开销** 桥接行主序生态与列主序 BLAS 生态，为整个 GEMM（General Matrix Multiplication，通用矩阵乘法）家族提供完全独立于自研代码的黄金交叉验证。
+4. **Q4 两组对比手算表**：
 
-| 当前位置 | 当前语句 | 贴着这一行读 |
+对照 $A[2,3] = [[1,2,3],[4,5,6]]$ 与 $B[3,2] = [[1,0],[0,1],[1,1]]$ 的真实内存字节流 `[1,2,3,4,5,6]` 与 `[1,0,0,1,1,1]`：
+
+| 对比维度 | 行主序视角（V0–V7 手写代码） | 列主序眼镜视角（V8 `cublasSgemm` 实际参数） |
 | --- | --- | --- |
-| [kernel.cu](../../gemm/版本V8-cuBLAS对照/kernel.cu) 第29行 | `float zero = 0;` | 给库调用准备beta=0的主机标量，使Y先只含alpha*A*B，不读未初始化旧Y。 |
-| [kernel.cu](../../gemm/版本V8-cuBLAS对照/kernel.cu) 第31行 | `auto status =` | 保存成熟库调用的状态而不忽略失败；实际矩阵操作位于下一行。 |
-| [kernel.cu](../../gemm/版本V8-cuBLAS对照/kernel.cu) 第33行 | `cublasSgemm(handle, CUBLAS_OP_N, CUBLAS_OP_N, N, M, K, &alpha, b, N, a, K, &zero, y, N);` | 用列主序解释B转置×A转置，交换N/M及A/B顺序得到行主序Y；标量参数传主机地址，矩阵参数仍是设备地址。 |
-| [kernel.cu](../../gemm/版本V8-cuBLAS对照/kernel.cu) 第35行 | `if (status != CUBLAS_STATUS_SUCCESS)` | 成熟库也要检查状态；失败不能当作一组可比较的正确输出。 |
-| [kernel.cu](../../gemm/版本V8-cuBLAS对照/kernel.cu) 第37行 | `throw std::runtime_error("cublasSgemm failed: " + std::to_string(status));` | 把库失败状态转成异常，最终由C接口转换为Python能读的错误文本。 |
-| [kernel.cu](../../gemm/版本V8-cuBLAS对照/kernel.cu) 第40行 | `if (beta != 0)` | 独立C0输入可反复测量，不让beta在多次迭代里不断累加；有beta时此kernel也计时。 只有需要原始C0贡献时才加第二个启动；这个启动也属于完整算子计时区间。 |
-| [kernel.cu](../../gemm/版本V8-cuBLAS对照/kernel.cu) 第42行 | `add_c<<<lab::ceil_div(M * N, 256), 256>>>(c, y, M * N, beta);` | 按所声明网格异步启动add_c，设备指针只借用；这不是普通主机函数同步返回结果。 |
+| 矩阵 `A` 内存 `[1,2,3,4,5,6]` | 2 行 3 列：第 0 行 `[1,2,3]`，第 1 行 `[4,5,6]` | 视为 $A^T[3,2]$（`LD = K = 3`）：第 0 列 `[1,2,3]`，第 1 列 `[4,5,6]` |
+| 矩阵 `B` 内存 `[1,0,0,1,1,1]` | 3 行 2 列：3 行依次 `[1,0]`, `[0,1]`, `[1,1]` | 视为 $B^T[2,3]$（`LD = N = 2`）：3 列依次 `[1,0]`, `[0,1]`, `[1,1]` |
+| 乘法顺序与输出 | $Y[2,2] = A \times B = [[4,5],[10,11]]$ | $Y^T[2,2] = B^T \times A^T$，按列写出 `[4,5,10,11]` |
+| 还原为行主序读取 | 直接按行读：`[4,5]` 与 `[10,11]` | **内存逐字节就是 `[4,5,10,11]`**，按行读完全一致！ |
 
-第一次不用同时展开所有辅助分支：先按本版选中的参数走完上表，再回到“改错会怎样”看必要条件。行号来自本次源码；它只是定位工具，不能替代上面的数值过程。
+## 执行流与易混点
 
-## 对着源码读
+### 硬件执行流
 
-当前源码[kernel.cu](../../gemm/版本V8-cuBLAS对照/kernel.cu)中的对应片段如下；这里只摘录，不改变执行顺序。
+分发路径：`lab_gemm` $\to$ `gemm_blas` $\to$ `cublasSgemm`（若 $\beta \ne 0$ 再发 `add_c`，位于 [kernel.cu](kernel.cu)）：
 
-```cpp
-// 阅读位置：gemm/版本V8-cuBLAS对照/kernel.cu
-// 职责与领读：原文版本主线：4.1；本文件版本V8-cuBLAS对照。先看线程装载，再看本版计算/交接，最后看启动参数。
-// 本次只展开原有语句并加注释，不新增调参、精度路线或性能机制。
-// 资源约定：设备输入/输出只借用，分配与释放由common/api.cu管理；共享数据只在本块存活。
-// 职责：cuBLAS（CUDA Basic Linear Algebra Subprograms，CUDA基础线性代数子程序）对照。
-// 行主序A*B转成列主序B^T*A^T调用；句柄由api.cu持有，创建不计时。
-// 引入项目/标准库声明以供编译；这一步不启动设备计算，也不分配本次输入数组。
-#include "common/core.cuh"
-// 引入cuBLAS（CUDA Basic Linear Algebra Subprograms，CUDA基础线性代数子程序）接口，仅供库对照与句柄管理。
-#include <cublas_v2.h>
-// 匿名命名空间把当前文件的内部助手限制在本编译单元，不向别的版本暴露同名kernel。
-namespace {
-// 函数领读：add_c。
-// 参数/结果/并发：借用原始C0并加到本轮库结果Y，每线程唯一元素；count为真实总长度，beta非零才启动。
-__global__ void add_c(const float *c, float *y, int count, float beta) {
-    // 一维网格将每个线程映射到一个真实元素，后面边界条件保护尾块。
-    int i = blockIdx.x * 256 + threadIdx.x;
-    // 仅有原始C0/Y中真实元素的线程执行beta修正，不访问尾块无效索引。
-    if (i < count)
-        // 库已写alpha*A*B，此处加只读C0贡献；每轮都从同一C0开始，不累加上轮Y。
-        y[i] += beta * c[i];
-}
-} // namespace
-// 函数领读：gemm_blas。
-// 参数/结果/并发：借用现成库句柄及设备A/B/C0/Y；行主序换解释后调用库，beta贡献另加，当前函数不创建句柄或分配矩阵。
-void gemm_blas(cublasHandle_t handle, const float *a, const float *b, const float *c, float *y,
-               int M, int N, int K, float alpha, float beta) {
-    // 给库调用准备beta=0的主机标量，使Y先只含alpha*A*B，不读未初始化旧Y。
-    float zero = 0;
-    // 保存成熟库调用的状态而不忽略失败；实际矩阵操作位于下一行。
-    auto status =
-        // 用列主序解释B转置×A转置，交换N/M及A/B顺序得到行主序Y；标量参数传主机地址，矩阵参数仍是设备地址。
-        cublasSgemm(handle, CUBLAS_OP_N, CUBLAS_OP_N, N, M, K, &alpha, b, N, a, K, &zero, y, N);
-    // 成熟库也要检查状态；失败不能当作一组可比较的正确输出。
-    if (status != CUBLAS_STATUS_SUCCESS)
-        // 把库失败状态转成异常，最终由C接口转换为Python能读的错误文本。
-        throw std::runtime_error("cublasSgemm failed: " + std::to_string(status));
-    // 独立C0输入可反复测量，不让beta在多次迭代里不断累加；有beta时此kernel也计时。
-    // 只有需要原始C0贡献时才加第二个启动；这个启动也属于完整算子计时区间。
-    if (beta != 0)
-        // 按所声明网格异步启动add_c，设备指针只借用；这不是普通主机函数同步返回结果。
-        add_c<<<lab::ceil_div(M * N, 256), 256>>>(c, y, M * N, beta);
-}
-```
+| 阶段 | 硬件或软件主体 | 操作的数据与用途 | 指针与所有权约束 |
+| --- | --- | --- | --- |
+| 1. 上下文就绪 | 主机端 `api.cu` 局部封装 | 创建 `cublasHandle_t` 并配置 `PEDANTIC` 严格精度模式（排除在基准计时之外），靠 RAII（Resource Acquisition Is Initialization，资源获取即初始化）析构销毁 | 句柄不是显存数组指针，不跨调用持久化 |
+| 2. 主乘积调用 | 主机发射 + GPU（Graphics Processing Unit，图形处理器）官方微内核 | 传主机标量地址 `&alpha`, `&zero` 与设备矩阵指针 `b, a, y`，按 `(N, M, K)` 与 LD（Leading Dimension，主维度跨度）`(N, K, N)` 异步执行 | 严格检查返回码 `CUBLAS_STATUS_SUCCESS`，失败立即抛异常转 Python 错误 |
+| 3. 独立 `beta` 修正 | 一维 256 线程块网格（仅 $\beta \ne 0$ 启动） | 核函数 `add_c` 每线程负责 1 格 `y[i] += beta * c[i]`，带 `i < M * N` 尾部守卫 | 默认流严格排在 `cublasSgemm` 之后，且耗时计入总基准区间 |
 
-逐行看它做了什么、为什么这么做：
+### 易混边界辨析
 
-- `cublasSgemm(handle,...,N,M,K,&alpha,b,N,a,K,&zero,y,N)`：一次调用完成主乘法。参数顺序就是上一节那张表——N/M 对调、b 在 a 前、三个跨度 N/K/N；`&zero`把库的beta钉在0。
-- `cublasHandle_t`是库上下文句柄，由api.cu创建并在调用结束销毁；它不是矩阵地址。api.cu设置PEDANTIC数学模式，并把句柄创建排除在事件计时之外；本页不承诺具体矩阵指令选择。
-- `&alpha`与`&zero`取主机标量地址，供默认主机标量指针模式读取；a/b/y本身已经是设备地址——两类指针别混。
-- `status!=CUBLAS_STATUS_SUCCESS`时抛异常，外部C边界将其转换成可读错误——库调用不默默吞错。
-- `add_c`是自家的小内核：每线程给若干元素做`y[i]+=beta*c[i]`。beta非零时这次设备启动包含在完整算子计时内，不能把这个时间混称为纯单次cublasSgemm时间。
+| 容易混淆的概念 | 精准边界辨析 |
+| --- | --- |
+| `&alpha` 和 `a` 都是指针，它们在同一块内存空间吗？ | **不是！** 默认指针模式下 `&alpha` 与 `&zero` 是**主机端 CPU 栈地址**，而 `a, b, y` 是**设备端显卡显存地址**，两类指针严禁混用。 |
+| V8 既然最快，是不是说明 V0–V7 白学了？ | **完全不是**。V8 是高度封装的闭源黑盒，遇到非标准融合算子（如 FlashAttention、自定义量化 GEMM（General Matrix Multiplication，通用矩阵乘法））时官方库无能为力；只有吃透 V0–V7 的底层机制，才能自主设计超越黑盒的定制核函数。 |
 
-## 改错会怎样
+## 交互演示导览
 
-- 如果照行主序M/N和A/B顺序原样传入：库会按列主序解释，数学含义整个变了；长方形输入最容易看见错位（方阵有时碰巧对称而不易察觉）。
-- 如果把反复使用的Y当旧C直接传给库：重复基准每轮都在累加，数据被污染。
-- 如果把库当无限精度真理：成熟库也受浮点舍入影响，仍需要双精度参考与容差；小方阵的一次时间也不能代表库在大矩阵或其他精度上的能力。
+打开 [cublas-compare-tutor.html](cublas-compare-tutor.html)，一站式吃透布局转置与全族演进：
 
-## 完整调用
+- **原理与参数透视**：通过“横排 vs 竖排老会计账本”类比，解构零搬运恒等式与 `beta` 拆分契约。
+- **交互仿真实验室**：点击**内存眼镜切换开关（行主序 ↔ 列主序）**，亲眼看到同一排 1D 字节 `[1,2,3,4,5,6]` 瞬间变形为 `2×3` 与 `3×2`，并单步追踪 `cublasSgemm(..., N, M, K, &alpha, b, N, a, K, &zero, y, N)` 的每个实参连线。
+- **对比与避坑指南**：内置 **V0–V8 真实历史实测耗时天梯图**（直引 `metrics_summary.json` 真实数值），并拆解“漏换 `A/B` 顺序”“错设 `CUBLAS_OP_T`”“原地污染 `Y`”三大避坑点。
 
-本页的代码不是自行执行的`main`函数。命令入口先创建连续的32位浮点数组，再经[lab.py](../../tests/lab.py)把主机地址传入[api.cu](../../common/api.cu)。其中的实际分发路径是：
+## 实验因果归因
 
-`lab_gemm` → `gemm_blas` → `cublasSgemm`，beta非零时再启动`add_c`。
+数据摘自 [完整输出记录](../../reports/2026-11-01-delivery-correctness.json)、[基准原始记录](../../reports/2026-11-01-delivery-benchmark.json) 与 [资源账本](../../reports/2026-11-01-delivery-resources.txt)（`RTX 5080 Laptop GPU`，`sm_120`）：
 
-| 时刻 | 真正发生的事 | 谁持有数据 |
+| 观测指标 | 历史实测数值 | 科学因果归因与诚实边界 |
+| --- | :---: | --- |
+| 正确性校验（27 项尺寸） | 最大绝对误差 `3.5666595e-06` | 与手写族 V0–V7（`9.0944342e-06`）处于同一 FP32（Single-Precision Floating-Point，32 位单精度浮点数）量级（内部累加树分块更细导致舍入略小），交叉证实 V0–V7 无共同布局偏差（见 [verify.py](../../tests/verify.py) 与 [本轮报告](../../reports/2026-11-02-beginner-style.md)） |
+| `[256, 256, 256]` 中位耗时 | `0.014544 ms`（全组最快，比手写最优 V5 的 `0.016608 ms` 快约 12.4%） | 官方库针对 `sm_120` 架构配备了手工打磨的机器码调度、双发射交错与微内核自动分发；注意 5 轮样本中仍出现过 `0.037536 ms` 笔记本频率波动离群点，证明小尺寸计时易受功耗状态影响 |
+| 编译资源账本 | `add_c`: `REG: 10`, `SHARED: 0 B`, `LOCAL: 0` | `cublasSgemm` 位于预编译库二进制内；自家辅助 `add_c` 极轻量，仅在 $\beta \ne 0$ 时启动 |
+| 动态安全检查边界 | 未通过初始化 | WSL（Windows Subsystem for Linux，Windows 下 Linux 子系统）下 WDDM（Windows Display Driver Model，Windows 显示驱动模型）调试接口未完成动态检查，详见 [reports/README.md](../../reports/README.md) 与 [SCOPE.md](../../SCOPE.md) |
+
+## 源码导航索引
+
+| 文件与行段 | 模块职责 | 上游与扩展参考 |
 | --- | --- | --- |
-| 调用前 | Python准备输入、分配输出；页表若存在则用32位整数 | 主机数组归Python持有 |
-| 准备阶段 | `Buffer`分配独立设备数组，把输入上传；工作区按形状创建 | `api.cu`中的局部对象独占设备内存 |
-| 运算阶段 | 选中本版本，按默认设备流顺序提交；设备指针只在函数中借用 | 输入只读，结果写到独立输出 |
-| 取结果 | 事件同步后下载；多个启动间的依赖由默认流顺序保持 | 主机输出数组被原地填好 |
-| 离开调用 | 局部对象析构，归还设备内存；异常也会清理已构造对象 | 不保留持久设备状态 |
+| [kernel.cu](kernel.cu) 第 15–22 行 | 轻量核函数 `add_c`：仅在 $\beta \ne 0$ 时将只读 `C0` 贡献安全叠加到 `Y` | 对应 [AIInfraGuide 4.1](https://github.com/caomaolufei/AIInfraGuide/blob/c09d316f677a3f0111d5a218da6f120bf527c40e/docs/guides/%E6%A8%A1%E5%9D%97%E4%BA%8C-CUDA%E7%BC%96%E7%A8%8B%E4%B8%8E%E7%AE%97%E5%AD%90%E4%BC%98%E5%8C%96/4.1-CUDA%20GEMM%E7%AE%97%E5%AD%90%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96.md) 库对照讨论 |
+| [kernel.cu](kernel.cu) 第 26–43 行 | `gemm_blas`：零搬运列主序转置调用 `cublasSgemm`、返回码检查与条件 `add_c` 启动 | 固定来源见 [SOURCE.json](../../SOURCE.json) |
+| [common/api.cu](../../common/api.cu) 与 [tests/lab.py](../../tests/lab.py) | `cublasHandle_t` 句柄管理、`PEDANTIC` 精度设定与 `lab_gemm` 分发 | 硬件基础参考 [执行与内存](../../common/执行与内存.md) |
 
-`Buffer`采用Resource Acquisition Is Initialization（资源获取即初始化）：把资源释放绑定到对象生命周期。这里没有把"启动函数返回"当作"设备已经算完"；数值对照发生在同步和下载之后。当前库只约定默认流串行调用，不提供并发调用保障。
+## 运行与下一步
 
-## 跑起来看
-
-先按[构建说明](../../README.md#构建运行)生成共享库。以下命令从仓库根目录运行，不安装依赖，不修改既有Python环境：
+先按 [构建说明](../../README.md#构建运行) 生成共享库，在仓库根目录运行：
 
 ```bash
 cd /home/alibaba/projects/mlsys-learning-lab
 .venv/bin/python cuda_kernels/tests/demo.py --family gemm --version 8
 .venv/bin/python cuda_kernels/tests/verify.py --group gemm
-.venv/bin/python cuda_kernels/tests/benchmark.py --family gemm --version 8 \
-  --trials 5 --warmup 10 --iters 10
+.venv/bin/python cuda_kernels/tests/benchmark.py --family gemm --version 8 --trials 5 --warmup 10 --iters 10
 ```
 
-第一条打印本组几项固定输入和实际输出，用来确认入口；第二条遍历本组版本和多种形状，用64位浮点参考检查完整输出。第三条选择当前版本采样，先预热，再记录每次完整设备运算时间。
-
-默认只打印，不写文件；若附加`--output /tmp/一个新文件名.json`，验证和基准会新建记录，文件已存在则拒绝覆盖。旧实验数据保留原处，手算表里的数字属于示意。
-
-## 怎么读证据
-
-既有[完整输出记录](../../reports/2026-11-01-delivery-correctness.json)包含本版本27项数值对照，覆盖输入中的最大绝对误差为`3.5666595e-06`。这个最大值受输入量级和长度影响，不能拿来跨算子比较质量；逐案例容差与输入见[验证程序](../../tests/verify.py)。此处保留原交付数值，当前逐行注释版的结构证明与重新验证见[本轮报告](../../reports/2026-11-02-beginner-style.md)；本次不新增性能优化结论。
-
-既有[基准原始记录](../../reports/2026-11-01-delivery-benchmark.json)在形状`[256, 256, 256]`上保留5轮、每轮10次样本，各轮中位数再取中位数为`0.014544`毫秒。这个区间不含显存分配和主机传输，但包含完整算子内部多个启动的间隙；笔记本功耗/频率与缓存状态未完全隔离，版本号不保证速度单调提高。
-
-动态内存访问检查、共享数据竞争检查与屏障检查在原实验中均被WSL的Windows Display Driver Model（Windows显示驱动模型）调试接口初始化失败阻止，不能从数值通过推断这些检查也通过。具体日志、设备与完整实现边界见[实验报告](../../reports/README.md)和[范围对照](../../SCOPE.md)。
-
-## 接着读什么
-
-本版是全组的收尾，定位是对照基准而非教学优化的下一步：它不叠加在 V7 之上，而是回答"这族手写代码有没有共同偏差"。上一版：[版本V7-异步拷贝流水线](../版本V7-异步拷贝流水线/README.md)。回到[本组路线](../README.md)可对比整个演进；上游章节与固定来源提交见[SOURCE.json](../../SOURCE.json)。
+- **下一步**：我们亲眼看到了手写 V5/V7 与官方库 V8 之间最后的 12% 差距，也看到了 V6 到 V7 神奇的“72 $\to$ 64 寄存器跳跃”。走进终极加餐 [专题11-SASS级优化与寄存器调度](../专题11-SASS级优化与寄存器调度/README.md)，直接打开本仓库真实的 `sm_120` 原生汇编代码一探究竟！
+- **上下导航**：上一版 [版本V7-异步拷贝流水线](../版本V7-异步拷贝流水线/README.md) · 总览 [矩阵乘法优化路线图](../README.md)。

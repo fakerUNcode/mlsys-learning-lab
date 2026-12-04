@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="解码 V0 分段合并交互实验室：FlashDecoding Split-K 并行与在线重缩放合并 vs 朴素平均对比">
+  <title>解码 V0 分段合并 · 光学亚克力交互实验室</title>
+  <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/regular.css">
+  <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/medium.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('cuda-lab-theme');
+        if (saved === 'light' || saved === 'dark') document.documentElement.setAttribute('data-theme', saved);
+        else document.documentElement.removeAttribute('data-theme');
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --font-sans: "Inter", "HarmonyOS Sans SC", "HarmonyOS_Regular", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-display: "Inter", "HarmonyOS Sans SC", "HarmonyOS_Medium", "HarmonyOS_Regular", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+
+      --bg-page: #e8eef5;
+      --bg-grid-line: rgba(15, 23, 42, 0.045);
+      --bg-watermark: rgba(15, 23, 42, 0.042);
+
+      --glass-surface: rgba(255, 255, 255, 0.56);
+      --glass-surface-elevated: rgba(255, 255, 255, 0.80);
+      --glass-surface-subtle: rgba(255, 255, 255, 0.38);
+      --glass-slab-heavy: rgba(248, 250, 252, 0.72);
+      --glass-recessed: rgba(214, 224, 237, 0.58);
+
+      --glass-rim-top: rgba(255, 255, 255, 0.96);
+      --glass-rim-left: rgba(255, 255, 255, 0.82);
+      --glass-rim-right: rgba(15, 23, 42, 0.08);
+      --glass-rim-bottom: rgba(15, 23, 42, 0.14);
+      --glass-border-subtle: rgba(15, 23, 42, 0.08);
+
+      --glass-inner-shadow:
+        inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.92),
+        inset -1.5px -2px 3px 0 rgba(15, 23, 42, 0.06),
+        inset 0 0 28px rgba(255, 255, 255, 0.18);
+      --recess-inner-shadow:
+        inset 2px 4px 10px rgba(15, 23, 42, 0.12),
+        inset -1px -2px 4px rgba(255, 255, 255, 0.78);
+      --shadow-liquid-card:
+        12px 18px 40px -14px rgba(15, 23, 42, 0.14),
+        2px 6px 14px -4px rgba(15, 23, 42, 0.07);
+      --shadow-liquid-float:
+        16px 24px 48px -16px rgba(15, 23, 42, 0.18),
+        4px 8px 18px -6px rgba(15, 23, 42, 0.08);
+
+      --orb-a: rgba(14, 165, 233, 0.20);
+      --orb-b: rgba(5, 150, 105, 0.17);
+      --orb-c: rgba(217, 119, 6, 0.14);
+
+      --text-main: #0f172a;
+      --text-sub: #334155;
+      --text-muted: #5b687c;
+      --blue-main: #2563eb;
+      --blue-soft: rgba(37, 99, 235, 0.13);
+      --emerald-main: #059669;
+      --emerald-soft: rgba(5, 150, 105, 0.13);
+      --rose-main: #e11d48;
+      --rose-soft: rgba(225, 29, 72, 0.13);
+      --amber-main: #d97706;
+      --amber-soft: rgba(217, 119, 6, 0.14);
+      --violet-main: #7c3aed;
+      --violet-soft: rgba(124, 58, 237, 0.13);
+      --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg-page: #05080f;
+        --bg-grid-line: rgba(148, 163, 184, 0.055);
+        --bg-watermark: rgba(148, 163, 184, 0.045);
+        --glass-surface: rgba(15, 23, 38, 0.60);
+        --glass-surface-elevated: rgba(24, 36, 58, 0.78);
+        --glass-surface-subtle: rgba(10, 16, 28, 0.48);
+        --glass-slab-heavy: rgba(12, 19, 32, 0.76);
+        --glass-recessed: rgba(4, 7, 14, 0.68);
+        --glass-rim-top: rgba(255, 255, 255, 0.30);
+        --glass-rim-left: rgba(255, 255, 255, 0.19);
+        --glass-rim-right: rgba(0, 0, 0, 0.50);
+        --glass-rim-bottom: rgba(0, 0, 0, 0.76);
+        --glass-border-subtle: rgba(255, 255, 255, 0.09);
+        --glass-inner-shadow:
+          inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.22),
+          inset -1.5px -2px 3px 0 rgba(0, 0, 0, 0.60),
+          inset 0 0 28px rgba(59, 130, 246, 0.09);
+        --recess-inner-shadow:
+          inset 2px 4px 12px rgba(0, 0, 0, 0.76),
+          inset -1px -1px 2px rgba(255, 255, 255, 0.08);
+        --shadow-liquid-card:
+          14px 20px 44px -14px rgba(0, 0, 0, 0.62),
+          2px 6px 16px -4px rgba(0, 0, 0, 0.40);
+        --shadow-liquid-float:
+          18px 26px 52px -16px rgba(0, 0, 0, 0.72),
+          4px 8px 20px -6px rgba(0, 0, 0, 0.48);
+        --orb-a: rgba(56, 189, 248, 0.20);
+        --orb-b: rgba(52, 211, 153, 0.16);
+        --orb-c: rgba(251, 191, 36, 0.14);
+        --text-main: #f8fafc;
+        --text-sub: #cbd5e1;
+        --text-muted: #94a3b8;
+        --blue-main: #60a5fa;
+        --blue-soft: rgba(96, 165, 250, 0.17);
+        --emerald-main: #34d399;
+        --emerald-soft: rgba(52, 211, 153, 0.16);
+        --rose-main: #fb7185;
+        --rose-soft: rgba(251, 113, 133, 0.16);
+        --amber-main: #fbbf24;
+        --amber-soft: rgba(251, 191, 36, 0.16);
+        --violet-main: #a78bfa;
+        --violet-soft: rgba(167, 139, 250, 0.17);
+      }
+    }
+
+    [data-theme="dark"] {
+      --bg-page: #05080f;
+      --bg-grid-line: rgba(148, 163, 184, 0.055);
+      --bg-watermark: rgba(148, 163, 184, 0.045);
+      --glass-surface: rgba(15, 23, 38, 0.60);
+      --glass-surface-elevated: rgba(24, 36, 58, 0.78);
+      --glass-surface-subtle: rgba(10, 16, 28, 0.48);
+      --glass-slab-heavy: rgba(12, 19, 32, 0.76);
+      --glass-recessed: rgba(4, 7, 14, 0.68);
+      --glass-rim-top: rgba(255, 255, 255, 0.30);
+      --glass-rim-left: rgba(255, 255, 255, 0.19);
+      --glass-rim-right: rgba(0, 0, 0, 0.50);
+      --glass-rim-bottom: rgba(0, 0, 0, 0.76);
+      --glass-border-subtle: rgba(255, 255, 255, 0.09);
+      --glass-inner-shadow:
+        inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.22),
+        inset -1.5px -2px 3px 0 rgba(0, 0, 0, 0.60),
+        inset 0 0 28px rgba(59, 130, 246, 0.09);
+      --recess-inner-shadow:
+        inset 2px 4px 12px rgba(0, 0, 0, 0.76),
+        inset -1px -1px 2px rgba(255, 255, 255, 0.08);
+      --shadow-liquid-card:
+        14px 20px 44px -14px rgba(0, 0, 0, 0.62),
+        2px 6px 16px -4px rgba(0, 0, 0, 0.40);
+      --shadow-liquid-float:
+        18px 26px 52px -16px rgba(0, 0, 0, 0.72),
+        4px 8px 20px -6px rgba(0, 0, 0, 0.48);
+      --orb-a: rgba(56, 189, 248, 0.20);
+      --orb-b: rgba(52, 211, 153, 0.16);
+      --orb-c: rgba(251, 191, 36, 0.14);
+      --text-main: #f8fafc;
+      --text-sub: #cbd5e1;
+      --text-muted: #94a3b8;
+      --blue-main: #60a5fa;
+      --blue-soft: rgba(96, 165, 250, 0.17);
+      --emerald-main: #34d399;
+      --emerald-soft: rgba(52, 211, 153, 0.16);
+      --rose-main: #fb7185;
+      --rose-soft: rgba(251, 113, 133, 0.16);
+      --amber-main: #fbbf24;
+      --amber-soft: rgba(251, 191, 36, 0.16);
+      --violet-main: #a78bfa;
+      --violet-soft: rgba(167, 139, 250, 0.17);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; min-height: 100%; }
+    body { font-family: var(--font-sans); background: var(--bg-page); color: var(--text-main); line-height: 1.65; overflow-x: hidden; -webkit-font-smoothing: antialiased; }
+
+    .depth-plane {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+      background-image: linear-gradient(to right, var(--bg-grid-line) 1px, transparent 1px), linear-gradient(to bottom, var(--bg-grid-line) 1px, transparent 1px);
+      background-size: 64px 64px;
+    }
+    .depth-watermark {
+      position: fixed; right: -2vw; bottom: -4vh; font-family: var(--font-mono);
+      font-size: clamp(64px, 12vw, 168px); font-weight: 700; letter-spacing: -0.04em;
+      color: var(--bg-watermark); white-space: nowrap; user-select: none;
+    }
+    .ambient-orb { position: absolute; border-radius: 50%; filter: blur(55px); animation: orbBreath 14s ease-in-out infinite alternate; }
+    .ambient-orb.a { width: 42vw; height: 42vw; left: -10vw; top: -12vh; background: radial-gradient(circle, var(--orb-a), transparent 70%); }
+    .ambient-orb.b { width: 38vw; height: 38vw; right: -8vw; top: 18vh; background: radial-gradient(circle, var(--orb-b), transparent 70%); animation-delay: -5s; }
+    .ambient-orb.c { width: 34vw; height: 34vw; left: 28vw; bottom: -14vh; background: radial-gradient(circle, var(--orb-c), transparent 70%); animation-delay: -9s; }
+    .frosted-grain-overlay { position: fixed; inset: 0; opacity: 0.035; pointer-events: none; }
+    @keyframes orbBreath { 0% { transform: translate3d(0, 0, 0) scale(1); } 100% { transform: translate3d(20px, -16px, 0) scale(1.07); } }
+
+    .app-shell { position: relative; z-index: 1; display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: 24px; max-width: 1440px; margin: 0 auto; padding: 20px; min-height: 100vh; }
+    .acrylic-slab {
+      background: var(--glass-surface); backdrop-filter: blur(30px) saturate(180%); -webkit-backdrop-filter: blur(30px) saturate(180%);
+      border-radius: 24px; border-top: 1.5px solid var(--glass-rim-top); border-left: 1.5px solid var(--glass-rim-left);
+      border-right: 1.5px solid var(--glass-rim-right); border-bottom: 1.5px solid var(--glass-rim-bottom);
+      box-shadow: var(--glass-inner-shadow), var(--shadow-liquid-card);
+    }
+    .floating-sidebar {
+      position: sticky; top: 20px; height: calc(100vh - 40px); display: flex; flex-direction: column; gap: 16px; padding: 20px 16px;
+      border-radius: 28px; background: var(--glass-slab-heavy); backdrop-filter: blur(42px) saturate(190%); -webkit-backdrop-filter: blur(42px) saturate(190%);
+      border-top: 1.5px solid var(--glass-rim-top); border-left: 1.5px solid var(--glass-rim-left);
+      border-right: 1.5px solid var(--glass-rim-right); border-bottom: 1.5px solid var(--glass-rim-bottom);
+      box-shadow: var(--glass-inner-shadow), var(--shadow-liquid-float); overflow-y: auto;
+    }
+    .brand-block { padding: 4px 6px 12px; border-bottom: 1px solid var(--glass-border-subtle); }
+    .brand-tag { display: inline-block; font-family: var(--font-mono); font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--blue-soft); color: var(--blue-main); }
+    .brand-title { margin: 8px 0 2px; font-family: var(--font-display); font-size: 16px; font-weight: 700; line-height: 1.3; }
+    .brand-sub { margin: 0; font-size: 12px; color: var(--text-muted); }
+    .nav-group-label { font-size: 11px; font-weight: 600; color: var(--text-muted); padding: 0 8px; margin-bottom: 6px; }
+    .dock-nav { display: flex; flex-direction: column; gap: 6px; }
+    .dock-btn {
+      width: 100%; text-align: left; border: 1px solid transparent; background: transparent; color: var(--text-sub);
+      font-family: var(--font-sans); font-size: 13.5px; font-weight: 500; padding: 10px 12px; border-radius: 14px; cursor: pointer;
+      transition: transform 0.22s var(--ease-spring), background 0.18s ease, color 0.18s ease;
+    }
+    .dock-btn:hover { background: var(--glass-surface-subtle); color: var(--text-main); transform: translateY(-1.5px); }
+    .dock-btn.active {
+      background: var(--glass-surface-elevated); color: var(--blue-main); font-weight: 600;
+      border-top: 1px solid var(--glass-rim-top); border-left: 1px solid var(--glass-rim-left);
+      border-right: 1px solid var(--glass-rim-right); border-bottom: 1px solid var(--glass-rim-bottom);
+      box-shadow: var(--glass-inner-shadow);
+    }
+    .sidebar-footer { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--glass-border-subtle); display: flex; flex-direction: column; gap: 10px; }
+
+    .recessed-well {
+      background: var(--glass-recessed); border-top: 1px solid var(--glass-rim-bottom); border-left: 1px solid var(--glass-rim-right);
+      border-right: 1px solid var(--glass-rim-left); border-bottom: 1px solid var(--glass-rim-top);
+      box-shadow: var(--recess-inner-shadow); border-radius: 14px; padding: 4px; display: inline-flex; gap: 4px; align-items: center;
+    }
+    .seg-btn {
+      border: none; background: transparent; color: var(--text-sub); font-family: var(--font-sans); font-size: 12.5px; font-weight: 500;
+      padding: 6px 12px; border-radius: 10px; cursor: pointer; transition: transform 0.2s var(--ease-spring), background 0.18s ease, color 0.18s ease;
+    }
+    .seg-btn.active { background: var(--glass-surface-elevated); color: var(--text-main); font-weight: 600; box-shadow: var(--glass-inner-shadow); }
+    .seg-btn:active { transform: translateY(1.5px) scale(0.97); }
+
+    .workspace { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+    .view-header-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 18px 22px; }
+    .view-header-strip h1 { margin: 0; font-family: var(--font-display); font-size: clamp(20px, 2.4vw, 26px); font-weight: 700; letter-spacing: -0.02em; }
+    .view-subtitle { margin: 4px 0 0; font-size: 13.5px; color: var(--text-sub); }
+    .view-panel { display: none; flex-direction: column; gap: 18px; }
+    .view-panel.active { display: flex; }
+
+    .article-card, .engine-deck, .gauge-card { padding: 20px 22px; }
+    .section-title { margin: 0 0 12px; font-family: var(--font-display); font-size: 17px; font-weight: 700; }
+
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .mini-card {
+      padding: 14px 16px; border-radius: 16px; background: var(--glass-surface-elevated);
+      border-top: 1px solid var(--glass-rim-top); border-left: 1px solid var(--glass-rim-left);
+      border-right: 1px solid var(--glass-rim-right); border-bottom: 1px solid var(--glass-rim-bottom);
+      box-shadow: var(--glass-inner-shadow);
+    }
+    .mini-label { font-size: 12px; color: var(--text-muted); margin-bottom: 4px; }
+    .mini-value { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 19px; font-weight: 700; color: var(--text-main); }
+    .mini-desc { font-size: 12.5px; color: var(--text-sub); margin-top: 4px; }
+
+    .data-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    .data-table th, .data-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--glass-border-subtle); vertical-align: top; }
+    .data-table th { font-weight: 600; color: var(--text-muted); font-size: 12px; }
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+    .sim-action-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .tactile-btn {
+      font-family: var(--font-sans); font-size: 13px; font-weight: 600; padding: 8px 14px; border-radius: 12px; cursor: pointer;
+      color: var(--text-main); background: var(--glass-surface-elevated);
+      border-top: 1.5px solid var(--glass-rim-top); border-left: 1.5px solid var(--glass-rim-left);
+      border-right: 1.5px solid var(--glass-rim-right); border-bottom: 1.5px solid var(--glass-rim-bottom);
+      box-shadow: var(--glass-inner-shadow); transition: transform 0.22s var(--ease-spring), box-shadow 0.16s ease;
+    }
+    .tactile-btn:hover { transform: translateY(-2px) scale(1.02); }
+    .tactile-btn:active { transform: translateY(1.5px) scale(0.97); box-shadow: var(--recess-inner-shadow); }
+    .tactile-btn.primary { background: var(--blue-main); color: #ffffff; border-color: transparent; }
+    .step-badge {
+      font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 12.5px; font-weight: 600;
+      padding: 6px 12px; border-radius: 10px; background: var(--blue-soft); color: var(--blue-main);
+    }
+
+    .svg-stage-wrap { padding: 14px; border-radius: 18px; background: var(--glass-recessed); box-shadow: var(--recess-inner-shadow); overflow-x: auto; }
+    .svg-stage-wrap svg { display: block; width: 100%; height: auto; }
+    .narration-box {
+      margin-top: 14px; padding: 14px 16px; border-radius: 16px; background: var(--glass-surface-elevated);
+      border-left: 4px solid var(--blue-main); font-size: 14px; color: var(--text-main);
+    }
+    .fault-card {
+      padding: 14px 16px; border-radius: 16px; background: var(--glass-surface-elevated);
+      border-left: 4px solid var(--rose-main); cursor: pointer; transition: transform 0.2s var(--ease-spring);
+    }
+    .fault-card:hover { transform: translateY(-2px); }
+    .fault-card.selected { border-left-color: var(--amber-main); background: var(--amber-soft); }
+    details.glossary-drawer { padding: 14px 18px; border-radius: 16px; background: var(--glass-surface-elevated); border: 1px solid var(--glass-border-subtle); }
+    details.glossary-drawer summary { cursor: pointer; font-weight: 600; }
+
+    @media (max-width: 980px) {
+      .app-shell { grid-template-columns: 1fr; padding: 12px; gap: 14px; }
+      .floating-sidebar { position: static; height: auto; border-radius: 20px; }
+      .dock-nav { flex-direction: row; flex-wrap: wrap; }
+      .dock-btn { width: auto; flex: 1 1 140px; text-align: center; }
+      .grid-3, .grid-4 { grid-template-columns: 1fr; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="depth-plane" aria-hidden="true">
+    <div class="ambient-orb a"></div>
+    <div class="ambient-orb b"></div>
+    <div class="ambient-orb c"></div>
+    <div class="depth-watermark">SPLIT·K</div>
+    <svg class="frosted-grain-overlay" viewBox="0 0 200 200" preserveAspectRatio="none">
+      <filter id="grainFilter"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" stitchTiles="stitch"/></filter>
+      <rect width="200" height="200" filter="url(#grainFilter)"/>
+    </svg>
+  </div>
+
+  <div class="app-shell">
+    <aside class="floating-sidebar" aria-label="单元导航">
+      <div class="brand-block">
+        <span class="brand-tag">DECODE · V0</span>
+        <div class="brand-title">解码 V0 分段合并实验室</div>
+        <p class="brand-sub">Split-K 并行与在线重缩放合账</p>
+      </div>
+      <div>
+        <div class="nav-group-label">学习视图</div>
+        <nav class="dock-nav">
+          <button class="dock-btn active" id="nav-concept" onclick="switchView('concept')">1. 原理与参数透视</button>
+          <button class="dock-btn" id="nav-sim" onclick="switchView('sim')">2. 交互仿真实验室</button>
+          <button class="dock-btn" id="nav-eval" onclick="switchView('eval')">3. 对比与避坑指南</button>
+        </nav>
+      </div>
+      <div class="sidebar-footer">
+        <div class="nav-group-label">界面主题</div>
+        <div class="recessed-well" role="group" aria-label="切换明暗主题">
+          <button class="seg-btn" id="theme-light" onclick="setTheme('light')">浅色</button>
+          <button class="seg-btn active" id="theme-auto" onclick="setTheme('auto')">自动</button>
+          <button class="seg-btn" id="theme-dark" onclick="setTheme('dark')">深色</button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="workspace">
+      <header class="view-header-strip acrylic-slab">
+        <div>
+          <h1>解码 V0 分段合并：拆历史键并行与为何不能直接平均</h1>
+          <p class="view-subtitle">S=1 单查询时把长 KV 历史切成 splits 段并行算 (m, l, u)，再用 combine 统一最大值汇率合并。</p>
+        </div>
+        <div class="recessed-well subtab-segmented-control" role="tablist">
+          <button class="seg-btn active" id="tab-concept" onclick="switchView('concept')">原理透视</button>
+          <button class="seg-btn" id="tab-sim" onclick="switchView('sim')">仿真实验室</button>
+          <button class="seg-btn" id="tab-eval" onclick="switchView('eval')">对比避坑</button>
+        </div>
+      </header>
+
+      <!-- View 1 -->
+      <section class="view-panel active" id="view-concept">
+        <article class="article-card acrylic-slab">
+          <h2 class="section-title">连锁店多名伙计合总账类比</h2>
+          <p>推理逐词解码时每次只有 <strong>1 条新查询（S=1）</strong>，V2 按查询铺网格的招数彻底失灵。解码 V0 反其道而行之：把漫长的历史键轴切成 <code>splits</code> 段，启动 <code>dim3(BH, splits)</code> 个线程块让多名伙计同时算各自那段历史。但每位伙计绝不能只交自己那段的“平均值”，而必须交三样原料——<strong>段最高分 <code>m</code>、权重和 <code>l</code>、未归一化分子 <code>u</code></strong>——存进 <code>partial[BH, splits, D+2]</code>。第二阶段总账员 <code>combine</code> 统一选全局最高分 <code>m_global</code>，按汇率 <code>exp(m_seg − m_global)</code> 折算每段的 <code>l</code> 与 <code>u</code> 后相加，最后才除一次总分母写 <code>O</code>。</p>
+        </article>
+
+        <article class="article-card acrylic-slab">
+          <h2 class="section-title">参数三要素透视看板</h2>
+          <table class="data-table">
+            <thead>
+              <tr><th>参数</th><th>物理含义</th><th>选数理由</th><th>真实大模型尺度映射</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="mono">T=3, splits=2</td>
+                <td>最小不等长分段反例（段0两项, 段1一项）</td>
+                <td>局部均值 15 与 30 直接平均错得 22.5，缩放合账正得 20.0</td>
+                <td>真实解码 T 常非 splits 整数倍，尾段短于前段是常态</td>
+              </tr>
+              <tr>
+                <td class="mono">[4, 1025, 64, 8]</td>
+                <td>BH=4, T=1025, D=64, splits=8 基准形状</td>
+                <td>8 分段把 4 块扩至 32 块并行，在 T=1025 上耗时仅 0.049168 ms</td>
+                <td>vLLM / FlashDecoding 常动态选择 splits=8..64 吃满 SM</td>
+              </tr>
+              <tr>
+                <td class="mono">partial[BH,splits,D+2]</td>
+                <td>两阶段核函数间的轻量交接区</td>
+                <td>偏移 0 存 m，偏移 1 存 l，偏移 2 起存 D 个未归一化分子通道</td>
+                <td>空间仅随 splits 线性增长，与超长历史 T 无关</td>
+              </tr>
+            </tbody>
+          </table>
+        </article>
+      </section>
+
+      <!-- View 2 -->
+      <section class="view-panel" id="view-sim">
+        <div class="engine-deck acrylic-slab">
+          <div class="sim-action-bar">
+            <div class="btn-group">
+              <button class="tactile-btn primary" id="btn-play" onclick="togglePlay()">▶ 自动推演</button>
+              <button class="tactile-btn" id="btn-step" onclick="stepForward()">+ 单步</button>
+              <button class="tactile-btn" id="btn-reset" onclick="resetSim()">↺ 重置</button>
+            </div>
+            <div class="btn-group">
+              <div class="recessed-well" role="group" aria-label="场景选择">
+                <button class="seg-btn active" id="sc-unequal" onclick="setScenario('unequal')">不等长 (T=3, 2段)</button>
+                <button class="seg-btn" id="sc-scale" onclick="setScenario('scale')">异尺度 (K=[0,ln2])</button>
+                <button class="seg-btn" id="sc-empty" onclick="setScenario('empty')">含空段 (T=3, 5段)</button>
+              </div>
+              <div class="recessed-well" role="group" aria-label="推演速度">
+                <button class="seg-btn" id="spd-05" onclick="setSpeed(0.5)">0.5x</button>
+                <button class="seg-btn active" id="spd-10" onclick="setSpeed(1)">1x</button>
+                <button class="seg-btn" id="spd-20" onclick="setSpeed(2)">2x</button>
+              </div>
+              <span class="step-badge" id="step-badge">阶段 0 / 3</span>
+            </div>
+          </div>
+
+          <div class="grid-4" style="margin-bottom:14px;">
+            <div class="mini-card">
+              <div class="mini-label">全局基准 m_final</div>
+              <div class="mini-value" id="ro-m">--</div>
+              <div class="mini-desc">跨段统一最大值</div>
+            </div>
+            <div class="mini-card">
+              <div class="mini-label">总分母 l_final</div>
+              <div class="mini-value" id="ro-l">--</div>
+              <div class="mini-desc">Σ l_seg × exp(m_seg − m)</div>
+            </div>
+            <div class="mini-card">
+              <div class="mini-label">正确缩放合并 O</div>
+              <div class="mini-value" id="ro-ok" style="color:var(--emerald-main);">--</div>
+              <div class="mini-desc">u_final / l_final（精确无损）</div>
+            </div>
+            <div class="mini-card">
+              <div class="mini-label">错误朴素平均 O_bad</div>
+              <div class="mini-value" id="ro-bad" style="color:var(--rose-main);">--</div>
+              <div class="mini-desc" id="ro-diff">直接平均各段输出会算错!</div>
+            </div>
+          </div>
+
+          <div class="svg-stage-wrap">
+            <svg id="sim-svg" viewBox="0 0 840 295" role="img" aria-label="FlashDecoding 分段与缩放合并流程图"></svg>
+          </div>
+          <div class="narration-box" id="narration-box"></div>
+        </div>
+      </section>
+
+      <!-- View 3 -->
+      <section class="view-panel" id="view-eval">
+        <article class="gauge-card acrylic-slab">
+          <h2 class="section-title">真实历史实测：8 分段为何比未分段快 7.38 倍？</h2>
+          <div class="grid-3" style="margin-bottom:14px;">
+            <div class="mini-card">
+              <div class="mini-label">正确性覆盖（20 项）</div>
+              <div class="mini-value" style="color:var(--emerald-main);">1.517e-7</div>
+              <div class="mini-desc">涵盖不等长段与 splits &gt; T 含空段边界，最大误差 1.5e-7。</div>
+            </div>
+            <div class="mini-card">
+              <div class="mini-label">[4, 1025, 64, 8] 中位耗时</div>
+              <div class="mini-value" style="color:var(--blue-main);">0.049168 ms</div>
+              <div class="mini-desc">5 轮极稳（0.0490~0.0502 ms）；32 块并行扫 1025 历史键。</div>
+            </div>
+            <div class="mini-card">
+              <div class="mini-label">对照同 T=1025 分页 V0</div>
+              <div class="mini-value">快 7.38×</div>
+              <div class="mini-desc">分页 V0 未分段（仅 4 块）且含查表，耗时 0.363008 ms。</div>
+            </div>
+          </div>
+        </article>
+
+        <article class="gauge-card acrylic-slab">
+          <h2 class="section-title">反面灾难实验室：点选一项看分段合并常见踩坑</h2>
+          <div class="grid-3" style="margin-bottom:14px;">
+            <div class="fault-card selected" id="fault-0" onclick="selectFault(0)">
+              <strong>灾难 1：直接平均各段的局部输出</strong>
+              <p class="mini-desc">不存 m 和 l，直接把每段算完的均值再求平均。</p>
+            </div>
+            <div class="fault-card" id="fault-1" onclick="selectFault(1)">
+              <strong>灾难 2：combine 不跳过空段 (l=0)</strong>
+              <p class="mini-desc">直接对 m = -inf 做 exp(-inf − (-inf))。</p>
+            </div>
+            <div class="fault-card" id="fault-2" onclick="selectFault(2)">
+              <strong>灾难 3：把 splits 当成“每段宽度”</strong>
+              <p class="mini-desc">混淆段数与段长，划错 begin/end 区间。</p>
+            </div>
+          </div>
+          <div class="narration-box" id="fault-detail"></div>
+        </article>
+
+        <details class="glossary-drawer acrylic-slab">
+          <summary>展开本单元核心术语速查表（Split-K / partial / combine / Empty Segment）</summary>
+          <table class="data-table" style="margin-top:10px;">
+            <tbody>
+              <tr><td class="mono">splits</td><td>Number of KV Segments</td><td>沿历史键轴切分出的段数（非每段宽度），网格 y 轴维度即为此值。</td></tr>
+              <tr><td class="mono">partial</td><td>Inter-Kernel Staging Buffer</td><td>形状 [BH, splits, D+2]，偏移 0/1 存 m/l，偏移 2 起存未归一化分子。</td></tr>
+              <tr><td class="mono">b.d == 0</td><td>Empty Segment Guard</td><td>当 splits 大于 T 时后端出现空段，combine 必须 continue 跳过防 NaN。</td></tr>
+            </tbody>
+          </table>
+        </details>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const state = {
+      view: 'concept',
+      scenario: 'unequal',
+      step: 0, // 0=init, 1=split running, 2=partial written, 3=combine merged
+      maxStep: 3,
+      playing: false,
+      speed: 1,
+      timer: null,
+      themeMode: 'auto',
+      faultIdx: 0
+    };
+
+    const SCENARIOS = {
+      unequal: {
+        title: '场景 A：不等长两段 (T=3, splits=2, Q=0, V=[10,20,30])',
+        segs: [
+          { id: 0, range: 't=[0,1]', m: 0, l: 2, u: 30, localO: 15, empty: false, scaleW: 1.0 },
+          { id: 1, range: 't=[2]', m: 0, l: 1, u: 30, localO: 30, empty: false, scaleW: 1.0 }
+        ],
+        mGlobal: '0.000', lGlobal: '3.000', uGlobal: '60.0', okO: '20.000', badO: '22.500',
+        diffMsg: '朴素平均 (15+30)/2=22.5，偏高 +2.5！',
+        narr: [
+          '初始态（0/3）：T=3 条历史分成 splits=2 段，width = ceil(3/2) = 2。段 0 分到 2 条键（值 10, 20），段 1 只分到 1 条键（值 30）。',
+          '阶段 1（split 并行启动 <<<dim3(1,2), 32>>>）：两个 32 线程块同时各自扫描自己的历史段。段 0 算出 m=0, l=2, u=30（若归一化为 15）；段 1 算出 m=0, l=1, u=30（若归一化为 30）。',
+          '阶段 2（写入 partial[1, 2, D+2]）：两段都不做除法，原封不动把 (m, l, u) 落入各自的 partial 行（偏移 0 存 m，偏移 1 存 l，偏移 2 存 u），随后默认流无缝衔接 combine。',
+          '阶段 3（combine 缩放合并）：两段 m 皆为 0，汇率均为 1.0；合并得 l=2+1=3、u=30+30=60，最终 O = 60/3 = 20.0！反观朴素平均 (15+30)/2 = 22.5 错把权重当 1:1。'
+        ]
+      },
+      scale: {
+        title: '场景 B：不同最大值尺度 (T=2, splits=2, Q=1, K=[0,ln2], V=[10,20])',
+        segs: [
+          { id: 0, range: 't=[0] z=0', m: 0, l: 1, u: 10, localO: 10, empty: false, scaleW: 0.5 },
+          { id: 1, range: 't=[1] z=ln2', m: 0.693, l: 1, u: 20, localO: 20, empty: false, scaleW: 1.0 }
+        ],
+        mGlobal: '0.693', lGlobal: '1.500', uGlobal: '25.0', okO: '16.667', badO: '15.000',
+        diffMsg: '即使段长相等，直接平均 15.0 仍错 -1.67！',
+        narr: [
+          '初始态（0/3）：即使两段各恰好含 1 条键（完全等长），只要两段分数基准 m 不同，直接平均局部输出照样错！',
+          '阶段 1（split 并行扫描）：段 0 得分 z=0，记录 (m=0, l=1, u=10)；段 1 得分 z=ln(2)≈0.693，记录 (m=0.693, l=1, u=20)。',
+          '阶段 2（写入 partial）：两段分别写出自己的最大值基准与原始分子，把“段 1 分数比段 0 高 ln2（权重是其 2 倍）”的信息完整保留下来。',
+          '阶段 3（combine 统一汇率合并）：全局最大值 m = ln2。段 0 乘汇率 exp(0−ln2)=0.5 变为 l=0.5, u=5；段 1 乘 1.0。合得 l=1.5, u=25，输出 O = 25/1.5 ≈ 16.667（朴素平均错得 15.0）。'
+        ]
+      },
+      empty: {
+        title: '场景 C：含空段保护 (T=3, splits=5, Q=0, V=[10,20,30])',
+        segs: [
+          { id: 0, range: 't=[0]', m: 0, l: 1, u: 10, localO: 10, empty: false, scaleW: 1.0 },
+          { id: 1, range: 't=[1]', m: 0, l: 1, u: 20, localO: 20, empty: false, scaleW: 1.0 },
+          { id: 2, range: 't=[2]', m: 0, l: 1, u: 30, localO: 30, empty: false, scaleW: 1.0 },
+          { id: 3, range: '空段', m: '-inf', l: 0, u: 0, localO: null, empty: true, scaleW: 0 },
+          { id: 4, range: '空段', m: '-inf', l: 0, u: 0, localO: null, empty: true, scaleW: 0 }
+        ],
+        mGlobal: '0.000', lGlobal: '3.000', uGlobal: '60.0', okO: '20.000', badO: 'NaN 风险',
+        diffMsg: '若不判 b.d==0，空段 exp(-inf-(-inf)) 炸成 NaN！',
+        narr: [
+          '初始态（0/3）：当 splits=5 大于 T=3 时，width = ceil(3/5) = 1。段 0/1/2 各有 1 项，而段 3 与段 4 的 begin >= T，是合法空段！',
+          '阶段 1（split 并行执行）：段 3 和段 4 的循环体一次都不进入，直接保持初始空状态 s = {-INFINITY, 0} 与 a = 0。',
+          '阶段 2（写入 partial）：5 条 partial 记录全部写齐，空段在偏移 1 处明确标出 l = 0。',
+          '阶段 3（combine 显式跳过空段）：combine 遇到 b.d == 0 立刻执行 continue，绝不拿 -INFINITY 去做指数相减，最终干净合出 O = 60/3 = 20.0。'
+        ]
+      }
+    };
+
+    const FAULTS = [
+      '灾难 1（直接平均各段局部输出）：在不等长场景（T=3, splits=2）下得 (15+30)/2 = 22.5 而非 20.0；在异尺度场景（K=[0,ln2]）下得 (10+20)/2 = 15.0 而非 16.667。唯有保留 (m, l, u) 按全局最大值重缩放才能严格等价于不分段结果。',
+      '灾难 2（combine 漏判 b.d == 0 空段）：当分段数大于历史长度 T 时（合法调用场景），空段写回 m = -INFINITY, l = 0。若不跳过而计算 exp(-inf - (-inf))，瞬间触发 NaN 并把整条查询彻底污染。',
+      '灾难 3（混淆 splits 与每段宽度）：kernel.cu 中 splits 表示段数，width = ceil_div(T, splits)。若错误把 splits 当成每段长度，既可能漏扫尾部历史，也可能在 partial 寻址时直接越界。'
+    ];
+
+    function getTokens() {
+      const s = getComputedStyle(document.documentElement);
+      return {
+        text: s.getPropertyValue('--text-main').trim() || '#0f172a',
+        sub: s.getPropertyValue('--text-sub').trim() || '#334155',
+        muted: s.getPropertyValue('--text-muted').trim() || '#5b687c',
+        blue: s.getPropertyValue('--blue-main').trim() || '#2563eb',
+        blueSoft: s.getPropertyValue('--blue-soft').trim() || 'rgba(37,99,235,0.14)',
+        emerald: s.getPropertyValue('--emerald-main').trim() || '#059669',
+        emeraldSoft: s.getPropertyValue('--emerald-soft').trim() || 'rgba(5,150,105,0.14)',
+        rose: s.getPropertyValue('--rose-main').trim() || '#e11d48',
+        roseSoft: s.getPropertyValue('--rose-soft').trim() || 'rgba(225,29,72,0.14)',
+        amber: s.getPropertyValue('--amber-main').trim() || '#d97706',
+        amberSoft: s.getPropertyValue('--amber-soft').trim() || 'rgba(217,119,6,0.14)',
+        violet: s.getPropertyValue('--violet-main').trim() || '#7c3aed',
+        violetSoft: s.getPropertyValue('--violet-soft').trim() || 'rgba(124,58,237,0.14)',
+        border: s.getPropertyValue('--glass-border-subtle').trim() || 'rgba(15,23,42,0.12)',
+        surface: s.getPropertyValue('--glass-surface-elevated').trim() || 'rgba(255,255,255,0.82)'
+      };
+    }
+
+    function switchView(v) {
+      state.view = v;
+      ['concept', 'sim', 'eval'].forEach(function (k) {
+        document.getElementById('view-' + k).classList.toggle('active', k === v);
+        document.getElementById('nav-' + k).classList.toggle('active', k === v);
+        document.getElementById('tab-' + k).classList.toggle('active', k === v);
+      });
+      renderAll();
+    }
+
+    function setTheme(mode) {
+      state.themeMode = mode;
+      try {
+        if (mode === 'auto') { localStorage.removeItem('cuda-lab-theme'); document.documentElement.removeAttribute('data-theme'); }
+        else { localStorage.setItem('cuda-lab-theme', mode); document.documentElement.setAttribute('data-theme', mode); }
+      } catch (e) {}
+      ['light', 'auto', 'dark'].forEach(function (m) {
+        document.getElementById('theme-' + m).classList.toggle('active', m === mode);
+      });
+      renderAll();
+    }
+
+    function setScenario(sc) {
+      state.scenario = sc;
+      ['unequal', 'scale', 'empty'].forEach(function (k) {
+        document.getElementById('sc-' + k).classList.toggle('active', k === sc);
+      });
+      resetSim();
+    }
+
+    function setSpeed(spd) {
+      state.speed = spd;
+      document.getElementById('spd-05').classList.toggle('active', spd === 0.5);
+      document.getElementById('spd-10').classList.toggle('active', spd === 1);
+      document.getElementById('spd-20').classList.toggle('active', spd === 2);
+      if (state.playing) { stopTimer(); startTimer(); }
+    }
+
+    function stopTimer() { if (state.timer !== null) { clearInterval(state.timer); state.timer = null; } }
+
+    function startTimer() {
+      stopTimer();
+      state.timer = setInterval(function () {
+        if (state.step >= state.maxStep) {
+          state.playing = false; stopTimer();
+          document.getElementById('btn-play').textContent = '▶ 自动推演';
+          return;
+        }
+        stepForward();
+      }, Math.max(300, Math.round(1500 / state.speed)));
+    }
+
+    function togglePlay() {
+      state.playing = !state.playing;
+      document.getElementById('btn-play').textContent = state.playing ? '⏸ 暂停' : '▶ 自动推演';
+      if (state.playing) {
+        if (state.step >= state.maxStep) state.step = 0;
+        renderAll(); startTimer();
+      } else { stopTimer(); }
+    }
+
+    function stepForward() { state.step = Math.min(state.maxStep, state.step + 1); renderAll(); }
+
+    function resetSim() {
+      state.playing = false; stopTimer();
+      document.getElementById('btn-play').textContent = '▶ 自动推演';
+      state.step = 0; renderAll();
+    }
+
+    function selectFault(idx) {
+      state.faultIdx = idx;
+      for (var i = 0; i < 3; i++) document.getElementById('fault-' + i).classList.toggle('selected', i === idx);
+      document.getElementById('fault-detail').textContent = FAULTS[idx];
+    }
+
+    function renderAll() {
+      var sc = SCENARIOS[state.scenario];
+      var t = getTokens();
+      var merged = state.step >= 3;
+
+      document.getElementById('ro-m').textContent = merged ? sc.mGlobal : '--';
+      document.getElementById('ro-l').textContent = merged ? sc.lGlobal : '--';
+      document.getElementById('ro-ok').textContent = merged ? sc.okO : '待合并';
+      document.getElementById('ro-bad').textContent = merged ? sc.badO : '--';
+      document.getElementById('ro-diff').textContent = sc.diffMsg;
+      document.getElementById('step-badge').textContent = '阶段 ' + state.step + ' / ' + state.maxStep;
+      document.getElementById('narration-box').textContent = sc.narr[state.step];
+
+      var svg = document.getElementById('sim-svg');
+      var html = '';
+      html += '<text x="20" y="26" fill="' + t.text + '" font-size="13.5" font-weight="700">' + sc.title + '</text>';
+
+      var segCount = sc.segs.length;
+      var boxW = Math.min(230, Math.floor((500 - (segCount - 1) * 12) / segCount));
+      for (var i = 0; i < segCount; i++) {
+        var sg = sc.segs[i];
+        var sx = 20 + i * (boxW + 12);
+        var activeSplit = state.step >= 1;
+        var activePart = state.step >= 2;
+        var bg = sg.empty ? t.violetSoft : (activeSplit ? t.blueSoft : t.surface);
+        var stroke = sg.empty ? t.violet : (activeSplit ? t.blue : t.border);
+
+        // Stage 1: split block
+        html += '<rect x="' + sx + '" y="42" width="' + boxW + '" height="96" rx="12" fill="' + bg + '" stroke="' + stroke + '" stroke-width="' + (state.step === 1 ? '2.5' : '1.4') + '"/>';
+        html += '<text x="' + (sx + 10) + '" y="64" fill="' + t.text + '" font-size="12" font-weight="700">段 ' + sg.id + ' (' + sg.range + ')</text>';
+        html += '<text x="' + (sx + 10) + '" y="84" fill="' + t.sub + '" font-size="11" font-family="var(--font-mono)">m=' + sg.m + ', l=' + sg.l + '</text>';
+        html += '<text x="' + (sx + 10) + '" y="102" fill="' + (sg.empty ? t.violet : t.blue) + '" font-size="11.5" font-weight="700" font-family="var(--font-mono)">u=' + sg.u + (sg.empty ? ' (空)' : '') + '</text>';
+        if (!sg.empty) {
+          html += '<text x="' + (sx + 10) + '" y="124" fill="' + t.muted + '" font-size="10.5">单段均值=' + sg.localO + '</text>';
+        } else {
+          html += '<text x="' + (sx + 10) + '" y="124" fill="' + t.violet + '" font-size="10.5">combine 跳过</text>';
+        }
+
+        // Stage 2: partial slot
+        html += '<line x1="' + (sx + boxW / 2) + '" y1="140" x2="' + (sx + boxW / 2) + '" y2="164" stroke="' + (activePart ? t.amber : t.muted) + '" stroke-width="1.8"/>';
+        html += '<rect x="' + sx + '" y="168" width="' + boxW + '" height="48" rx="10" fill="' + (activePart ? t.amberSoft : t.surface) + '" stroke="' + (activePart ? t.amber : t.border) + '" stroke-width="' + (state.step === 2 ? '2.4' : '1.2') + '"/>';
+        html += '<text x="' + (sx + boxW / 2) + '" y="188" text-anchor="middle" fill="' + t.text + '" font-size="10.5" font-weight="600">partial[' + sg.id + ']</text>';
+        html += '<text x="' + (sx + boxW / 2) + '" y="205" text-anchor="middle" fill="' + t.amber + '" font-size="10.5" font-family="var(--font-mono)">' + (sg.empty ? 'l=0 跳过' : ('×' + sg.scaleW.toFixed(1) + ' 汇率')) + '</text>';
+      }
+
+      // Right side: combine reducer + Naive vs Rescaled comparison
+      var rx = 548;
+      html += '<rect x="' + rx + '" y="42" width="272" height="110" rx="16" fill="' + (merged ? t.emeraldSoft : t.surface) + '" stroke="' + (merged ? t.emerald : t.border) + '" stroke-width="' + (merged ? '2.6' : '1.5') + '"/>';
+      html += '<text x="' + (rx + 14) + '" y="68" fill="' + t.text + '" font-size="13.5" font-weight="700">✓ combine 在线重缩放合账</text>';
+      html += '<text x="' + (rx + 14) + '" y="92" fill="' + t.sub + '" font-size="11.5" font-family="var(--font-mono)">m=' + sc.mGlobal + ', l=' + sc.lGlobal + ', u=' + sc.uGlobal + '</text>';
+      html += '<text x="' + (rx + 14) + '" y="128" fill="' + t.emerald + '" font-size="18" font-weight="700" font-family="var(--font-mono)">O = ' + (merged ? sc.okO : '等待合账...') + '</text>';
+
+      html += '<rect x="' + rx + '" y="166" width="272" height="106" rx="16" fill="' + (merged ? t.roseSoft : t.surface) + '" stroke="' + (merged ? t.rose : t.border) + '" stroke-width="1.6"/>';
+      html += '<text x="' + (rx + 14) + '" y="192" fill="' + t.rose + '" font-size="13.5" font-weight="700">✗ 反面教材：朴素平均各段均值</text>';
+      html += '<text x="' + (rx + 14) + '" y="216" fill="' + t.sub + '" font-size="11.5">' + sc.diffMsg + '</text>';
+      html += '<text x="' + (rx + 14) + '" y="248" fill="' + t.rose + '" font-size="17" font-weight="700" font-family="var(--font-mono)">错值 = ' + (merged ? sc.badO : '--') + '</text>';
+
+      // Bottom legend
+      html += '<rect x="20" y="232" width="500" height="40" rx="10" fill="' + t.surface + '" stroke="' + t.border + '"/>';
+      html += '<text x="34" y="256" fill="' + t.sub + '" font-size="11.5" font-family="var(--font-mono)">partial 布局 [BH, splits, D+2]：[0]=m, [1]=l, [2..D+1]=未归一化分子 u</text>';
+
+      svg.innerHTML = html;
+      selectFault(state.faultIdx);
+    }
+
+    (function init() {
+      var saved = null;
+      try { saved = localStorage.getItem('cuda-lab-theme'); } catch (e) {}
+      var mode = (saved === 'light' || saved === 'dark') ? saved : 'auto';
+      setTheme(mode);
+      var mq = window.matchMedia('(prefers-color-scheme: dark)');
+      if (mq && mq.addEventListener) mq.addEventListener('change', function () { renderAll(); });
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

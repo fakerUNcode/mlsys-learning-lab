@@ -1,910 +1,483 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="light">
+<html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="V5 共享内存补齐（Padding）与 Bank Conflict 消除交互演示：对比 Pad=0 与 Pad=1 下 32-Bank 实时命中分布与互质散列证明。">
-  <title>V5 共享内存补齐与 Bank Conflict 消除：GPU 算子架构实验室</title>
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="GEMM V5 共享内存补齐光学亚克力交互微架构实验室：32-Bank 硬件冲突热力图、Pad=0 vs Pad=1 散列模拟与 gcd(stride,32)=1 数论证明。">
+  <title>GEMM V5 共享内存补齐 · 光学亚克力交互实验室</title>
   <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/regular.css">
   <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/medium.css">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('cuda-lab-theme');
+        if (saved === 'light' || saved === 'dark') document.documentElement.setAttribute('data-theme', saved);
+        else document.documentElement.removeAttribute('data-theme');
+      } catch (e) {}
+    })();
+  </script>
   <style>
-    /* Gemini Liquid Glass · Comfortable Reading System */
     :root {
-      /* Gemini Light Palette */
-      --color-paper: #f6f8fd;
-      --color-paper-2: rgba(255, 255, 255, 0.66);
-      --color-paper-3: rgba(255, 255, 255, 0.84);
-      --glass-well: rgba(255, 255, 255, 0.52);
-      --glass-header: rgba(246, 248, 253, 0.72);
-      --glass-border: rgba(255, 255, 255, 0.82);
-      --glass-sheen: rgba(255, 255, 255, 0.92);
-
-      --color-ink: #1b2232;
-      --color-ink-2: #3b4559;
-      --color-muted: #5d687e;
-      --color-rule: rgba(66, 133, 244, 0.16);
-      --color-rule-2: rgba(66, 133, 244, 0.28);
-
-      /* Gemini Brand Accents */
-      --gemini-blue: #2563eb;
-      --gemini-iris: #7c5dfa;
-      --gemini-rose: #d96570;
-      --gemini-grad: linear-gradient(135deg, #2b70f5 0%, #7c5dfa 58%, #c9628b 100%);
-      --gemini-grad-hover: linear-gradient(135deg, #1d5fe6 0%, #6d4cf2 58%, #bc527d 100%);
-
-      --color-accent: #1a66e8;
-      --color-accent-hi: #1455c8;
-      --color-accent-ink: #ffffff;
-      --color-accent-bg: rgba(37, 99, 235, 0.11);
-      --color-focus: #2563eb;
-
-      /* Semantic Visualization Signals */
-      --sig-a: #1a66e8;
-      --sig-a-bg: rgba(37, 99, 235, 0.12);
-      --sig-b: #b45309;
-      --sig-b-ink: #ffffff;
-      --sig-b-bg: rgba(217, 119, 6, 0.13);
-      --sig-c: #0d8a6a;
-      --sig-c-bg: rgba(13, 138, 106, 0.13);
-      --sig-reg: #6d4cf2;
-      --sig-reg-bg: rgba(124, 93, 250, 0.13);
-      --sig-warn: #c83e54;
-      --sig-warn-ink: #ffffff;
-      --sig-warn-bg: rgba(217, 101, 112, 0.14);
-
-      --color-code-bg: rgba(235, 241, 252, 0.72);
-      --color-backdrop: rgba(15, 23, 42, 0.42);
-      --color-disabled-bg: rgba(226, 232, 240, 0.65);
-      --color-disabled-ink: #64748b;
-      --color-disabled-rule: rgba(148, 163, 184, 0.35);
-
-      /* Comfortable Chinese + Latin Typography */
+      color-scheme: light dark;
       --font-sans: "Inter", "HarmonyOS Sans SC", "HarmonyOS_Regular", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
       --font-display: "Inter", "HarmonyOS Sans SC", "HarmonyOS_Medium", "HarmonyOS_Regular", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
       --font-mono: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
-
-      --radius-card: 20px;
-      --radius-input: 12px;
-      --radius-pill: 999px;
-      --rule-hair: 1px;
-      --glass-blur: blur(22px) saturate(180%);
-      --shadow-glass: 0 12px 36px -12px rgba(37, 99, 235, 0.14), 0 2px 10px rgba(15, 23, 42, 0.05), inset 0 1px 0 var(--glass-sheen);
-      --shadow-btn: 0 2px 8px rgba(37, 99, 235, 0.08), inset 0 1px 0 var(--glass-sheen);
-      --shadow-btn-primary: 0 6px 18px -4px rgba(66, 133, 244, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.38);
-      --tracking-display: -0.02em;
-      --dur-short: 0.18s;
-      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-
-      /* Ambient Gemini Mesh Light */
-      --bg-mesh:
-        radial-gradient(60% 45% at 12% 8%, rgba(66, 133, 244, 0.16) 0%, transparent 70%),
-        radial-gradient(50% 45% at 88% 12%, rgba(155, 114, 203, 0.15) 0%, transparent 70%),
-        radial-gradient(55% 45% at 72% 88%, rgba(217, 101, 112, 0.10) 0%, transparent 72%),
-        radial-gradient(45% 40% at 18% 82%, rgba(56, 189, 248, 0.11) 0%, transparent 70%);
-
-      scrollbar-color: var(--color-rule-2) var(--color-paper);
-      caret-color: var(--color-accent);
+      --bg-page: #e8eef5; --bg-grid-line: rgba(15,23,42,0.045); --bg-watermark: rgba(15,23,42,0.042);
+      --glass-surface: rgba(255,255,255,0.56); --glass-surface-elevated: rgba(255,255,255,0.82); --glass-surface-subtle: rgba(255,255,255,0.38);
+      --glass-slab-heavy: rgba(248,250,252,0.72); --glass-recessed: rgba(214,224,237,0.58);
+      --glass-rim-top: rgba(255,255,255,0.96); --glass-rim-left: rgba(255,255,255,0.82); --glass-rim-right: rgba(15,23,42,0.08); --glass-rim-bottom: rgba(15,23,42,0.14);
+      --glass-border-subtle: rgba(15,23,42,0.09);
+      --glass-inner-shadow: inset 1.5px 2px 2px 0 rgba(255,255,255,0.92), inset -1.5px -2px 3px 0 rgba(15,23,42,0.06), inset 0 0 28px rgba(255,255,255,0.18);
+      --recess-inner-shadow: inset 2px 4px 10px rgba(15,23,42,0.12), inset -1px -2px 4px rgba(255,255,255,0.78);
+      --shadow-liquid-card: 12px 18px 40px -14px rgba(15,23,42,0.14), 2px 6px 14px -4px rgba(15,23,42,0.07);
+      --shadow-liquid-float: 16px 24px 48px -16px rgba(15,23,42,0.18), 4px 8px 18px -6px rgba(15,23,42,0.08);
+      --orb-a: rgba(225,29,72,0.16); --orb-b: rgba(5,150,105,0.18); --orb-c: rgba(37,99,235,0.16);
+      --text-main: #0f172a; --text-sub: #334155; --text-muted: #5b687c;
+      --blue-main: #2563eb; --blue-soft: rgba(37,99,235,0.14);
+      --emerald-main: #059669; --emerald-soft: rgba(5,150,105,0.14);
+      --rose-main: #e11d48; --rose-soft: rgba(225,29,72,0.14);
+      --amber-main: #d97706; --amber-soft: rgba(217,119,6,0.15);
+      --violet-main: #7c3aed; --violet-soft: rgba(124,58,237,0.14);
+      --ease-spring: cubic-bezier(0.34,1.56,0.64,1);
     }
-
-    html[data-theme="dark"] {
-      --color-paper: #0d1017;
-      --color-paper-2: rgba(24, 28, 40, 0.62);
-      --color-paper-3: rgba(34, 40, 56, 0.78);
-      --glass-well: rgba(16, 20, 30, 0.56);
-      --glass-header: rgba(13, 16, 23, 0.72);
-      --glass-border: rgba(255, 255, 255, 0.13);
-      --glass-sheen: rgba(255, 255, 255, 0.16);
-
-      --color-ink: #eef2fa;
-      --color-ink-2: #c6d0e4;
-      --color-muted: #93a0b8;
-      --color-rule: rgba(138, 180, 248, 0.16);
-      --color-rule-2: rgba(138, 180, 248, 0.30);
-
-      --gemini-grad: linear-gradient(135deg, #4f8ef7 0%, #9b72cb 56%, #d96570 100%);
-      --gemini-grad-hover: linear-gradient(135deg, #6aa1ff 0%, #aa84d6 56%, #e37983 100%);
-
-      --color-accent: #8ab4f8;
-      --color-accent-hi: #a8c7fa;
-      --color-accent-ink: #ffffff;
-      --color-accent-bg: rgba(138, 180, 248, 0.16);
-      --color-focus: #8ab4f8;
-
-      --sig-a: #7ab3ff;
-      --sig-a-bg: rgba(122, 179, 255, 0.16);
-      --sig-b: #f6b756;
-      --sig-b-ink: #1a1408;
-      --sig-b-bg: rgba(246, 183, 86, 0.16);
-      --sig-c: #5ce0b8;
-      --sig-c-bg: rgba(92, 224, 184, 0.16);
-      --sig-reg: #b99cff;
-      --sig-reg-bg: rgba(185, 156, 255, 0.16);
-      --sig-warn: #f28492;
-      --sig-warn-ink: #1f0a0e;
-      --sig-warn-bg: rgba(242, 132, 146, 0.16);
-
-      --color-code-bg: rgba(10, 13, 20, 0.72);
-      --color-backdrop: rgba(4, 6, 12, 0.66);
-      --color-disabled-bg: rgba(30, 35, 48, 0.65);
-      --color-disabled-ink: #7d89a0;
-      --color-disabled-rule: rgba(148, 163, 184, 0.18);
-
-      --shadow-glass: 0 18px 44px -14px rgba(0, 0, 0, 0.55), inset 0 1px 0 var(--glass-sheen);
-      --shadow-btn: 0 4px 12px rgba(0, 0, 0, 0.25), inset 0 1px 0 var(--glass-sheen);
-      --shadow-btn-primary: 0 8px 24px -6px rgba(79, 142, 247, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28);
-
-      --bg-mesh:
-        radial-gradient(55% 45% at 14% 8%, rgba(66, 133, 244, 0.20) 0%, transparent 68%),
-        radial-gradient(48% 45% at 86% 12%, rgba(155, 114, 203, 0.18) 0%, transparent 68%),
-        radial-gradient(52% 45% at 75% 88%, rgba(217, 101, 112, 0.13) 0%, transparent 70%),
-        radial-gradient(45% 40% at 16% 84%, rgba(56, 189, 248, 0.12) 0%, transparent 68%);
-    }
-
-    ::selection {
-      background-color: var(--color-accent-bg);
-      color: var(--color-ink);
-    }
-
-    *, *::before, *::after {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    html, body {
-      overflow-x: clip;
-    }
-
-    body {
-      background-color: var(--color-paper);
-      background-image: var(--bg-mesh);
-      background-attachment: fixed;
-      -webkit-font-smoothing: antialiased;
-      color: var(--color-ink);
-      font-family: var(--font-sans);
-      line-height: 1.75;
-      font-size: 16px;
-      min-block-size: 100dvb;
-      transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
-    }
-
-    a:focus-visible,
-    button:focus-visible,
-    input:focus-visible {
-      outline: 2px solid var(--color-focus);
-      outline-offset: 2px;
-    }
-
-    header {
-      position: sticky;
-      inset-block-start: 0;
-      z-index: 50;
-      background-color: var(--glass-header);
-      backdrop-filter: var(--glass-blur);
-      -webkit-backdrop-filter: var(--glass-blur);
-      color: var(--color-ink);
-      border-block-end: var(--rule-hair) solid var(--color-rule);
-    }
-
-    .nav-inner {
-      max-inline-size: 1200px;
-      margin-inline: auto;
-      padding-inline: 24px;
-      block-size: 64px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-    }
-
-    .brand-cluster {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      font-weight: 500;
-      font-size: 15px;
-      min-inline-size: 0;
-    }
-
-    .brand-sep {
-      inline-size: 1px;
-      block-size: 16px;
-      background-color: var(--color-rule-2);
-    }
-
-    .tag-badge {
-      display: inline-flex;
-      align-items: center;
-      padding-inline: 8px;
-      padding-block: 4px;
-      border-radius: var(--radius-pill);
-      font-family: var(--font-sans);
-      font-size: 13px;
-      font-weight: 500;
-      line-height: 1.1;
-      border: var(--rule-hair) solid var(--color-rule-2);
-      color: var(--color-ink-2);
-      background-color: var(--color-paper-2);
-    }
-
-    .tag-live {
-      background-color: var(--color-accent-bg);
-      color: var(--color-accent);
-      border-color: var(--color-accent);
-    }
-
-    .tag-a {
-      background-color: var(--sig-a-bg);
-      color: var(--sig-a);
-      border-color: var(--sig-a);
-    }
-
-    .tag-warn {
-      background-color: var(--sig-warn-bg);
-      color: var(--sig-warn);
-      border-color: var(--sig-warn);
-    }
-
-    nav {
-      display: flex;
-      gap: 4px;
-      overflow-x: auto;
-    }
-
-    nav a {
-      color: var(--color-muted);
-      text-decoration: none;
-      font-size: 14px;
-      font-weight: 400;
-      padding-inline: 12px;
-      padding-block: 8px;
-      border-radius: var(--radius-card);
-      transition: color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out);
-      white-space: nowrap;
-    }
-
-    nav a:hover {
-      color: var(--color-ink);
-      background-color: var(--color-paper-2);
-    }
-
-    nav a:active {
-      background-color: var(--color-paper-3);
-    }
-
-    .btn-theme-toggle {
-      background-color: var(--color-paper-2);
-      border: var(--rule-hair) solid var(--color-rule-2);
-      border-radius: var(--radius-pill);
-      padding-inline: 12px;
-      padding-block: 8px;
-      font-size: 13px;
-      font-family: var(--font-sans);
-      color: var(--color-ink);
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      white-space: nowrap;
-      transition: border-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out);
-    }
-
-    .btn-theme-toggle:hover {
-      border-color: var(--color-accent);
-      color: var(--color-accent);
-    }
-
-    .btn-theme-toggle:active {
-      background-color: var(--color-paper-3);
-    }
-
-    main {
-      max-inline-size: 1200px;
-      margin-inline: auto;
-      padding-inline: 24px;
-      padding-block-end: 80px;
-    }
-
-    .hero-section {
-      margin-block-start: 40px;
-      padding-block-end: 32px;
-      border-block-end: var(--rule-hair) solid var(--color-rule);
-    }
-
-    .meta-strip {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-block-start: 20px;
-    }
-
-    section {
-      margin-block-start: 48px;
-    }
-
-    h1 {
-      font-family: var(--font-display);
-      font-size: 36px;
-      font-weight: 700;
-      background: var(--gemini-grad);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-      letter-spacing: var(--tracking-display);
-      line-height: 1.2;
-      margin-block-end: 16px;
-      text-wrap: balance;
-      overflow-wrap: break-word;
-      min-inline-size: 0;
-    }
-
-    .hero-lead {
-      font-size: 17px;
-      color: var(--color-ink-2);
-      max-inline-size: 780px;
-      line-height: 1.7;
-    }
-
-    h2 {
-      font-family: var(--font-display);
-      font-size: 22px;
-      font-weight: 700;
-      letter-spacing: var(--tracking-display);
-      line-height: 1.25;
-      margin-block-end: 16px;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      text-wrap: balance;
-      overflow-wrap: break-word;
-      min-inline-size: 0;
-    }
-
-    .sec-index {
-      font-family: var(--font-mono);
-      font-size: 13px;
-      font-variant-numeric: tabular-nums;
-      padding-inline: 8px;
-      padding-block: 4px;
-      border: var(--rule-hair) solid var(--color-rule-2);
-      border-radius: var(--radius-card);
-      background-color: var(--color-paper-2);
-    }
-
-    .sec-intro {
-      color: var(--color-ink-2);
-      margin-block-end: 16px;
-    }
-
-    . {
-      position: relative;
-      background-color: var(--color-paper-2);
-      color: var(--color-ink);
-      border: 0;
-      border-radius: var(--radius-card);
-      box-shadow: var(--shadow-card);
-      padding: 24px;
-      margin-block: 20px;
-    }
-
-    .contain-panel {
-      content-visibility: auto;
-      contain-intrinsic-size: auto 640px;
-    }
-
-    .callout {
-      border: var(--rule-hair) solid var(--sig-warn);
-      background-color: var(--sig-warn-bg);
-      color: var(--color-ink);
-      border-radius: var(--radius-input);
-      padding: 16px 20px;
-      margin-block: 16px;
-      font-size: 15px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .callout-list {
-      list-style: none;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    code {
-      font-family: var(--font-mono);
-      background-color: var(--color-code-bg);
-      padding-inline: 8px;
-      padding-block: 2px;
-      border-radius: var(--radius-card);
-      font-size: 13px;
-      color: var(--color-accent);
-      border: var(--rule-hair) solid var(--color-rule);
-    }
-
-    pre {
-      font-family: var(--font-mono);
-      background-color: var(--color-code-bg);
-      color: var(--color-ink);
-      border: var(--rule-hair) solid var(--color-rule);
-      border-radius: var(--radius-card);
-      padding: 16px;
-      overflow-x: auto;
-      font-size: 13px;
-      line-height: 1.75;
-      margin-block: 12px;
-    }
-
-    pre code {
-      background: transparent;
-      border: 0;
-      padding: 0;
-      color: var(--color-ink);
-    }
-
-    .btn-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      align-items: center;
-      margin-block-end: 16px;
-    }
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      min-block-size: 42px;
-      background-color: var(--color-paper-2);
-      backdrop-filter: var(--glass-blur);
-      -webkit-backdrop-filter: var(--glass-blur);
-      border: 1px solid var(--glass-border);
-      border-radius: var(--radius-pill);
-      padding-inline: 18px;
-      padding-block: 8px;
-      font-size: 14.5px;
-      font-weight: 500;
-      color: var(--color-ink);
-      cursor: pointer;
-      box-shadow: var(--shadow-btn);
-      transition: transform var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out);
-      font-family: var(--font-sans);
-    }
-
-    .btn:hover:not(:disabled) {
-      border-color: var(--color-accent);
-      color: var(--color-accent);
-      background-color: var(--color-paper-3);
-      transform: translateY(-1px);
-    }
-
-    .btn:active:not(:disabled) {
-      transform: scale(0.98);
-    }
-
-    .btn-primary {
-      background-image: var(--gemini-grad);
-      background-color: var(--color-accent);
-      border: 1px solid transparent;
-      color: var(--color-accent-ink);
-      font-weight: 600;
-      box-shadow: var(--shadow-btn-primary);
-    }
-
-    .btn-primary:hover:not(:disabled) {
-      background-image: var(--gemini-grad-hover);
-      border-color: transparent;
-      color: var(--color-accent-ink);
-      transform: translateY(-1px);
-    }
-
-    .btn-primary:active:not(:disabled) {
-      transform: scale(0.98);
-    }
-
-    .pad-meta {
-      font-size: 14px;
-      color: var(--color-muted);
-    }
-
-    .bank-grid-32 {
-      display: grid;
-      grid-template-columns: repeat(16, minmax(0, 1fr));
-      gap: 4px;
-      margin-block: 16px;
-    }
-
-    @media (max-width: 768px) {
-      .bank-grid-32 {
-        grid-template-columns: repeat(8, minmax(0, 1fr));
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg-page: #05080f; --bg-grid-line: rgba(148,163,184,0.055); --bg-watermark: rgba(148,163,184,0.045);
+        --glass-surface: rgba(15,23,38,0.60); --glass-surface-elevated: rgba(24,36,58,0.80); --glass-surface-subtle: rgba(10,16,28,0.48);
+        --glass-slab-heavy: rgba(12,19,32,0.76); --glass-recessed: rgba(4,7,14,0.68);
+        --glass-rim-top: rgba(255,255,255,0.30); --glass-rim-left: rgba(255,255,255,0.19); --glass-rim-right: rgba(0,0,0,0.50); --glass-rim-bottom: rgba(0,0,0,0.76);
+        --glass-border-subtle: rgba(255,255,255,0.10);
+        --glass-inner-shadow: inset 1.5px 2px 2px 0 rgba(255,255,255,0.22), inset -1.5px -2px 3px 0 rgba(0,0,0,0.60), inset 0 0 28px rgba(59,130,246,0.09);
+        --recess-inner-shadow: inset 2px 4px 12px rgba(0,0,0,0.76), inset -1px -1px 2px rgba(255,255,255,0.08);
+        --shadow-liquid-card: 14px 20px 44px -14px rgba(0,0,0,0.62), 2px 6px 16px -4px rgba(0,0,0,0.40);
+        --shadow-liquid-float: 18px 26px 52px -16px rgba(0,0,0,0.72), 4px 8px 20px -6px rgba(0,0,0,0.48);
+        --orb-a: rgba(251,113,133,0.17); --orb-b: rgba(52,211,153,0.18); --orb-c: rgba(59,130,246,0.18);
+        --text-main: #f8fafc; --text-sub: #cbd5e1; --text-muted: #94a3b8;
+        --blue-main: #60a5fa; --blue-soft: rgba(96,165,250,0.18);
+        --emerald-main: #34d399; --emerald-soft: rgba(52,211,153,0.17);
+        --rose-main: #fb7185; --rose-soft: rgba(251,113,133,0.17);
+        --amber-main: #fbbf24; --amber-soft: rgba(251,191,36,0.17);
+        --violet-main: #a78bfa; --violet-soft: rgba(167,139,250,0.18);
       }
     }
-
-    .bank-slot {
-      border: var(--rule-hair) solid var(--color-rule);
-      border-radius: var(--radius-card);
-      padding: 8px 4px;
-      background-color: var(--color-paper);
-      color: var(--color-ink-2);
-      text-align: center;
-      font-family: var(--font-mono);
-      font-size: 12px;
-      font-variant-numeric: tabular-nums;
-      transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
+    [data-theme="dark"] {
+      --bg-page: #05080f; --bg-grid-line: rgba(148,163,184,0.055); --bg-watermark: rgba(148,163,184,0.045);
+      --glass-surface: rgba(15,23,38,0.60); --glass-surface-elevated: rgba(24,36,58,0.80); --glass-surface-subtle: rgba(10,16,28,0.48);
+      --glass-slab-heavy: rgba(12,19,32,0.76); --glass-recessed: rgba(4,7,14,0.68);
+      --glass-rim-top: rgba(255,255,255,0.30); --glass-rim-left: rgba(255,255,255,0.19); --glass-rim-right: rgba(0,0,0,0.50); --glass-rim-bottom: rgba(0,0,0,0.76);
+      --glass-border-subtle: rgba(255,255,255,0.10);
+      --glass-inner-shadow: inset 1.5px 2px 2px 0 rgba(255,255,255,0.22), inset -1.5px -2px 3px 0 rgba(0,0,0,0.60), inset 0 0 28px rgba(59,130,246,0.09);
+      --recess-inner-shadow: inset 2px 4px 12px rgba(0,0,0,0.76), inset -1px -1px 2px rgba(255,255,255,0.08);
+      --shadow-liquid-card: 14px 20px 44px -14px rgba(0,0,0,0.62), 2px 6px 16px -4px rgba(0,0,0,0.40);
+      --shadow-liquid-float: 18px 26px 52px -16px rgba(0,0,0,0.72), 4px 8px 20px -6px rgba(0,0,0,0.48);
+      --orb-a: rgba(251,113,133,0.17); --orb-b: rgba(52,211,153,0.18); --orb-c: rgba(59,130,246,0.18);
+      --text-main: #f8fafc; --text-sub: #cbd5e1; --text-muted: #94a3b8;
+      --blue-main: #60a5fa; --blue-soft: rgba(96,165,250,0.18);
+      --emerald-main: #34d399; --emerald-soft: rgba(52,211,153,0.17);
+      --rose-main: #fb7185; --rose-soft: rgba(251,113,133,0.17);
+      --amber-main: #fbbf24; --amber-soft: rgba(251,191,36,0.17);
+      --violet-main: #a78bfa; --violet-soft: rgba(167,139,250,0.18);
     }
-
-    .bank-slot.conflict {
-      background-color: var(--sig-warn-bg);
-      border-color: var(--sig-warn);
-      color: var(--sig-warn);
-      font-weight: 700;
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; min-height: 100%; }
+    body { font-family: var(--font-sans); background: var(--bg-page); color: var(--text-main); line-height: 1.65; overflow-x: hidden; -webkit-font-smoothing: antialiased; }
+    code { font-family: var(--font-mono); font-size: 0.9em; padding: 1px 6px; border-radius: 6px; background: var(--glass-recessed); }
+    .depth-plane { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; background-image: linear-gradient(to right, var(--bg-grid-line) 1px, transparent 1px), linear-gradient(to bottom, var(--bg-grid-line) 1px, transparent 1px); background-size: 64px 64px; }
+    .depth-watermark { position: fixed; right: -2vw; bottom: -4vh; font-family: var(--font-mono); font-size: clamp(72px, 15vw, 188px); font-weight: 700; letter-spacing: -0.04em; color: var(--bg-watermark); white-space: nowrap; user-select: none; }
+    .ambient-orb { position: absolute; border-radius: 50%; filter: blur(55px); animation: orbBreath 14s ease-in-out infinite alternate; }
+    .ambient-orb.a { width: 42vw; height: 42vw; left: -10vw; top: -12vh; background: radial-gradient(circle, var(--orb-a), transparent 70%); }
+    .ambient-orb.b { width: 38vw; height: 38vw; right: -8vw; top: 18vh; background: radial-gradient(circle, var(--orb-b), transparent 70%); animation-delay: -5s; }
+    .ambient-orb.c { width: 34vw; height: 34vw; left: 28vw; bottom: -14vh; background: radial-gradient(circle, var(--orb-c), transparent 70%); animation-delay: -9s; }
+    .frosted-grain-overlay { position: fixed; inset: 0; opacity: 0.035; pointer-events: none; }
+    @keyframes orbBreath { 0% { transform: translate3d(0,0,0) scale(1); } 100% { transform: translate3d(20px,-16px,0) scale(1.07); } }
+    .app-shell { position: relative; z-index: 1; display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: 22px; max-width: 1440px; margin: 0 auto; padding: 20px; min-height: 100vh; }
+    .acrylic-slab { background: var(--glass-surface); backdrop-filter: blur(30px) saturate(180%); -webkit-backdrop-filter: blur(30px) saturate(180%); border-radius: 24px; border-top: 1.5px solid var(--glass-rim-top); border-left: 1.5px solid var(--glass-rim-left); border-right: 1.5px solid var(--glass-rim-right); border-bottom: 1.5px solid var(--glass-rim-bottom); box-shadow: var(--glass-inner-shadow), var(--shadow-liquid-card); }
+    .floating-sidebar { position: sticky; top: 20px; height: calc(100vh - 40px); display: flex; flex-direction: column; gap: 16px; padding: 20px 16px; border-radius: 28px; background: var(--glass-slab-heavy); backdrop-filter: blur(42px) saturate(190%); -webkit-backdrop-filter: blur(42px) saturate(190%); border-top: 1.5px solid var(--glass-rim-top); border-left: 1.5px solid var(--glass-rim-left); border-right: 1.5px solid var(--glass-rim-right); border-bottom: 1.5px solid var(--glass-rim-bottom); box-shadow: var(--glass-inner-shadow), var(--shadow-liquid-float); overflow-y: auto; }
+    .brand-block { padding: 4px 6px 12px; border-bottom: 1px solid var(--glass-border-subtle); }
+    .brand-tag { display: inline-block; font-family: var(--font-mono); font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--rose-soft); color: var(--rose-main); }
+    .brand-title { margin: 8px 0 2px; font-family: var(--font-display); font-size: 16px; font-weight: 700; line-height: 1.3; }
+    .brand-sub { margin: 0; font-size: 12px; color: var(--text-muted); }
+    .nav-group-label { font-size: 11px; font-weight: 600; color: var(--text-muted); padding: 0 8px; margin-bottom: 6px; }
+    .dock-nav { display: flex; flex-direction: column; gap: 6px; }
+    .dock-btn { width: 100%; text-align: left; border: 1px solid transparent; background: transparent; color: var(--text-sub); font-family: var(--font-sans); font-size: 13.5px; font-weight: 500; padding: 10px 12px; border-radius: 14px; cursor: pointer; transition: transform 0.22s var(--ease-spring), background 0.18s ease, color 0.18s ease; }
+    .dock-btn:hover { background: var(--glass-surface-subtle); color: var(--text-main); transform: translateY(-1.5px); }
+    .dock-btn.active { background: var(--glass-surface-elevated); color: var(--blue-main); font-weight: 600; border-top: 1px solid var(--glass-rim-top); border-left: 1px solid var(--glass-rim-left); border-right: 1px solid var(--glass-rim-right); border-bottom: 1px solid var(--glass-rim-bottom); box-shadow: var(--glass-inner-shadow); }
+    .sidebar-kpi { padding: 10px 12px; border-radius: 14px; background: var(--glass-recessed); box-shadow: var(--recess-inner-shadow); font-size: 12px; color: var(--text-sub); }
+    .sidebar-kpi strong { display: block; font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 14px; color: var(--emerald-main); }
+    .sidebar-footer { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--glass-border-subtle); display: flex; flex-direction: column; gap: 10px; }
+    .recessed-well { background: var(--glass-recessed); border-top: 1px solid var(--glass-rim-bottom); border-left: 1px solid var(--glass-rim-right); border-right: 1px solid var(--glass-rim-left); border-bottom: 1px solid var(--glass-rim-top); box-shadow: var(--recess-inner-shadow); border-radius: 14px; padding: 4px; display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+    .seg-btn { border: none; background: transparent; color: var(--text-sub); font-family: var(--font-sans); font-size: 12.5px; font-weight: 500; padding: 6px 12px; border-radius: 10px; cursor: pointer; transition: transform 0.2s var(--ease-spring), background 0.18s ease, color 0.18s ease; }
+    .seg-btn.active { background: var(--glass-surface-elevated); color: var(--text-main); font-weight: 600; box-shadow: var(--glass-inner-shadow); }
+    .seg-btn:active { transform: translateY(1.5px) scale(0.97); }
+    .workspace { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+    .view-header-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 18px 22px; }
+    .view-header-strip h1 { margin: 0; font-family: var(--font-display); font-size: clamp(20px, 2.3vw, 26px); font-weight: 700; letter-spacing: -0.02em; }
+    .view-subtitle { margin: 4px 0 0; font-size: 13.5px; color: var(--text-sub); }
+    .view-panel { display: none; flex-direction: column; gap: 18px; }
+    .view-panel.active { display: flex; }
+    .article-card, .engine-deck, .gauge-card { padding: 20px 22px; }
+    .section-title { margin: 0 0 12px; font-family: var(--font-display); font-size: 17px; font-weight: 700; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+    .mini-card { padding: 14px 16px; border-radius: 16px; background: var(--glass-surface-elevated); border: 1px solid var(--glass-border-subtle); }
+    .mini-card h3 { margin: 0 0 6px; font-size: 14.5px; font-weight: 700; color: var(--blue-main); }
+    .mini-card p { margin: 0; font-size: 13px; color: var(--text-sub); }
+    .pill { display: inline-block; font-family: var(--font-mono); font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; margin-bottom: 6px; }
+    .pill.blue { background: var(--blue-soft); color: var(--blue-main); }
+    .pill.emerald { background: var(--emerald-soft); color: var(--emerald-main); }
+    .pill.rose { background: var(--rose-soft); color: var(--rose-main); }
+    .pill.amber { background: var(--amber-soft); color: var(--amber-main); }
+    .sim-action-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .tactile-btn { font-family: var(--font-sans); font-size: 13px; font-weight: 600; padding: 8px 14px; border-radius: 12px; cursor: pointer; color: var(--text-main); background: var(--glass-surface-elevated); border-top: 1.5px solid var(--glass-rim-top); border-left: 1.5px solid var(--glass-rim-left); border-right: 1.5px solid var(--glass-rim-right); border-bottom: 1.5px solid var(--glass-rim-bottom); box-shadow: var(--glass-inner-shadow); transition: transform 0.22s var(--ease-spring), box-shadow 0.16s ease; }
+    .tactile-btn:hover { transform: translateY(-2px) scale(1.03); }
+    .tactile-btn:active { transform: translateY(1.5px) scale(0.97); box-shadow: var(--recess-inner-shadow); }
+    .tactile-btn.primary { background: var(--blue-main); color: #ffffff; border-color: transparent; }
+    .step-badge { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 12.5px; font-weight: 600; padding: 6px 12px; border-radius: 10px; background: var(--blue-soft); color: var(--blue-main); }
+    .tabular { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .kpi-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .kpi-box { padding: 12px 14px; border-radius: 16px; background: var(--glass-surface-elevated); border: 1px solid var(--glass-border-subtle); }
+    .kpi-box .label { font-size: 12px; color: var(--text-muted); }
+    .kpi-box .val { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 17px; font-weight: 700; margin-top: 2px; }
+    .svg-stage-wrap { padding: 14px; border-radius: 18px; background: var(--glass-recessed); box-shadow: var(--recess-inner-shadow); overflow-x: auto; }
+    .svg-stage-wrap svg { display: block; width: 100%; height: auto; }
+    .narration-box { margin-top: 14px; padding: 14px 16px; border-radius: 16px; background: var(--glass-surface-elevated); border-left: 4px solid var(--blue-main); font-size: 14px; color: var(--text-main); }
+    details.glossary { margin-top: 12px; padding: 12px 16px; border-radius: 16px; background: var(--glass-recessed); box-shadow: var(--recess-inner-shadow); }
+    details.glossary summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+    @media (max-width: 980px) {
+      .app-shell { grid-template-columns: 1fr; padding: 12px; gap: 14px; }
+      .floating-sidebar { position: static; height: auto; border-radius: 20px; }
+      .dock-nav { flex-direction: row; flex-wrap: wrap; }
+      .dock-btn { width: auto; flex: 1 1 140px; text-align: center; }
     }
-
-    .bank-slot.safe {
-      background-color: var(--color-accent-bg);
-      border-color: var(--color-accent);
-      color: var(--color-accent);
-      font-weight: 700;
-    }
-
-    .stage-desc {
-      background-color: var(--glass-well);
-      color: var(--color-ink-2);
-      border: var(--rule-hair) solid var(--color-rule);
-      border-radius: var(--radius-input);
-      padding: 16px 20px;
-      min-block-size: 64px;
-      margin-block-start: 16px;
-      font-size: 15px;
-      line-height: 1.7;
-    }
-
-    .math-theorem {
-      font-family: var(--font-mono);
-      font-size: 16px;
-      font-weight: 600;
-      color: var(--color-accent);
-      margin-block-end: 12px;
-    }
-
-    .qa-list {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .qa-btn {
-      justify-content: flex-start;
-      text-align: left;
-      border-radius: var(--radius-input);
-      padding: 12px 16px;
-      white-space: normal;
-      line-height: 1.5;
-    }
-
-    dialog.modal-sheet {
-      border: 1px solid var(--glass-border);
-      backdrop-filter: var(--glass-blur);
-      -webkit-backdrop-filter: var(--glass-blur);
-      box-shadow: var(--shadow-glass);
-      border-radius: var(--radius-card);
-      background-color: var(--color-paper-2);
-      color: var(--color-ink);
-      padding: 24px;
-      max-inline-size: 640px;
-      inline-size: 90%;
-      margin: auto;
-    }
-
-    dialog::backdrop {
-      background-color: var(--color-backdrop);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-    }
-
-    dialog .dialog-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      margin-block-end: 16px;
-      padding-block-end: 12px;
-      border-block-end: var(--rule-hair) solid var(--color-rule);
-    }
-
-    dialog .dialog-title {
-      font-size: 18px;
-      font-weight: 600;
-      color: var(--color-accent);
-    }
-
-    dialog .dialog-close {
-      background-color: transparent;
-      border: var(--rule-hair) solid var(--color-rule-2);
-      border-radius: var(--radius-card);
-      color: var(--color-ink-2);
-      font-size: 14px;
-      padding-inline: 12px;
-      padding-block: 4px;
-      cursor: pointer;
-    }
-
-    dialog .dialog-close:hover {
-      border-color: var(--color-accent);
-      color: var(--color-accent);
-    }
-
-    .dialog-content {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      color: var(--color-ink-2);
-      line-height: 1.7;
-    }
-
-    footer {
-      border-block-start: var(--rule-hair) solid var(--color-rule);
-      padding-block: 32px;
-      margin-block-start: 64px;
-      color: var(--color-muted);
-      font-size: 13px;
-    }
-
-    .footer-inner {
-      display: flex;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 12px;
-    }
-
     @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after {
-        transition-duration: 0.001ms !important;
-        animation-duration: 0.001ms !important;
-      }
+      *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
     }
   </style>
 </head>
 <body>
-
-<header>
-  <div class="nav-inner">
-    <div class="brand-cluster">
-      <span class="tag-badge tag-live">V5 共享内存补齐</span>
-      <span class="brand-sep" aria-hidden="true"></span>
-      <span>GPU 算子架构实验室</span>
-    </div>
-    <nav id="topNav" aria-label="章节导航">
-      <a href="#s0">32-Bank 原理</a>
-      <a href="#s1">冲突碰撞台</a>
-      <a href="#s2">补齐代码</a>
-      <a href="#s3">互质数论</a>
-      <a href="#s4">架构自检</a>
-    </nav>
-    <button class="btn-theme-toggle" id="themeToggle" type="button" title="切换 Gemini 浅色 / 深色液态玻璃主题">
-      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.5"/>
-        <path d="M8 2a6 6 0 0 1 0 12V2z" fill="currentColor"/>
-      </svg>
-      <span id="themeLabel">浅色</span>
-    </button>
+  <div class="depth-plane" aria-hidden="true">
+    <div class="ambient-orb a"></div><div class="ambient-orb b"></div><div class="ambient-orb c"></div>
+    <div class="depth-watermark">BANK·V5</div>
+    <svg class="frosted-grain-overlay" viewBox="0 0 200 200" preserveAspectRatio="none">
+      <filter id="grainFilter"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" stitchTiles="stitch"/></filter>
+      <rect width="200" height="200" filter="url(#grainFilter)"/>
+    </svg>
   </div>
-</header>
 
-<main>
-  <section class="hero-section">
-    <h1>V5 共享内存补齐：多留 1 个空位，32 人取餐再也不撞车！</h1>
-    <p class="hero-lead">
-      公共桌（共享内存）其实是 <strong>32 个独立的取餐窗口（叫做 32 个存储体 Bank 0～31）</strong>。如果每行刚好摆 32 份菜，竖着取同一列菜的 32 个工人就会全挤在 0 号窗口排长队！V5 的巧招是：<strong>每行末尾故意多留 1 个空位（补齐 Padding = 1，行宽变 33）</strong>，下一行自然错开 1 个窗口，32 人一人一个窗口同时取完！
-    </p>
-    <div class="meta-strip">
-      <span class="tag-badge tag-live">每行多留 1 空位</span>
-      <span class="tag-badge tag-a">32 个取餐窗口</span>
-      <span class="tag-badge tag-warn">告别 32 人排长队</span>
-    </div>
-  </section>
-
-  <!-- Section 0: 原理 -->
-  <section id="s0">
-    <h2><span class="sec-index">01</span><span>为什么公共桌上会出现“32 个人挤同一个窗口”？</span></h2>
-    <div class="callout">
-      <strong>什么是“存储体冲突（Bank Conflict）”？</strong>
-      <p>共享内存被硬件切成了 <strong>32 个独立的小窗口（Bank 0 到 Bank 31）</strong>，每个窗口宽 4 字节（正好放 1 个浮点数）。数据按顺序轮流放进窗口：第 0 个放 0 号窗、第 1 个放 1 号窗……第 31 个放 31 号窗，<strong>第 32 个又绕回 0 号窗</strong>！</p>
-      <ul class="callout-list">
-        <li><strong>理想情况（各自一个窗）</strong>：32 人小队去拿菜，如果每人拿的菜在不同窗口，1 个节拍同时拿完！</li>
-        <li><strong>堵车灾难（全挤 0 号窗）</strong>：如果这 32 个人要拿同一窗口里<strong>不同盘子的菜</strong>，窗口一次只能递 1 盘，大家被迫排成 32 人的长队，慢了整整 32 倍！</li>
-      </ul>
-    </div>
-  </section>
-
-  <!-- Section 1: 冲突碰撞台 -->
-  <section id="s1">
-    <h2><span class="sec-index">02</span><span>32 个取餐窗口实时排队碰撞台</span></h2>
-    <p class="sec-intro">点击下方按钮切换“每行 32 格（没留空位）”和“每行 33 格（多留 1 个空位）”，看看 32 个工人竖着取同一列数据时，窗口到底有没有堵车。</p>
-
-    <div class="v-panel contain-panel">
-      <div class="btn-row">
-        <button class="btn btn-primary" id="btnTogglePad" type="button">当前状态：未补齐 (Pad = 0，冲突严重)</button>
-        <span class="pad-meta" id="padDesc">行宽 = 32 float（整除 32）</span>
+  <div class="app-shell">
+    <aside class="floating-sidebar" aria-label="V5 导航">
+      <div class="brand-block">
+        <span class="brand-tag">GEMM · V5 PADDING</span>
+        <div class="brand-title">V5 共享内存补齐</div>
+        <p class="brand-sub">32-Bank 散列 · gcd(17,32)=1</p>
       </div>
-
-      <div class="bank-grid-32" id="bankGrid"></div>
-
-      <div class="stage-desc" id="conflictReport" aria-live="polite"></div>
-    </div>
-  </section>
-
-  <!-- Section 2: Padding 补齐原理 -->
-  <section id="s2">
-    <h2><span class="sec-index">03</span><span>魔法就在一个“+ 1”：代码只需要改 2 个字符</span></h2>
-    <div class="v-panel">
-      <pre><code>// 没留空位：每行 32 格，竖着拿第 c 列时全落在 (r * 32 + c) % 32 == c 号窗，32 人全撞车！
-__shared__ float sa[64][32];
-
-// 每行多留 1 个空位：行宽变 33，竖着拿时落在 (r * 33 + c) % 32 == (r + c) % 32，每人错开 1 格！
-__shared__ float sa[64][32 + 1];</code></pre>
-      <p class="sec-intro" style="margin-block-start: 12px; margin-block-end: 0;">
-        <strong>划不划算？</strong> 整个车间只多花了 <code>64 × 1 × 4 = 256</code> 字节（几十个小数的零头空间），就把 32 人的长队彻底拆散成 1 拍同时拿完！
-      </p>
-    </div>
-  </section>
-
-  <!-- Section 3: 互质数论 -->
-  <section id="s3">
-    <h2><span class="sec-index">04</span><span>小学数学就能懂：为什么 +1 行，+2 却不行？</span></h2>
-    <div class="v-panel">
-      <div class="math-theorem">行宽和 32 没有公约数（互质），32 步刚好逛遍所有 32 个窗口</div>
-      <p class="sec-intro" style="margin-block-end: 0;">
-        想象一个 32 格的钟表盘：如果每次跳 <strong>32 格</strong>（行宽 32），跳 32 次每次都停在原地（12 点位置），全撞在一起；如果每次跳 <strong>33 格</strong>（相当于顺时针多走 1 格），连续跳 32 次，就会依次踩过 0、1、2、…、31 号全部 32 个窗口，一个都不重复！
-      </p>
-    </div>
-  </section>
-
-  <!-- Section 4: 架构自检 -->
-  <section id="s4">
-    <h2><span class="sec-index">05</span><span>小测验：检验你真的读懂了吗</span></h2>
-    <div class="v-panel">
-      <div class="qa-list">
-        <button class="btn qa-btn" id="btnQa1" type="button">
-          问答 1：如果 32 个工人同时拿同一个窗口里的“同一盘菜（同一个地址）”，会堵车吗？
-        </button>
-        <button class="btn qa-btn" id="btnQa2" type="button">
-          问答 2：补齐长度选 1（变成 33）还是选 2（变成 34）？选 2 会发生什么？
-        </button>
+      <div>
+        <div class="nav-group-label">学习视图</div>
+        <nav class="dock-nav">
+          <button class="dock-btn active" id="nav-concept" onclick="switchView('concept')">1. 原理与参数透视</button>
+          <button class="dock-btn" id="nav-sim" onclick="switchView('sim')">2. 交互仿真实验室</button>
+          <button class="dock-btn" id="nav-eval" onclick="switchView('eval')">3. 对比与避坑指南</button>
+        </nav>
       </div>
-    </div>
-  </section>
+      <div class="sidebar-kpi">
+        手写全族 256³ 最低中位耗时
+        <strong>0.016608 ms</strong>
+        <span>REG: 64 / SHM: 9,536 B (+320B)</span>
+      </div>
+      <div class="sidebar-footer">
+        <div class="nav-group-label">界面主题</div>
+        <div class="recessed-well" role="group" aria-label="切换明暗主题">
+          <button class="seg-btn" id="theme-light" onclick="setTheme('light')">浅色</button>
+          <button class="seg-btn active" id="theme-auto" onclick="setTheme('auto')">自动</button>
+          <button class="seg-btn" id="theme-dark" onclick="setTheme('dark')">深色</button>
+        </div>
+      </div>
+    </aside>
 
-  <dialog class="modal-sheet" id="qaModal">
-    <div class="dialog-header">
-      <div class="dialog-title" id="qaModalTitle">深度解析</div>
-      <button class="dialog-close" id="qaModalClose" type="button" aria-label="关闭弹窗">关闭</button>
-    </div>
-    <div class="dialog-content" id="qaModalBody"></div>
-  </dialog>
+    <main class="workspace">
+      <header class="view-header-strip acrylic-slab">
+        <div>
+          <h1>V5 共享内存补齐：32-Bank 碰撞热力图与 +1 互质散列魔法</h1>
+          <p class="view-subtitle">每行末尾仅垫 1 个空 float（行宽 16→17、64→65），仅花 320 字节就把 4 路 Bank Conflict 彻底清零！</p>
+        </div>
+        <div class="recessed-well subtab-segmented-control" role="tablist">
+          <button class="seg-btn active" id="tab-concept" onclick="switchView('concept')">原理透视</button>
+          <button class="seg-btn" id="tab-sim" onclick="switchView('sim')">仿真实验室</button>
+          <button class="seg-btn" id="tab-eval" onclick="switchView('eval')">对比避坑</button>
+        </div>
+      </header>
 
-  <footer>
-    <div class="footer-inner">
-      <span>MLSys Learning Lab (GPU Kernel Optimization Series V5)</span>
-      <span>Gemini 液态玻璃风格</span>
-    </div>
-  </footer>
-</main>
+      <section class="view-panel active" id="view-concept">
+        <article class="article-card acrylic-slab">
+          <h2 class="section-title">12 岁大白话类比：32 个窗口银行大厅多摆 1 张空椅子</h2>
+          <p>片上共享内存像一座拥有 <strong>32 个独立窗口（Bank 0..31）</strong> 的银行大厅。没补齐时每排正好摆 <code>16</code> 张椅子，结果第 0、4、8、12 排第 k 列的 4 位客户偏移差正好是 64（32 的倍数），<strong>4 个人全堵死在同一个窗口前排长队</strong>，旁边 31 个窗口却在摸鱼！</p>
+          <p>只要在每排座椅末尾故意多放 <strong>1 张不坐人的空椅子（Pad=1，行宽 17）</strong>，因为 <code>gcd(17, 32) = 1</code>（互质），4 位客户瞬间被向右错开到 <code>k, k+4, k+8, k+12</code> 四个独立窗口，<strong>1 拍全部同时办完！</strong></p>
+        </article>
 
-<script>
-"use strict";
+        <article class="article-card acrylic-slab">
+          <h2 class="section-title">参数三要素与数论周期证明</h2>
+          <div class="grid-3">
+            <div class="mini-card">
+              <span class="pill rose">stride = 16 → L = 2 行撞</span>
+              <h3>为何 16 必然撞车？</h3>
+              <p><code>gcd(16, 32) = 16</code>，周期 <code>L = 32/16 = 2</code>！每跨 2 行或 4 行，Bank 编号必重回原点，4 路冲突带宽跌至 25%。</p>
+            </div>
+            <div class="mini-card">
+              <span class="pill emerald">stride = 17 → L = 32 行散列</span>
+              <h3>为何 +1 就彻底免疫？</h3>
+              <p><code>gcd(17, 32) = 1</code>，17 是模 32 完全剩余系生成元！32 行内任何跨行访问都不会落在同一个 Bank。</p>
+            </div>
+            <div class="mini-card">
+              <span class="pill blue">仅 +320 B 共享内存</span>
+              <h3>几乎免费的工业技巧</h3>
+              <p>仅修改模板参数 <code>Pad: 0 → 1</code>，<code>(64×1 + 16×1)×4 = 320 B</code>，占 48 KB 上限不足 0.7%，外部矩阵零改动。</p>
+            </div>
+          </div>
+        </article>
+      </section>
 
-/* ---------- 主题管理 (Gemini Light / Dark) ---------- */
-(function initTheme() {
-  const toggleBtn = document.getElementById("themeToggle");
-  const label = document.getElementById("themeLabel");
+      <section class="view-panel" id="view-sim">
+        <div class="engine-deck acrylic-slab">
+          <div class="sim-action-bar">
+            <div class="btn-group">
+              <button class="tactile-btn primary" id="btn-play" onclick="togglePlay()">▶ 步进列 k</button>
+              <button class="tactile-btn" id="btn-step" onclick="stepForward()">+ 下一列 k</button>
+              <button class="tactile-btn" id="btn-reset" onclick="resetSim()">↺ 重置</button>
+            </div>
+            <div class="btn-group">
+              <div class="recessed-well" role="group" aria-label="选择物理行距">
+                <button class="seg-btn active" id="st-16" onclick="setStride(16)">sa 无补齐 (16)</button>
+                <button class="seg-btn" id="st-17" onclick="setStride(17)">sa Pad=1 (17✓)</button>
+                <button class="seg-btn" id="st-18" onclick="setStride(18)">sa Pad=2 (18)</button>
+                <button class="seg-btn" id="st-64" onclick="setStride(64)">sb 无补齐 (64)</button>
+                <button class="seg-btn" id="st-65" onclick="setStride(65)">sb Pad=1 (65✓)</button>
+              </div>
+              <div class="recessed-well" role="group" aria-label="推演速度">
+                <button class="seg-btn" id="spd-05" onclick="setSpeed(0.5)">0.5x</button>
+                <button class="seg-btn active" id="spd-10" onclick="setSpeed(1)">1x</button>
+                <button class="seg-btn" id="spd-20" onclick="setSpeed(2)">2x</button>
+              </div>
+              <span class="step-badge" id="step-badge">列 k = 0 / 15</span>
+            </div>
+          </div>
 
-  function getPreferredTheme() {
-    const saved = localStorage.getItem("gemm-gemini-glass-theme");
-    return saved === "dark" ? "dark" : "light";
-  }
+          <div class="kpi-strip">
+            <div class="kpi-box"><div class="label">当前物理行距 S / gcd(S,32)</div><div class="val" id="kpi-gcd">S=16, gcd=16</div></div>
+            <div class="kpi-box"><div class="label">4 线程落入的 Bank 编号</div><div class="val" id="kpi-banks">0, 0, 0, 0</div></div>
+            <div class="kpi-box"><div class="label">冲突路数 (硬件服务拍数)</div><div class="val" id="kpi-way" style="color:var(--rose-main);">4-Way 严重撞车!</div></div>
+            <div class="kpi-box"><div class="label">共享内存有效吞吐</div><div class="val" id="kpi-bw">25%</div></div>
+          </div>
 
-  function applyTheme(theme) {
-    document.documentElement.setAttribute("data-theme", theme);
-    localStorage.setItem("gemm-gemini-glass-theme", theme);
-    if (label) label.textContent = theme === "dark" ? "深色" : "浅色";
-  }
+          <div class="svg-stage-wrap">
+            <svg id="sim-svg" viewBox="0 0 880 310" role="img" aria-label="V5 32-Bank 存储体碰撞与补齐散列热力图"></svg>
+          </div>
+          <div class="narration-box" id="narration-box">切换上方 <code>stride = 16</code> 与 <code>17</code>，亲眼看 4 个并发线程（lane 0, 8, 16, 24）如何从挤爆同一个红灯 Bank 瞬间散开到 4 个绿灯独立 Bank！</div>
+        </div>
+      </section>
 
-  applyTheme(getPreferredTheme());
+      <section class="view-panel" id="view-eval">
+        <article class="gauge-card acrylic-slab">
+          <h2 class="section-title">真实历史实测证据（手写版 256³ 最佳实测点）</h2>
+          <div class="grid-3">
+            <div class="mini-card">
+              <span class="pill emerald">手写 V0–V7 最低耗时</span>
+              <h3 class="tabular">0.016608 ms</h3>
+              <p>较 V4（0.016976 ms）进一步下探且多轮极值稳定在 0.0162 ms，零额外寄存器开销。</p>
+            </div>
+            <div class="mini-card">
+              <span class="pill blue">仅多 320 字节零误差</span>
+              <h3 class="tabular">9.0944342e-06</h3>
+              <p>Pad=1 纯属共享内存行末垫片，27 项精度验证与 V4 逐位一致。</p>
+            </div>
+            <div class="mini-card">
+              <span class="pill amber">编译资源与边界</span>
+              <h3 class="tabular">REG: 64 · SHM: 9,536 B</h3>
+              <p>单 SM 保持 4 块驻留；WSL/WDDM 动态竞争检查边界照常保留。</p>
+            </div>
+          </div>
+        </article>
 
-  if (toggleBtn) {
-    toggleBtn.addEventListener("click", () => {
-      const cur = document.documentElement.getAttribute("data-theme") || "light";
-      applyTheme(cur === "light" ? "dark" : "light");
-    });
-  }
-})();
+        <article class="article-card acrylic-slab">
+          <h2 class="section-title">反面避坑推演</h2>
+          <div class="recessed-well" style="margin-bottom:12px;">
+            <button class="seg-btn active" id="bug-0" onclick="selectBug(0)">误区 1：同地址广播算冲突吗？</button>
+            <button class="seg-btn" id="bug-1" onclick="selectBug(1)">误区 2：补 2 位或 4 位行不行？</button>
+            <button class="seg-btn" id="bug-2" onclick="selectBug(2)">误区 3：点积循环要改 BK+1 吗？</button>
+          </div>
+          <div class="mini-card" id="bug-detail"></div>
 
-/* ---------- §1 32-Bank 实时冲突演练 ---------- */
-(function initBankSimulation() {
-  const btn = document.getElementById("btnTogglePad");
-  const padDesc = document.getElementById("padDesc");
-  const grid = document.getElementById("bankGrid");
-  const report = document.getElementById("conflictReport");
+          <details class="glossary">
+            <summary>展开本单元术语速查表</summary>
+            <p style="font-size:13px;margin:8px 0 0;color:var(--text-sub);">
+              <strong>Bank Conflict（存储体冲突）</strong>：同一 Warp 多个线程同拍访问同一 Bank 的<strong>不同地址</strong>导致的串行排队。<br>
+              <strong>Broadcast（多播广播）</strong>：多个线程访问同一 Bank 的<strong>相同地址</strong>，硬件 1 拍广播给所有人，不产生冲突。<br>
+              <strong>Padding（物理补齐）</strong>：在数组声明末列加哑元占位符打破步长与 32 的公因子。
+            </p>
+          </details>
+        </article>
+      </section>
+    </main>
+  </div>
 
-  let pad = 0;
+  <script>
+    const BUGS = [
+      { title: '把“同排 8 个线程读同一个 sa[0][k]”误当成 8 路冲突', body: '完全不是！同一周期多个线程读取完全相同的共享地址会触发硬件 Broadcast（多播），1 个周期内全部收到，零冲突！冲突只发生在访问同一 Bank 的不同地址时。' },
+      { title: '以为随便补个偶数 Pad=2 或 Pad=4 也一样好', body: '因为 32 = 2^5，任何偶数步长都与 32 有公因子（如 stride=20 时 gcd=4，跨 8 行立刻再撞车）。只有奇数步长（最省的 Pad=1）才与 32 互质！' },
+      { title: '补了 1 个空位后误把内层循环改成 for (k=0; k < BK+1; ++k)', body: '绝对禁止！末尾第 16 列是未初始化的纯占位空槽，逻辑上每行依然只有 BK=16 个真实元素，循环上限绝不能加 1！' }
+    ];
+    const state = { view: 'concept', step: 0, maxStep: 15, playing: false, speed: 1, timer: null, themeMode: 'auto', stride: 16, bugIdx: 0 };
 
-  function update() {
-    btn.textContent = pad === 0
-      ? "当前状态：未补齐 (Pad = 0，冲突严重)"
-      : "当前状态：已补齐 (Pad = 1，冲突清零)";
-    padDesc.textContent = pad === 0 ? "行宽 = 32 float（整除 32）" : "行宽 = 33 float（与 32 互质）";
-
-    grid.innerHTML = "";
-    const bankHits = Array(32).fill(0);
-
-    const stride = 32 + pad;
-    for (let r = 0; r < 32; r++) {
-      const bankId = (r * stride) % 32;
-      bankHits[bankId]++;
+    function gcd(a, b) { return b === 0 ? a : gcd(b, a % b); }
+    function getTokens() {
+      const s = getComputedStyle(document.documentElement);
+      return {
+        text: s.getPropertyValue('--text-main').trim() || '#0f172a',
+        sub: s.getPropertyValue('--text-sub').trim() || '#334155',
+        muted: s.getPropertyValue('--text-muted').trim() || '#5b687c',
+        blue: s.getPropertyValue('--blue-main').trim() || '#2563eb',
+        blueSoft: s.getPropertyValue('--blue-soft').trim() || 'rgba(37,99,235,0.14)',
+        emerald: s.getPropertyValue('--emerald-main').trim() || '#059669',
+        emeraldSoft: s.getPropertyValue('--emerald-soft').trim() || 'rgba(5,150,105,0.14)',
+        rose: s.getPropertyValue('--rose-main').trim() || '#e11d48',
+        roseSoft: s.getPropertyValue('--rose-soft').trim() || 'rgba(225,29,72,0.14)',
+        amber: s.getPropertyValue('--amber-main').trim() || '#d97706',
+        amberSoft: s.getPropertyValue('--amber-soft').trim() || 'rgba(217,119,6,0.15)',
+        border: s.getPropertyValue('--glass-border-subtle').trim() || 'rgba(15,23,42,0.12)',
+        surface: s.getPropertyValue('--glass-surface-elevated').trim() || 'rgba(255,255,255,0.82)'
+      };
     }
 
-    for (let b = 0; b < 32; b++) {
-      const hits = bankHits[b];
-      const slot = document.createElement("div");
-      slot.className = "bank-slot" + (hits > 1 ? " conflict" : hits === 1 ? " safe" : "");
-      slot.innerHTML = `<div>B${b}</div><div style="font-size:11px; margin-block-start:4px;">${hits > 0 ? hits + " 命中" : "0"}</div>`;
-      grid.appendChild(slot);
+    function switchView(v) {
+      state.view = v;
+      ['concept', 'sim', 'eval'].forEach(function (k) {
+        document.getElementById('view-' + k).classList.toggle('active', k === v);
+        document.getElementById('nav-' + k).classList.toggle('active', k === v);
+        document.getElementById('tab-' + k).classList.toggle('active', k === v);
+      });
+      renderSvg();
+    }
+    function setTheme(mode) {
+      state.themeMode = mode;
+      try {
+        if (mode === 'auto') { localStorage.removeItem('cuda-lab-theme'); document.documentElement.removeAttribute('data-theme'); }
+        else { localStorage.setItem('cuda-lab-theme', mode); document.documentElement.setAttribute('data-theme', mode); }
+      } catch (e) {}
+      ['light', 'auto', 'dark'].forEach(function (m) { document.getElementById('theme-' + m).classList.toggle('active', m === mode); });
+      renderSvg();
+    }
+    function setSpeed(spd) {
+      state.speed = spd;
+      document.getElementById('spd-05').classList.toggle('active', spd === 0.5);
+      document.getElementById('spd-10').classList.toggle('active', spd === 1);
+      document.getElementById('spd-20').classList.toggle('active', spd === 2);
+      if (state.playing) { stopTimer(); startTimer(); }
+    }
+    function stopTimer() { if (state.timer !== null) { clearInterval(state.timer); state.timer = null; } }
+    function startTimer() {
+      stopTimer();
+      state.timer = setInterval(function () {
+        state.step = (state.step + 1) % 16;
+        renderAll();
+      }, Math.max(250, Math.round(900 / state.speed)));
+    }
+    function togglePlay() {
+      state.playing = !state.playing;
+      document.getElementById('btn-play').textContent = state.playing ? '⏸ 暂停' : '▶ 步进列 k';
+      if (state.playing) startTimer(); else stopTimer();
+    }
+    function stepForward() { state.step = (state.step + 1) % 16; renderAll(); }
+    function resetSim() { state.playing = false; stopTimer(); document.getElementById('btn-play').textContent = '▶ 步进列 k'; state.step = 0; renderAll(); }
+    function setStride(S) {
+      state.stride = S;
+      [16, 17, 18, 64, 65].forEach(function (v) { document.getElementById('st-' + v).classList.toggle('active', v === S); });
+      renderAll();
+    }
+    function selectBug(idx) {
+      state.bugIdx = idx;
+      [0, 1, 2].forEach(function (i) { document.getElementById('bug-' + i).classList.toggle('active', i === idx); });
+      document.getElementById('bug-detail').innerHTML = '<h3>' + BUGS[idx].title + '</h3><p>' + BUGS[idx].body + '</p>';
     }
 
-    report.innerHTML = pad === 0
-      ? `<strong style="color:var(--sig-warn);">发生 32-way Bank Conflict：</strong><br>
-         32 个线程的读取请求全部命中 Bank 0，硬件被迫串行排队 32 次处理，共享内存访存延迟膨胀 32 倍。`
-      : `<strong style="color:var(--color-accent);">冲突完全消除（32 路并行）：</strong><br>
-         每行补齐 1 个 float 后行宽为 33（与 32 互质），32 个线程均匀散列到 32 个不同 Bank，单周期并行通过。`;
-  }
-
-  btn.addEventListener("click", () => {
-    pad = 1 - pad;
-    update();
-  });
-
-  update();
-})();
-
-/* ---------- §4 答疑原生弹窗 ---------- */
-(function initQaModal() {
-  const modal = document.getElementById("qaModal");
-  const modalTitle = document.getElementById("qaModalTitle");
-  const modalBody = document.getElementById("qaModalBody");
-  const closeBtn = document.getElementById("qaModalClose");
-
-  const qaData = {
-    qa1: {
-      title: "问答 1：多个线程同时读取同一个 Bank 的“同一地址”会冲突吗？",
-      body: `
-        <p><strong>不会冲突，反而触发硬件广播（Broadcast）：</strong></p>
-        <p>Bank Conflict 的定义是多个线程访问同一个 Bank 的<strong>不同地址</strong>。若同一线程束内多个甚至全部 32 个线程读取同一个 Bank 的同一个地址，共享内存广播网络会在单周期把数据一次性广播给所有线程。</p>
-      `
-    },
-    qa2: {
-      title: "问答 2：补齐长度选 1 还是选 2？选 2 会发生什么？",
-      body: `
-        <p><strong>不能选偶数补齐：</strong></p>
-        <p>若选 Pad = 2，行距变为 34。由于 gcd(34, 32) = 2，余数周期缩短为 16，仍会产生 2-way Bank Conflict。只有当补齐后的行距与 32 互质（gcd = 1）时，才能彻底根除冲突。</p>
-      `
+    function computeHits() {
+      var rows = [0, 4, 8, 12];
+      var lanes = [0, 8, 16, 24];
+      var banks = [];
+      var counts = {};
+      for (var i = 0; i < 4; i++) {
+        var pos = rows[i] * state.stride + state.step;
+        var b = pos % 32;
+        banks.push({ lane: lanes[i], row: rows[i], pos: pos, bank: b });
+        counts[b] = (counts[b] || 0) + 1;
+      }
+      var maxWay = 1;
+      Object.keys(counts).forEach(function (k) { if (counts[k] > maxWay) maxWay = counts[k]; });
+      return { hits: banks, counts: counts, maxWay: maxWay };
     }
-  };
 
-  function openModal(k) {
-    const d = qaData[k];
-    modalTitle.textContent = d.title;
-    modalBody.innerHTML = d.body;
-    modal.showModal();
-  }
+    function renderSvg() {
+      var svg = document.getElementById('sim-svg');
+      var t = getTokens();
+      var res = computeHits();
+      var out = [];
 
-  document.getElementById("btnQa1").addEventListener("click", () => openModal("qa1"));
-  document.getElementById("btnQa2").addEventListener("click", () => openModal("qa2"));
-  closeBtn.addEventListener("click", () => modal.close());
-  modal.addEventListener("click", e => { if (e.target === modal) modal.close(); });
-})();
-</script>
+      // Top 4 concurrent threads
+      out.push('<text x="28" y="24" fill="' + t.text + '" font-size="13.5" font-weight="700">同拍并发读取 sa[row][k=' + state.step + '] 的 4 个线程（行距 S = ' + state.stride + '）</text>');
+      res.hits.forEach(function (h, idx) {
+        var tx = 28 + idx * 212;
+        var conflict = res.counts[h.bank] > 1;
+        var col = conflict ? t.rose : t.emerald;
+        var bg = conflict ? t.roseSoft : t.emeraldSoft;
+        out.push('<rect x="' + tx + '" y="36" width="198" height="62" rx="13" fill="' + bg + '" stroke="' + col + '" stroke-width="1.6"/>');
+        out.push('<text x="' + (tx + 99) + '" y="58" text-anchor="middle" fill="' + col + '" font-size="12.5" font-weight="700">Lane ' + h.lane + ' → 行 ' + h.row + '</text>');
+        out.push('<text x="' + (tx + 99) + '" y="80" text-anchor="middle" fill="' + t.text + '" font-size="11.5" font-family="monospace">pos=' + h.pos + ' → Bank ' + h.bank + '</text>');
+      });
+
+      // 32-Bank Hardware Matrix (2 rows x 16 banks)
+      out.push('<text x="28" y="128" fill="' + t.text + '" font-size="13.5" font-weight="700">片上共享内存 32 个物理 Bank 通道热力图（红色=多线撞车排队，绿色=单线畅通）</text>');
+      for (var b = 0; b < 32; b++) {
+        var br = Math.floor(b / 16), bc = b % 16;
+        var bx = 28 + bc * 52, by = 142 + br * 74;
+        var cnt = res.counts[b] || 0;
+        var fill = cnt > 1 ? t.rose : (cnt === 1 ? t.emerald : t.surface);
+        var stroke = cnt > 1 ? t.rose : (cnt === 1 ? t.emerald : t.border);
+        var txt = cnt > 0 ? '#ffffff' : t.sub;
+        out.push('<rect x="' + bx + '" y="' + by + '" width="46" height="60" rx="10" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + (cnt > 0 ? 2 : 1) + '"/>');
+        out.push('<text x="' + (bx + 23) + '" y="' + (by + 23) + '" text-anchor="middle" fill="' + txt + '" font-size="11" font-family="monospace" font-weight="700">B' + b + '</text>');
+        out.push('<text x="' + (bx + 23) + '" y="' + (by + 44) + '" text-anchor="middle" fill="' + (cnt > 0 ? '#ffffff' : t.muted) + '" font-size="10.5" font-weight="700">' + (cnt > 1 ? cnt + '撞!' : (cnt === 1 ? '1✓' : '空')) + '</text>');
+      }
+
+      svg.innerHTML = out.join('');
+    }
+
+    function renderAll() {
+      var res = computeHits();
+      var g = gcd(state.stride, 32);
+      var bankList = res.hits.map(function (h) { return h.bank; }).join(', ');
+      document.getElementById('step-badge').textContent = '列 k = ' + state.step + ' / 15';
+      document.getElementById('kpi-gcd').textContent = 'S=' + state.stride + ', gcd=' + g;
+      document.getElementById('kpi-banks').textContent = bankList;
+      var wayEl = document.getElementById('kpi-way');
+      wayEl.textContent = res.maxWay > 1 ? (res.maxWay + '-Way 串行排队!') : '0 冲突 (1 拍并发✓)';
+      wayEl.style.color = res.maxWay > 1 ? 'var(--rose-main)' : 'var(--emerald-main)';
+      document.getElementById('kpi-bw').textContent = Math.round(100 / res.maxWay) + '% 峰值带宽';
+      document.getElementById('narration-box').innerHTML =
+        res.maxWay > 1
+          ? '<strong>【碰撞警报 · ' + res.maxWay + '-Way Bank Conflict】</strong>物理行距 <code>S=' + state.stride + '</code> 与 32 的最大公约数为 <code>' + g + '</code>，同拍 4 个线程分别落入 Bank <code>[' + bankList + ']</code>，硬件被迫拆成 <strong>' + res.maxWay + ' 拍</strong>串行服务，带宽暴跌至 ' + Math.round(100 / res.maxWay) + '%！'
+          : '<strong>【互质散列 · 彻底零冲突】</strong>物理行距 <code>S=' + state.stride + '</code> 与 32 互质（<code>gcd=1</code>），4 个并发线程被完美散列到 4 个独立存储体 Bank <code>[' + bankList + ']</code>，单时钟拍 100% 并发吐出！';
+      renderSvg();
+    }
+
+    (function init() {
+      var saved = null;
+      try { saved = localStorage.getItem('cuda-lab-theme'); } catch (e) {}
+      setTheme((saved === 'light' || saved === 'dark') ? saved : 'auto');
+      var mq = window.matchMedia('(prefers-color-scheme: dark)');
+      if (mq && mq.addEventListener) { mq.addEventListener('change', function () { renderSvg(); }); }
+      selectBug(0);
+      renderAll();
+    })();
+  </script>
 </body>
 </html>

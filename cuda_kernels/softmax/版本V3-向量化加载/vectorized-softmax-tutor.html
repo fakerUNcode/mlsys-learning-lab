@@ -1,593 +1,667 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="auto">
+<html lang="zh-CN">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="color-scheme" content="light dark" />
-  <meta name="description" content="Softmax V3 向量化加载交互演示：float4 128-bit 向量读取、16 字节逐行对齐检查与标量尾部。" />
-  <title>V3 向量化加载 — Softmax 光学亚克力实验室</title>
-  <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/regular.css" />
-  <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/medium.css" />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Softmax V3 向量化加载交互式微架构实验室：逐行 16 字节对齐校验、float4 四联回调与标量尾部兜底">
+  <title>Softmax V3 · 向量化加载交互实验室</title>
+  <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/regular.css">
+  <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/medium.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
   <script>
-    (function(){try{var t=localStorage.getItem('agy-tutor-theme');document.documentElement.setAttribute('data-theme',(t==='light'||t==='dark')?t:'auto');}catch(e){document.documentElement.setAttribute('data-theme','auto');}})();
+    (function () {
+      try {
+        var saved = localStorage.getItem('cuda-lab-theme');
+        if (saved === 'light' || saved === 'dark') {
+          document.documentElement.setAttribute('data-theme', saved);
+        } else {
+          document.documentElement.removeAttribute('data-theme');
+        }
+      } catch (e) {}
+    })();
   </script>
   <style>
     :root {
       color-scheme: light dark;
+      --font-sans: "Inter", "HarmonyOS Sans SC", "HarmonyOS_Regular", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-display: "Inter", "HarmonyOS Sans SC", "HarmonyOS_Medium", "HarmonyOS_Regular", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
       --bg-page: #e8eef5;
       --bg-grid-line: rgba(15, 23, 42, 0.045);
       --bg-watermark: rgba(15, 23, 42, 0.042);
-
-      --glass-surface: rgba(255, 255, 255, 0.54);
-      --glass-surface-elevated: rgba(255, 255, 255, 0.78);
-      --glass-surface-subtle: rgba(255, 255, 255, 0.36);
-      --glass-slab-heavy: rgba(248, 250, 252, 0.68);
-      --glass-recessed: rgba(216, 226, 238, 0.55);
-
+      --glass-surface: rgba(255, 255, 255, 0.56);
+      --glass-surface-elevated: rgba(255, 255, 255, 0.82);
+      --glass-surface-subtle: rgba(255, 255, 255, 0.38);
+      --glass-slab-heavy: rgba(248, 250, 252, 0.72);
+      --glass-recessed: rgba(214, 224, 237, 0.58);
       --glass-rim-top: rgba(255, 255, 255, 0.96);
       --glass-rim-left: rgba(255, 255, 255, 0.82);
       --glass-rim-right: rgba(15, 23, 42, 0.08);
       --glass-rim-bottom: rgba(15, 23, 42, 0.14);
       --glass-border-subtle: rgba(15, 23, 42, 0.08);
-
-      --glass-inner-shadow:
-        inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.92),
-        inset -1.5px -2px 3px 0 rgba(15, 23, 42, 0.06),
-        inset 0 0 28px rgba(255, 255, 255, 0.18);
-      --recess-inner-shadow:
-        inset 2px 4px 10px rgba(15, 23, 42, 0.11),
-        inset -1px -2px 4px rgba(255, 255, 255, 0.75);
-      --shadow-liquid-card:
-        0 18px 42px -16px rgba(15, 23, 42, 0.16),
-        0 4px 12px rgba(15, 23, 42, 0.06);
-
+      --glass-inner-shadow: inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.92), inset -1.5px -2px 3px 0 rgba(15, 23, 42, 0.06), inset 0 0 28px rgba(255, 255, 255, 0.18);
+      --recess-inner-shadow: inset 2px 4px 10px rgba(15, 23, 42, 0.12), inset -1px -2px 4px rgba(255, 255, 255, 0.78);
+      --shadow-liquid-card: 12px 18px 40px -14px rgba(15, 23, 42, 0.14), 2px 6px 14px -4px rgba(15, 23, 42, 0.07);
+      --shadow-liquid-float: 16px 24px 48px -16px rgba(15, 23, 42, 0.18), 4px 8px 18px -6px rgba(15, 23, 42, 0.08);
+      --orb-a: rgba(14, 165, 233, 0.20);
+      --orb-b: rgba(37, 99, 235, 0.18);
+      --orb-c: rgba(217, 119, 6, 0.14);
       --text-main: #0f172a;
       --text-sub: #334155;
-      --text-muted: #64748b;
+      --text-muted: #5b687c;
       --blue-main: #2563eb;
+      --blue-soft: rgba(37, 99, 235, 0.13);
       --emerald-main: #059669;
+      --emerald-soft: rgba(5, 150, 105, 0.13);
       --rose-main: #e11d48;
+      --rose-soft: rgba(225, 29, 72, 0.13);
       --amber-main: #d97706;
-      --svg-grid: rgba(15, 23, 42, 0.12);
-      --svg-text: #0f172a;
-      --svg-muted: #475569;
-
-      --font-sans: "Inter", "HarmonyOS Sans SC", "HarmonyOS_Regular", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-      --font-display: "Inter", "HarmonyOS Sans SC", "HarmonyOS_Medium", "HarmonyOS_Regular", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-      --font-mono: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+      --amber-soft: rgba(217, 119, 6, 0.14);
+      --violet-main: #7c3aed;
+      --violet-soft: rgba(124, 58, 237, 0.13);
       --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
     }
-
     @media (prefers-color-scheme: dark) {
       :root:not([data-theme="light"]) {
         --bg-page: #05080f;
         --bg-grid-line: rgba(148, 163, 184, 0.055);
         --bg-watermark: rgba(148, 163, 184, 0.045);
-
-        --glass-surface: rgba(15, 23, 38, 0.58);
-        --glass-surface-elevated: rgba(24, 36, 58, 0.76);
-        --glass-surface-subtle: rgba(10, 16, 28, 0.46);
-        --glass-slab-heavy: rgba(12, 19, 32, 0.74);
-        --glass-recessed: rgba(4, 7, 14, 0.65);
-
+        --glass-surface: rgba(15, 23, 38, 0.60);
+        --glass-surface-elevated: rgba(24, 36, 58, 0.80);
+        --glass-surface-subtle: rgba(10, 16, 28, 0.48);
+        --glass-slab-heavy: rgba(12, 19, 32, 0.76);
+        --glass-recessed: rgba(4, 7, 14, 0.68);
         --glass-rim-top: rgba(255, 255, 255, 0.30);
         --glass-rim-left: rgba(255, 255, 255, 0.19);
-        --glass-rim-right: rgba(0, 0, 0, 0.48);
-        --glass-rim-bottom: rgba(0, 0, 0, 0.75);
-        --glass-border-subtle: rgba(255, 255, 255, 0.08);
-
-        --glass-inner-shadow:
-          inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.22),
-          inset -1.5px -2px 3px 0 rgba(0, 0, 0, 0.60),
-          inset 0 0 28px rgba(59, 130, 246, 0.09);
-        --recess-inner-shadow:
-          inset 2px 4px 12px rgba(0, 0, 0, 0.75),
-          inset -1px -1px 2px rgba(255, 255, 255, 0.08);
-        --shadow-liquid-card:
-          0 20px 48px -14px rgba(0, 0, 0, 0.65),
-          0 4px 14px rgba(0, 0, 0, 0.35);
-
+        --glass-rim-right: rgba(0, 0, 0, 0.50);
+        --glass-rim-bottom: rgba(0, 0, 0, 0.76);
+        --glass-border-subtle: rgba(255, 255, 255, 0.09);
+        --glass-inner-shadow: inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.22), inset -1.5px -2px 3px 0 rgba(0, 0, 0, 0.60), inset 0 0 28px rgba(59, 130, 246, 0.09);
+        --recess-inner-shadow: inset 2px 4px 12px rgba(0, 0, 0, 0.76), inset -1px -1px 2px rgba(255, 255, 255, 0.08);
+        --shadow-liquid-card: 14px 20px 44px -14px rgba(0, 0, 0, 0.62), 2px 6px 16px -4px rgba(0, 0, 0, 0.40);
+        --shadow-liquid-float: 18px 26px 52px -16px rgba(0, 0, 0, 0.72), 4px 8px 20px -6px rgba(0, 0, 0, 0.48);
+        --orb-a: rgba(14, 165, 233, 0.22);
+        --orb-b: rgba(59, 130, 246, 0.18);
+        --orb-c: rgba(251, 191, 36, 0.14);
         --text-main: #f8fafc;
-        --text-sub: #94a3b8;
-        --text-muted: #64748b;
-        --blue-main: #3b82f6;
-        --emerald-main: #10b981;
-        --rose-main: #f43f5e;
-        --amber-main: #f59e0b;
-        --svg-grid: rgba(148, 163, 184, 0.16);
-        --svg-text: #f8fafc;
-        --svg-muted: #94a3b8;
+        --text-sub: #cbd5e1;
+        --text-muted: #94a3b8;
+        --blue-main: #60a5fa;
+        --blue-soft: rgba(96, 165, 250, 0.17);
+        --emerald-main: #34d399;
+        --emerald-soft: rgba(52, 211, 153, 0.16);
+        --rose-main: #fb7185;
+        --rose-soft: rgba(251, 113, 133, 0.16);
+        --amber-main: #fbbf24;
+        --amber-soft: rgba(251, 191, 36, 0.16);
+        --violet-main: #a78bfa;
+        --violet-soft: rgba(167, 139, 250, 0.17);
       }
     }
-
     [data-theme="dark"] {
       --bg-page: #05080f;
       --bg-grid-line: rgba(148, 163, 184, 0.055);
       --bg-watermark: rgba(148, 163, 184, 0.045);
-
-      --glass-surface: rgba(15, 23, 38, 0.58);
-      --glass-surface-elevated: rgba(24, 36, 58, 0.76);
-      --glass-surface-subtle: rgba(10, 16, 28, 0.46);
-      --glass-slab-heavy: rgba(12, 19, 32, 0.74);
-      --glass-recessed: rgba(4, 7, 14, 0.65);
-
+      --glass-surface: rgba(15, 23, 38, 0.60);
+      --glass-surface-elevated: rgba(24, 36, 58, 0.80);
+      --glass-surface-subtle: rgba(10, 16, 28, 0.48);
+      --glass-slab-heavy: rgba(12, 19, 32, 0.76);
+      --glass-recessed: rgba(4, 7, 14, 0.68);
       --glass-rim-top: rgba(255, 255, 255, 0.30);
       --glass-rim-left: rgba(255, 255, 255, 0.19);
-      --glass-rim-right: rgba(0, 0, 0, 0.48);
-      --glass-rim-bottom: rgba(0, 0, 0, 0.75);
-      --glass-border-subtle: rgba(255, 255, 255, 0.08);
-
-      --glass-inner-shadow:
-        inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.22),
-        inset -1.5px -2px 3px 0 rgba(0, 0, 0, 0.60),
-        inset 0 0 28px rgba(59, 130, 246, 0.09);
-      --recess-inner-shadow:
-        inset 2px 4px 12px rgba(0, 0, 0, 0.75),
-        inset -1px -1px 2px rgba(255, 255, 255, 0.08);
-      --shadow-liquid-card:
-        0 20px 48px -14px rgba(0, 0, 0, 0.65),
-        0 4px 14px rgba(0, 0, 0, 0.35);
-
+      --glass-rim-right: rgba(0, 0, 0, 0.50);
+      --glass-rim-bottom: rgba(0, 0, 0, 0.76);
+      --glass-border-subtle: rgba(255, 255, 255, 0.09);
+      --glass-inner-shadow: inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.22), inset -1.5px -2px 3px 0 rgba(0, 0, 0, 0.60), inset 0 0 28px rgba(59, 130, 246, 0.09);
+      --recess-inner-shadow: inset 2px 4px 12px rgba(0, 0, 0, 0.76), inset -1px -1px 2px rgba(255, 255, 255, 0.08);
+      --shadow-liquid-card: 14px 20px 44px -14px rgba(0, 0, 0, 0.62), 2px 6px 16px -4px rgba(0, 0, 0, 0.40);
+      --shadow-liquid-float: 18px 26px 52px -16px rgba(0, 0, 0, 0.72), 4px 8px 20px -6px rgba(0, 0, 0, 0.48);
+      --orb-a: rgba(14, 165, 233, 0.22);
+      --orb-b: rgba(59, 130, 246, 0.18);
+      --orb-c: rgba(251, 191, 36, 0.14);
       --text-main: #f8fafc;
-      --text-sub: #94a3b8;
-      --text-muted: #64748b;
-      --blue-main: #3b82f6;
-      --emerald-main: #10b981;
-      --rose-main: #f43f5e;
-      --amber-main: #f59e0b;
-      --svg-grid: rgba(148, 163, 184, 0.16);
-      --svg-text: #f8fafc;
-      --svg-muted: #94a3b8;
+      --text-sub: #cbd5e1;
+      --text-muted: #94a3b8;
+      --blue-main: #60a5fa;
+      --blue-soft: rgba(96, 165, 250, 0.17);
+      --emerald-main: #34d399;
+      --emerald-soft: rgba(52, 211, 153, 0.16);
+      --rose-main: #fb7185;
+      --rose-soft: rgba(251, 113, 133, 0.16);
+      --amber-main: #fbbf24;
+      --amber-soft: rgba(251, 191, 36, 0.16);
+      --violet-main: #a78bfa;
+      --violet-soft: rgba(167, 139, 250, 0.17);
     }
-
     * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: var(--font-sans);
-      background: var(--bg-page);
-      color: var(--text-sub);
-      line-height: 1.65;
-      font-size: 15px;
-      min-height: 100vh;
-      overflow-x: hidden;
-    }
-
-    /* Pillar 1: Depth Plane (z-index: 0) */
-    .depth-plane {
-      position: fixed;
-      inset: 0;
-      z-index: 0;
-      pointer-events: none;
-      overflow: hidden;
-      background-image:
-        linear-gradient(to right, var(--bg-grid-line) 1px, transparent 1px),
-        linear-gradient(to bottom, var(--bg-grid-line) 1px, transparent 1px);
-      background-size: 64px 64px;
-    }
-    .depth-backlight-a {
-      position: absolute;
-      width: 560px;
-      height: 560px;
-      top: -120px;
-      left: 14%;
-      border-radius: 50%;
-      background: radial-gradient(circle, rgba(37, 99, 235, 0.18), transparent 70%);
-      filter: blur(55px);
-      animation: breathe 11s ease-in-out infinite alternate;
-    }
-    .depth-backlight-b {
-      position: absolute;
-      width: 480px;
-      height: 480px;
-      bottom: -100px;
-      right: 6%;
-      border-radius: 50%;
-      background: radial-gradient(circle, rgba(5, 150, 105, 0.14), transparent 70%);
-      filter: blur(55px);
-      animation: breathe 14s ease-in-out infinite alternate-reverse;
-    }
-    .depth-watermark {
-      position: absolute;
-      right: -24px;
-      bottom: 4%;
-      font-family: var(--font-mono);
-      font-size: clamp(4.5rem, 11vw, 9.5rem);
-      font-weight: 700;
-      letter-spacing: -0.04em;
-      color: var(--bg-watermark);
-      user-select: none;
-      white-space: nowrap;
-    }
-    .frosted-grain-overlay {
-      position: fixed;
-      inset: 0;
-      z-index: 0;
-      pointer-events: none;
-      opacity: 0.032;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-    }
-    @keyframes breathe {
-      from { transform: translate(0, 0) scale(1); }
-      to { transform: translate(22px, -16px) scale(1.06); }
-    }
-
-    /* Layout Shell: Floating Quartz Dock + Main Stage */
-    .app-shell {
-      position: relative;
-      z-index: 1;
-      display: flex;
-      gap: 24px;
-      max-width: 1320px;
-      margin: 0 auto;
-      padding: 20px 22px 64px;
-    }
-    aside.floating-sidebar {
-      position: sticky;
-      top: 20px;
-      align-self: flex-start;
-      width: 232px;
-      flex-shrink: 0;
-      padding: 18px 16px;
-      border-radius: 28px;
-      background: var(--glass-slab-heavy);
-      backdrop-filter: blur(42px) saturate(190%);
-      -webkit-backdrop-filter: blur(42px) saturate(190%);
-      border-top: 1px solid var(--glass-rim-top);
-      border-left: 1px solid var(--glass-rim-left);
-      border-right: 1px solid var(--glass-rim-right);
-      border-bottom: 1px solid var(--glass-rim-bottom);
-      box-shadow: var(--glass-inner-shadow), var(--shadow-liquid-card);
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-    .dock-brand {
-      font-family: var(--font-display);
-      font-weight: 700;
-      font-size: 0.96rem;
-      color: var(--text-main);
-      padding-bottom: 10px;
-      border-bottom: 1px solid var(--glass-border-subtle);
-    }
-    .dock-group-title {
-      font-size: 0.74rem;
-      font-weight: 600;
-      color: var(--text-muted);
-      margin: 0 0 6px 6px;
-    }
-    .dock-nav { display: flex; flex-direction: column; gap: 4px; }
-    .dock-link {
-      display: block;
-      text-decoration: none;
-      color: var(--text-sub);
-      font-size: 0.86rem;
-      font-weight: 500;
-      padding: 7px 11px;
-      border-radius: 12px;
-      transition: transform 0.22s var(--ease-spring), background 0.18s;
-    }
-    .dock-link:hover {
-      background: var(--glass-surface-elevated);
-      color: var(--text-main);
-      transform: translateY(-2px) scale(1.02);
-    }
-
-    /* Milled Recessed Wells (Negative Depth) */
-    .recessed-well {
-      background: var(--glass-recessed);
-      box-shadow: var(--recess-inner-shadow);
-      border-top: 1px solid var(--glass-rim-bottom);
-      border-left: 1px solid var(--glass-rim-right);
-      border-right: 1px solid var(--glass-rim-left);
-      border-bottom: 1px solid var(--glass-rim-top);
-      border-radius: 14px;
-      padding: 4px;
-    }
-    .theme-pill-box { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
-    .theme-btn {
-      border: 0;
-      background: transparent;
-      color: var(--text-muted);
-      font-family: var(--font-sans);
-      font-size: 0.76rem;
-      font-weight: 600;
-      padding: 6px 4px;
-      border-radius: 10px;
-      cursor: pointer;
-      transition: transform 0.2s var(--ease-spring), background 0.16s, color 0.16s;
-    }
-    .theme-btn.active {
-      background: var(--glass-surface-elevated);
-      color: var(--blue-main);
-      box-shadow: var(--glass-inner-shadow);
-    }
-
-    /* Main Content Column */
-    .main-stage { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
-    .view-header-strip {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 14px;
-      padding: 18px 22px;
-      border-radius: 22px;
-      background: var(--glass-surface);
-      backdrop-filter: blur(28px) saturate(165%);
-      -webkit-backdrop-filter: blur(28px) saturate(165%);
-      border-top: 1px solid var(--glass-rim-top);
-      border-left: 1px solid var(--glass-rim-left);
-      border-right: 1px solid var(--glass-rim-right);
-      border-bottom: 1px solid var(--glass-rim-bottom);
-      box-shadow: var(--glass-inner-shadow), var(--shadow-liquid-card);
-    }
-    h1, h2 { font-family: var(--font-display); color: var(--text-main); margin: 0; letter-spacing: -0.02em; }
-    h1 { font-size: 1.4rem; }
-    h2 { font-size: 1.08rem; margin-bottom: 10px; }
-    .subtitle { margin: 4px 0 0; font-size: 0.88rem; color: var(--text-muted); max-width: 66ch; }
-
-    /* Elevated Acrylic Slab */
-    .engine-deck, .article-card {
-      padding: 20px 22px;
-      border-radius: 22px;
-      background: var(--glass-surface);
-      backdrop-filter: blur(30px) saturate(170%);
-      -webkit-backdrop-filter: blur(30px) saturate(170%);
-      border-top: 1px solid var(--glass-rim-top);
-      border-left: 1px solid var(--glass-rim-left);
-      border-right: 1px solid var(--glass-rim-right);
-      border-bottom: 1px solid var(--glass-rim-bottom);
-      box-shadow: var(--glass-inner-shadow), var(--shadow-liquid-card);
-    }
-
-    /* Spring Tactile Micro-Switches */
-    .subtab-segmented-control { display: inline-flex; flex-wrap: wrap; gap: 4px; }
-    .tactile-btn {
-      border: 1px solid transparent;
-      background: transparent;
-      color: var(--text-sub);
-      font-family: var(--font-sans);
-      font-size: 0.82rem;
-      font-weight: 600;
-      padding: 6px 12px;
-      border-radius: 10px;
-      cursor: pointer;
-      transition: transform 0.22s var(--ease-spring), background 0.16s, box-shadow 0.16s;
-    }
-    .tactile-btn:hover { transform: translateY(-2px) scale(1.03); color: var(--text-main); }
+    html, body { margin: 0; padding: 0; min-height: 100%; }
+    body { font-family: var(--font-sans); background: var(--bg-page); color: var(--text-main); line-height: 1.65; overflow-x: hidden; -webkit-font-smoothing: antialiased; }
+    .depth-plane { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; background-image: linear-gradient(to right, var(--bg-grid-line) 1px, transparent 1px), linear-gradient(to bottom, var(--bg-grid-line) 1px, transparent 1px); background-size: 64px 64px; }
+    .depth-watermark { position: fixed; right: -2vw; bottom: -4vh; font-family: var(--font-mono); font-size: clamp(68px, 13vw, 172px); font-weight: 700; letter-spacing: -0.04em; color: var(--bg-watermark); white-space: nowrap; user-select: none; }
+    .ambient-orb { position: absolute; border-radius: 50%; filter: blur(55px); animation: orbBreath 14s ease-in-out infinite alternate; }
+    .ambient-orb.a { width: 42vw; height: 42vw; left: -10vw; top: -12vh; background: radial-gradient(circle, var(--orb-a), transparent 70%); }
+    .ambient-orb.b { width: 38vw; height: 38vw; right: -8vw; top: 18vh; background: radial-gradient(circle, var(--orb-b), transparent 70%); animation-delay: -5s; }
+    .ambient-orb.c { width: 34vw; height: 34vw; left: 28vw; bottom: -14vh; background: radial-gradient(circle, var(--orb-c), transparent 70%); animation-delay: -9s; }
+    .frosted-grain-overlay { position: fixed; inset: 0; opacity: 0.035; pointer-events: none; }
+    @keyframes orbBreath { 0% { transform: translate3d(0, 0, 0) scale(1); } 100% { transform: translate3d(20px, -16px, 0) scale(1.07); } }
+    .app-shell { position: relative; z-index: 1; display: grid; grid-template-columns: 256px minmax(0, 1fr); gap: 24px; max-width: 1440px; margin: 0 auto; padding: 20px; min-height: 100vh; }
+    .acrylic-slab { background: var(--glass-surface); backdrop-filter: blur(30px) saturate(180%); -webkit-backdrop-filter: blur(30px) saturate(180%); border-radius: 24px; border-top: 1.5px solid var(--glass-rim-top); border-left: 1.5px solid var(--glass-rim-left); border-right: 1.5px solid var(--glass-rim-right); border-bottom: 1.5px solid var(--glass-rim-bottom); box-shadow: var(--glass-inner-shadow), var(--shadow-liquid-card); }
+    .floating-sidebar { position: sticky; top: 20px; height: calc(100vh - 40px); display: flex; flex-direction: column; gap: 16px; padding: 20px 16px; border-radius: 28px; background: var(--glass-slab-heavy); backdrop-filter: blur(42px) saturate(190%); -webkit-backdrop-filter: blur(42px) saturate(190%); border-top: 1.5px solid var(--glass-rim-top); border-left: 1.5px solid var(--glass-rim-left); border-right: 1.5px solid var(--glass-rim-right); border-bottom: 1.5px solid var(--glass-rim-bottom); box-shadow: var(--glass-inner-shadow), var(--shadow-liquid-float); overflow-y: auto; }
+    .brand-block { padding: 4px 6px 12px; border-bottom: 1px solid var(--glass-border-subtle); }
+    .brand-tag { display: inline-block; font-family: var(--font-mono); font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--blue-soft); color: var(--blue-main); }
+    .brand-title { margin: 8px 0 2px; font-family: var(--font-display); font-size: 16px; font-weight: 700; line-height: 1.3; }
+    .brand-sub { margin: 0; font-size: 12px; color: var(--text-muted); }
+    .nav-group-label { font-size: 11px; font-weight: 600; color: var(--text-muted); padding: 0 8px; margin-bottom: 6px; }
+    .dock-nav { display: flex; flex-direction: column; gap: 6px; }
+    .dock-btn { width: 100%; text-align: left; border: 1px solid transparent; background: transparent; color: var(--text-sub); font-family: var(--font-sans); font-size: 13.5px; font-weight: 500; padding: 10px 12px; border-radius: 14px; cursor: pointer; transition: transform 0.22s var(--ease-spring), background 0.18s ease, color 0.18s ease; }
+    .dock-btn:hover { background: var(--glass-surface-subtle); color: var(--text-main); transform: translateY(-1.5px); }
+    .dock-btn.active { background: var(--glass-surface-elevated); color: var(--blue-main); font-weight: 600; border-top: 1px solid var(--glass-rim-top); border-left: 1px solid var(--glass-rim-left); border-right: 1px solid var(--glass-rim-right); border-bottom: 1px solid var(--glass-rim-bottom); box-shadow: var(--glass-inner-shadow); }
+    .sidebar-kpi { padding: 12px; border-radius: 16px; background: var(--glass-recessed); box-shadow: var(--recess-inner-shadow); font-size: 12px; color: var(--text-sub); }
+    .sidebar-kpi strong { display: block; font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 15px; color: var(--amber-main); margin-top: 2px; }
+    .sidebar-footer { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--glass-border-subtle); display: flex; flex-direction: column; gap: 10px; }
+    .recessed-well { background: var(--glass-recessed); border-top: 1px solid var(--glass-rim-bottom); border-left: 1px solid var(--glass-rim-right); border-right: 1px solid var(--glass-rim-left); border-bottom: 1px solid var(--glass-rim-top); box-shadow: var(--recess-inner-shadow); border-radius: 14px; padding: 4px; display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+    .seg-btn { border: none; background: transparent; color: var(--text-sub); font-family: var(--font-sans); font-size: 12.5px; font-weight: 500; padding: 6px 11px; border-radius: 10px; cursor: pointer; transition: transform 0.2s var(--ease-spring), background 0.18s ease, color 0.18s ease; }
+    .seg-btn.active { background: var(--glass-surface-elevated); color: var(--text-main); font-weight: 600; box-shadow: var(--glass-inner-shadow); }
+    .seg-btn:active { transform: translateY(1.5px) scale(0.97); }
+    .workspace { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+    .view-header-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 18px 22px; }
+    .view-header-strip h1 { margin: 0; font-family: var(--font-display); font-size: clamp(20px, 2.3vw, 26px); font-weight: 700; letter-spacing: -0.02em; }
+    .view-subtitle { margin: 4px 0 0; font-size: 13.5px; color: var(--text-sub); }
+    .view-panel { display: none; flex-direction: column; gap: 18px; }
+    .view-panel.active { display: flex; }
+    .article-card, .engine-deck, .gauge-card { padding: 20px 22px; }
+    .section-title { margin: 0 0 10px; font-family: var(--font-display); font-size: 17px; font-weight: 700; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .mini-card { padding: 14px 16px; border-radius: 16px; background: var(--glass-surface-elevated); border: 1px solid var(--glass-border-subtle); box-shadow: var(--glass-inner-shadow); }
+    .mini-card h3 { margin: 0 0 6px; font-size: 14px; font-weight: 700; }
+    .mini-card p { margin: 0; font-size: 13px; color: var(--text-sub); }
+    .pill { display: inline-block; font-family: var(--font-mono); font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; margin-bottom: 6px; }
+    .pill.blue { background: var(--blue-soft); color: var(--blue-main); }
+    .pill.rose { background: var(--rose-soft); color: var(--rose-main); }
+    .pill.emerald { background: var(--emerald-soft); color: var(--emerald-main); }
+    .pill.amber { background: var(--amber-soft); color: var(--amber-main); }
+    .data-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+    .data-table th, .data-table td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--glass-border-subtle); vertical-align: top; }
+    .data-table th { color: var(--text-muted); font-weight: 600; font-size: 12px; }
+    .sim-action-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .tactile-btn { font-family: var(--font-sans); font-size: 13px; font-weight: 600; padding: 8px 14px; border-radius: 12px; cursor: pointer; color: var(--text-main); background: var(--glass-surface-elevated); border-top: 1.5px solid var(--glass-rim-top); border-left: 1.5px solid var(--glass-rim-left); border-right: 1.5px solid var(--glass-rim-right); border-bottom: 1.5px solid var(--glass-rim-bottom); box-shadow: var(--glass-inner-shadow); transition: transform 0.22s var(--ease-spring), box-shadow 0.16s ease; }
+    .tactile-btn:hover { transform: translateY(-2px) scale(1.03); }
     .tactile-btn:active { transform: translateY(1.5px) scale(0.97); box-shadow: var(--recess-inner-shadow); }
-    .tactile-btn.active {
-      background: var(--glass-surface-elevated);
-      color: var(--blue-main);
-      border-top: 1px solid var(--glass-rim-top);
-      border-left: 1px solid var(--glass-rim-left);
-      box-shadow: var(--glass-inner-shadow);
-    }
-    .action-btn {
-      border-top: 1px solid var(--glass-rim-top);
-      border-left: 1px solid var(--glass-rim-left);
-      border-right: 1px solid var(--glass-rim-right);
-      border-bottom: 1px solid var(--glass-rim-bottom);
-      background: var(--glass-surface-elevated);
-      color: var(--text-main);
-      font-family: var(--font-sans);
-      font-size: 0.83rem;
-      font-weight: 600;
-      padding: 7px 14px;
-      border-radius: 12px;
-      cursor: pointer;
-      box-shadow: var(--glass-inner-shadow);
-      transition: transform 0.22s var(--ease-spring);
-    }
-    .action-btn:hover { transform: translateY(-2px) scale(1.03); }
-    .action-btn:active { transform: translateY(1.5px) scale(0.97); box-shadow: var(--recess-inner-shadow); }
-    .action-btn.primary { background: var(--blue-main); color: #ffffff; }
-
-    .sim-action-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-    .gauge-card {
-      padding: 11px 14px;
-      border-radius: 14px;
-      background: var(--glass-surface-subtle);
-      border-top: 1px solid var(--glass-rim-top);
-      border-left: 1px solid var(--glass-rim-left);
-      border-right: 1px solid var(--glass-rim-right);
-      border-bottom: 1px solid var(--glass-rim-bottom);
-    }
-    .gauge-label { font-size: 0.76rem; color: var(--text-muted); }
-    .gauge-val {
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-      font-size: 1.06rem;
-      font-weight: 700;
-      color: var(--text-main);
-      margin-top: 2px;
-    }
-    .conveyor-box {
-      padding: 12px;
-      border-radius: 16px;
-      background: var(--glass-recessed);
-      box-shadow: var(--recess-inner-shadow);
-      border-top: 1px solid var(--glass-rim-bottom);
-      border-left: 1px solid var(--glass-rim-right);
-      border-right: 1px solid var(--glass-rim-left);
-      border-bottom: 1px solid var(--glass-rim-top);
-      overflow-x: auto;
-    }
-    .note-well {
-      margin-top: 14px;
-      padding: 12px 15px;
-      border-radius: 14px;
-      border-left: 4px solid var(--blue-main);
-      background: var(--glass-surface-subtle);
-      font-size: 0.9rem;
-      max-width: 72ch;
-    }
-    .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
-    code {
-      font-family: var(--font-mono);
-      background: var(--glass-recessed);
-      padding: 1px 6px;
-      border-radius: 6px;
-      font-size: 0.86em;
-    }
-    input[type="range"] { accent-color: var(--blue-main); }
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.86rem; }
-    th, td {
-      border: 1px solid var(--glass-border-subtle);
-      padding: 8px 10px;
-      text-align: left;
-      font-variant-numeric: tabular-nums;
-    }
-    th { background: var(--glass-surface-subtle); color: var(--text-main); font-weight: 600; }
-    details.glossary summary { cursor: pointer; font-weight: 600; color: var(--text-main); }
-    button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visible {
-      outline: 2px solid var(--blue-main);
-      outline-offset: 2px;
-    }
-
+    .tactile-btn.primary { background: var(--blue-main); color: #ffffff; border-color: transparent; }
+    .step-badge { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 12.5px; font-weight: 600; padding: 6px 12px; border-radius: 10px; background: var(--blue-soft); color: var(--blue-main); }
+    .tabular { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .svg-stage-wrap { padding: 14px; border-radius: 18px; background: var(--glass-recessed); box-shadow: var(--recess-inner-shadow); overflow-x: auto; }
+    .svg-stage-wrap svg { display: block; width: 100%; height: auto; }
+    .narration-box { margin-top: 14px; padding: 14px 16px; border-radius: 16px; background: var(--glass-surface-elevated); border-left: 4px solid var(--blue-main); font-size: 14px; color: var(--text-main); }
+    .fault-btn { width: 100%; text-align: left; cursor: pointer; transition: transform 0.2s var(--ease-spring); }
+    .fault-btn:hover { transform: translateY(-2px); }
+    .fault-btn.active { border-color: var(--rose-main); box-shadow: 0 0 0 2px var(--rose-soft); }
+    details.glossary-drawer { margin-top: 12px; padding: 12px 16px; border-radius: 16px; background: var(--glass-surface-subtle); border: 1px solid var(--glass-border-subtle); }
+    details.glossary-drawer summary { cursor: pointer; font-weight: 600; font-size: 14px; }
     @media (max-width: 980px) {
-      .app-shell { flex-direction: column; padding: 14px 14px 48px; }
-      aside.floating-sidebar { position: static; width: 100%; border-radius: 20px; }
+      .app-shell { grid-template-columns: 1fr; padding: 12px; gap: 14px; }
+      .floating-sidebar { position: static; height: auto; border-radius: 20px; }
       .dock-nav { flex-direction: row; flex-wrap: wrap; }
+      .dock-btn { width: auto; flex: 1 1 140px; text-align: center; }
+      .grid-3 { grid-template-columns: 1fr; }
     }
     @media (prefers-reduced-motion: reduce) {
-      .depth-backlight-a, .depth-backlight-b { animation: none !important; }
-      * { transition: none !important; }
+      *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
     }
-</style>
+  </style>
 </head>
 <body>
   <div class="depth-plane" aria-hidden="true">
-    <div class="depth-backlight-a"></div>
-    <div class="depth-backlight-b"></div>
-    <div class="depth-watermark">FLOAT4_ALIGN_V3</div>
+    <div class="ambient-orb a"></div>
+    <div class="ambient-orb b"></div>
+    <div class="ambient-orb c"></div>
+    <div class="depth-watermark">VEC4·V3</div>
+    <svg class="frosted-grain-overlay" viewBox="0 0 200 200" preserveAspectRatio="none">
+      <filter id="grainFilter"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" stitchTiles="stitch"/></filter>
+      <rect width="200" height="200" filter="url(#grainFilter)"/>
+    </svg>
   </div>
-  <div class="frosted-grain-overlay" aria-hidden="true"></div>
 
   <div class="app-shell">
-    <aside class="floating-sidebar" aria-label="实验室导航">
-      <div class="dock-brand">CUDA 算子实验室</div>
+    <aside class="floating-sidebar" aria-label="单元导航">
+      <div class="brand-block">
+        <span class="brand-tag">SOFTMAX · V3</span>
+        <div class="brand-title">向量化加载</div>
+        <p class="brand-sub">逐行 16B 对齐 · float4 读 + 标量尾部</p>
+      </div>
       <div>
-        <div class="dock-group-title">模块视图</div>
+        <div class="nav-group-label">学习视图</div>
         <nav class="dock-nav">
-          <a class="dock-link" href="#sim-stage">交互仿真实验室</a>
-          <a class="dock-link" href="#arch-guide">参数与硬件归属</a>
-          <a class="dock-link" href="#glossary-sec">术语对照</a>
+          <button class="dock-btn active" id="nav-concept" onclick="switchView('concept')">1. 原理与参数透视</button>
+          <button class="dock-btn" id="nav-sim" onclick="switchView('sim')">2. 交互仿真实验室</button>
+          <button class="dock-btn" id="nav-eval" onclick="switchView('eval')">3. 对比与避坑指南</button>
         </nav>
       </div>
-      <div style="margin-top:auto;">
-        <div class="dock-group-title">光学主题</div>
-        <div class="recessed-well theme-pill-box" role="group" aria-label="主题切换">
-          <button class="theme-btn" id="theme-auto" onclick="setTheme('auto')">系统</button>
-          <button class="theme-btn" id="theme-light" onclick="setTheme('light')">浅色</button>
-          <button class="theme-btn" id="theme-dark" onclick="setTheme('dark')">深色</button>
+      <div class="sidebar-kpi">
+        非单调实测教学样本
+        <strong>0.019200 ms</strong>
+        <span>54 项全过 · 1/5 轮跑进 0.0063 ms</span>
+      </div>
+      <div class="sidebar-footer">
+        <div class="nav-group-label">界面主题</div>
+        <div class="recessed-well" role="group" aria-label="切换明暗主题">
+          <button class="seg-btn" id="theme-light" onclick="setTheme('light')">浅色</button>
+          <button class="seg-btn active" id="theme-auto" onclick="setTheme('auto')">自动</button>
+          <button class="seg-btn" id="theme-dark" onclick="setTheme('dark')">深色</button>
         </div>
       </div>
     </aside>
 
-    <main class="main-stage">
-      <header class="view-header-strip">
+    <main class="workspace">
+      <header class="view-header-strip acrylic-slab">
         <div>
-          <h1>V3 向量化加载（Vectorized Load）</h1>
-          <p class="subtitle">用 1 条 <code>float4</code>（128 位）加载指令代替 4 条 32 位标量加载；每行独立检查 16 字节对齐，未对齐整行退回标量。</p>
+          <h1>Softmax V3：大夹子一把夹 4 个 float，错位行自动安全退回</h1>
+          <p class="view-subtitle">开启 visit&lt;true&gt; 逐行校验 addr % 16 == 0，满足对齐走 128 位 float4 + 标量尾部，错位整行安全退回标量。</p>
+        </div>
+        <div class="recessed-well subtab-segmented-control" role="tablist">
+          <button class="seg-btn active" id="tab-concept" onclick="switchView('concept')">原理透视</button>
+          <button class="seg-btn" id="tab-sim" onclick="switchView('sim')">仿真实验室</button>
+          <button class="seg-btn" id="tab-eval" onclick="switchView('eval')">对比避坑</button>
         </div>
       </header>
 
-      <section id="sim-stage" class="engine-deck" aria-label="交互仿真实验室">
-        
-        <div class="sim-action-bar">
-          <div class="recessed-well subtab-segmented-control">
-            <button class="tactile-btn active" id="c-0" onclick="setCfg(0,7,0)">n=7, 行0 (对齐+尾部)</button>
-            <button class="tactile-btn" id="c-1" onclick="setCfg(1,7,1)">n=7, 行1 (+28B 退回)</button>
-            <button class="tactile-btn" id="c-2" onclick="setCfg(2,8,1)">n=8, 行1 (+32B 全向量)</button>
-            <button class="tactile-btn" id="c-3" onclick="setCfg(3,3,0)">n=3, 行0 (全尾部)</button>
+      <section class="view-panel active" id="view-concept">
+        <article class="article-card acrylic-slab">
+          <h2 class="section-title">12 岁大白话类比：货架 16 厘米刻度与四连大夹子</h2>
+          <p>每张单据宽 <code>4</code> 字节，大夹子（<code>float4</code>）一把夹 <code>4</code> 张共 <code>16</code> 字节。第 0 排起点在 <code>0 B</code>（<code>0 % 16 = 0</code>），前 4 张一把夹回再逐张登记 <code>f(0..3)</code>，最后 3 张不满一包改单手取。第 1 排起点偏移 <code>7 × 4 = 28 B</code>（<code>28 % 16 = 12 ≠ 0</code>），卡不到 16 字节刻度上，于是整排老老实实退回标量逐张拿！</p>
+          <div class="grid-3">
+            <div class="mini-card">
+              <span class="pill blue">仅减少加载指令</span>
+              <h3>搬运总字节一字未少</h3>
+              <p>从 4 条 32 位读指令合成 1 条 128 位读指令，但每个数仍单独过回调，HBM 扫描仍为 3 遍。</p>
+            </div>
+            <div class="mini-card">
+              <span class="pill emerald">逐行各自验对齐</span>
+              <h3>块内无 Warp 分化</h3>
+              <p>同一块 256 个线程读同一行首地址 <code>row</code>，对齐检查结果全块一致，零分支分化。</p>
+            </div>
+            <div class="mini-card">
+              <span class="pill amber">只向量化输入读</span>
+              <h3>写输出 Y 仍是标量</h3>
+              <p>源码输出回调仍是 <code>y[j] = expf(...) / d</code> 逐列写回，不要误称输出也用了 float4 存储。</p>
+            </div>
           </div>
-        </div>
-        <div class="conveyor-box">
-          <svg id="vecSvg" viewBox="0 0 880 200" width="100%" height="200" role="img" aria-label="float4 对齐与尾部图"></svg>
-        </div>
-        <div class="note-well" id="vecNote"></div>
-        
-      </section>
+        </article>
 
-      <section id="arch-guide" class="article-card">
-        
-        <h2>参数透视与硬件边界</h2>
-        <p><strong>为什么 <code>n = 7</code> 会让第 1 行退回标量？</strong>第 1 行起点偏移 <code>7 × 4 = 28 B</code>，除不尽 16，<code>reinterpret_cast&lt;size_t&gt;(row) % 16 != 0</code>，整行安全退回标量循环。</p>
-        
-      </section>
-
-      <section id="glossary-sec" class="article-card">
-        <details class="glossary">
-          <summary>术语对照（点击展开本页专业缩写）</summary>
-          <table>
-            <thead><tr><th>缩写 / 术语</th><th>英文全称</th><th>中文译名与白话解释</th></tr></thead>
+        <article class="article-card acrylic-slab">
+          <h2 class="section-title">参数三要素透视看板</h2>
+          <table class="data-table">
+            <thead>
+              <tr><th>参数</th><th>物理含义</th><th>为何选它做教学演示</th><th>真实大模型尺度映射</th></tr>
+            </thead>
             <tbody>
-        <tr><td class="num">float4</td><td>16-Byte Vector Type</td><td>四元素浮点向量：1 条 LDG.128 读取 4 个 float。</td></tr>
-        <tr><td class="num">Scalar Tail</td><td>Scalar Remainder Loop</td><td>标量尾部：行末不足 4 项的 1..3 列逐个读取。</td></tr>
-        </tbody>
+              <tr>
+                <td><code class="tabular">rows = 2, n = 7</code></td>
+                <td>双行七列非 4 倍数矩阵</td>
+                <td>行 0 偏移 <code>0 B</code> 演示向量+尾部，行 1 偏移 <code>28 B</code> 立刻演示整行错位退回</td>
+                <td>真实截断上下文与奇异词表（如 <code>n = 3073</code>）极常见</td>
+              </tr>
+              <tr>
+                <td><code class="tabular">float4（16 B / 128 bit）</code></td>
+                <td>4 个连续 FP32 打包向量</td>
+                <td>GPU 单条全局加载指令最大原生宽度，直观对比 4 条 vs 1 条指令</td>
+                <td>现代 CUDA 算子主循环几乎都按 128 位宽加载优化</td>
+              </tr>
+              <tr>
+                <td><code class="tabular">n/4 与 (n/4)*4</code></td>
+                <td>完整包数与标量尾部起点</td>
+                <td>保证向量区 <code>[0, (n/4)*4)</code> 与尾部 <code>[(n/4)*4, n)</code> 无缝衔接不重不漏</td>
+                <td><code>n = 1024</code> 时正好 256 包、尾部 0 列</td>
+              </tr>
+            </tbody>
           </table>
-        </details>
+        </article>
+      </section>
+
+      <section class="view-panel" id="view-sim">
+        <div class="engine-deck acrylic-slab">
+          <div class="sim-action-bar">
+            <div class="btn-group">
+              <div class="recessed-well" role="group" aria-label="选择矩阵尺寸">
+                <button class="seg-btn active" id="sc-n7" onclick="setScenario('n7')">2 行 × 7 列（全分支展示）</button>
+                <button class="seg-btn" id="sc-n8" onclick="setScenario('n8')">2 行 × 8 列（双行全对齐）</button>
+                <button class="seg-btn" id="sc-n3" onclick="setScenario('n3')">1 行 × 3 列（纯标量尾部）</button>
+              </div>
+            </div>
+            <div class="btn-group">
+              <button class="tactile-btn primary" id="btn-play" onclick="togglePlay()">▶ 自动推演</button>
+              <button class="tactile-btn" id="btn-step" onclick="stepForward()">+ 单步</button>
+              <button class="tactile-btn" id="btn-reset" onclick="resetSim()">↺ 重置</button>
+              <div class="recessed-well" role="group" aria-label="推演速度">
+                <button class="seg-btn" id="spd-05" onclick="setSpeed(0.5)">0.5x</button>
+                <button class="seg-btn active" id="spd-10" onclick="setSpeed(1)">1x</button>
+                <button class="seg-btn" id="spd-20" onclick="setSpeed(2)">2x</button>
+              </div>
+              <span class="step-badge" id="step-badge">步骤 0 / 5</span>
+            </div>
+          </div>
+
+          <div class="svg-stage-wrap">
+            <svg id="sim-svg" viewBox="0 0 880 370" role="img" aria-label="Softmax V3 逐行 16 字节对齐检查与 float4 拆包仿真图"></svg>
+          </div>
+          <div class="narration-box" id="narration-box">点击“单步”或点击任意内存格子，查看每行首字节偏移 % 16 校验与 float4 / 标量尾部路径切换！</div>
+        </div>
+      </section>
+
+      <section class="view-panel" id="view-eval">
+        <article class="gauge-card acrylic-slab">
+          <h2 class="section-title">科学因果拆解：为何 V3 实测反而比 V2 慢？（形状 [128, 1024]）</h2>
+          <div class="grid-3">
+            <div class="mini-card">
+              <span class="pill amber">典型非单调案例</span>
+              <h3 class="tabular">V2: 0.005072 vs V3: 0.019200 ms</h3>
+              <p>5 轮样本中 1 轮为 <code>0.006320 ms</code>，其余 4 轮落在 <code>0.019</code>～<code>0.025 ms</code> 笔记本低频档。</p>
+            </div>
+            <div class="mini-card">
+              <span class="pill blue">物理机理归因</span>
+              <h3>512 KB 极易命中二级缓存</h3>
+              <p><code>[128, 1024]</code> 总数据仅 512 KB，本就不受全局加载指令瓶颈限制，额外四路拆包逻辑叠加频点波动导致中位数更高。</p>
+            </div>
+            <div class="mini-card">
+              <span class="pill emerald">正确性与边界</span>
+              <h3 class="tabular">54 / 54 · max_err 5.801e-6</h3>
+              <p>非 4 倍数错位行全部精确通过；WSL/WDDM 动态内存越界与对齐检查未初始化通过，需诚实标注。</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="article-card acrylic-slab">
+          <h2 class="section-title">反面推演：向量化最常踩的 3 个工程坑</h2>
+          <div class="grid-3">
+            <button class="mini-card fault-btn active" id="fault-0" onclick="showFault(0)">
+              <span class="pill rose">灾难 1</span>
+              <h3>只验矩阵基址，不验每行地址</h3>
+              <p>`n = 7` 时第 1 行偏移 28 字节不对齐，强转 `float4*` 直接触发硬件异常。</p>
+            </button>
+            <button class="mini-card fault-btn" id="fault-1" onclick="showFault(1)">
+              <span class="pill amber">灾难 2</span>
+              <h3>漏写 `(n/4)*4` 标量尾部循环</h3>
+              <p>最后 1～3 列永远没人读，最大值与分母少算列，输出行尾留垃圾值。</p>
+            </button>
+            <button class="mini-card fault-btn" id="fault-2" onclick="showFault(2)">
+              <span class="pill blue">灾难 3</span>
+              <h3>向量分支末尾忘记 `return`</h3>
+              <p>做完向量+尾部又落进底部的整行标量循环，把整行重复累加第二遍！</p>
+            </button>
+          </div>
+          <div class="narration-box" id="fault-detail"></div>
+
+          <details class="glossary-drawer">
+            <summary>展开术语小词典（float4 / 16-Byte Alignment / Scalar Tail）</summary>
+            <table class="data-table">
+              <thead><tr><th>术语</th><th>英文全称</th><th>中文大白话</th></tr></thead>
+              <tbody>
+                <tr><td><code>float4</code></td><td>16-Byte 4-Float Vector Type</td><td>打包 4 个连续 FP32 的 16 字节向量结构，字段为 x, y, z, w</td></tr>
+                <tr><td><code>16B 对齐</code></td><td>16-Byte Memory Alignment</td><td>首地址字节编号能被 16 整除，硬件才允许发射 128 位单条加载</td></tr>
+                <tr><td><code>标量尾部</code></td><td>Scalar Remainder Loop</td><td>专门收尾最后不足 4 列的 1～3 个散元素的循环</td></tr>
+              </tbody>
+            </table>
+          </details>
+        </article>
       </section>
     </main>
   </div>
 
   <script>
-    function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
-    function setTheme(mode) {
-      document.documentElement.setAttribute('data-theme', mode);
-      try { localStorage.setItem('agy-tutor-theme', mode); } catch (e) {}
-      ['auto', 'light', 'dark'].forEach(function(m) {
-        var el = document.getElementById('theme-' + m);
-        if (el) el.classList.toggle('active', m === mode);
-      });
-      if (typeof render === 'function') render();
+    const FAULTS = [
+      '【灾难 1 · 只检查矩阵首地址 X % 16 == 0】cudaMalloc 分配的基址 X 确实 256 字节对齐，但第 1 行首地址是 X + n * 4 字节。n = 7 时偏移 28 字节（28 % 16 = 12），强按 float4* 读取立刻触发 Misaligned Address 硬件错误！必须逐行检查 row % 16 == 0。',
+      '【灾难 2 · 删掉标量尾部循环】n = 7 时 n / 4 = 1，向量循环只覆盖列 0..3，列 4, 5, 6 彻底消失，最大值可能漏掉真正的峰值，分母偏小，y[4..6] 根本没被写入。',
+      '【灾难 3 · 向量分支末尾漏写 return】源码 visit<true> 在跑完向量循环与标量尾部循环后必须立刻 return！如果漏掉 return，程序会继续落入下方的后备标量循环，把这一行每个数再回调第二遍，分母直接翻倍！'
+    ];
+
+    const CONFIGS = {
+      n7: { rows: 2, n: 7, desc: '2 行 × 7 列' },
+      n8: { rows: 2, n: 8, desc: '2 行 × 8 列' },
+      n3: { rows: 1, n: 3, desc: '1 行 × 3 列' }
+    };
+
+    const state = {
+      view: 'concept',
+      scenario: 'n7',
+      step: 0,
+      maxStep: 5,
+      playing: false,
+      speed: 1,
+      timer: null,
+      themeMode: 'auto',
+      customNote: ''
+    };
+
+    function getTokens() {
+      const s = getComputedStyle(document.documentElement);
+      return {
+        text: s.getPropertyValue('--text-main').trim() || '#0f172a',
+        sub: s.getPropertyValue('--text-sub').trim() || '#334155',
+        muted: s.getPropertyValue('--text-muted').trim() || '#5b687c',
+        blue: s.getPropertyValue('--blue-main').trim() || '#2563eb',
+        blueSoft: s.getPropertyValue('--blue-soft').trim() || 'rgba(37,99,235,0.13)',
+        emerald: s.getPropertyValue('--emerald-main').trim() || '#059669',
+        emeraldSoft: s.getPropertyValue('--emerald-soft').trim() || 'rgba(5,150,105,0.13)',
+        rose: s.getPropertyValue('--rose-main').trim() || '#e11d48',
+        roseSoft: s.getPropertyValue('--rose-soft').trim() || 'rgba(225,29,72,0.13)',
+        amber: s.getPropertyValue('--amber-main').trim() || '#d97706',
+        amberSoft: s.getPropertyValue('--amber-soft').trim() || 'rgba(217,119,6,0.14)',
+        border: s.getPropertyValue('--glass-border-subtle').trim() || 'rgba(15,23,42,0.12)',
+        surface: s.getPropertyValue('--glass-surface-elevated').trim() || 'rgba(255,255,255,0.82)'
+      };
     }
 
-    const state = { idx: 0, n: 7, row: 0 };
-    function setCfg(i,n,r) { state.idx=i; state.n=n; state.row=r; [0,1,2,3].forEach(function(k){document.getElementById('c-'+k).classList.toggle('active', k===i);}); render(); }
-    function render() {
-      var svg = document.getElementById('vecSvg');
-      var txt = css('--svg-text'), blue = css('--blue-main'), ok = css('--emerald-main'), amber = css('--amber-main'), warn = css('--rose-main');
-      var off = state.row*state.n*4, aligned = (off%16===0), vecCols = aligned ? Math.floor(state.n/4)*4 : 0;
-      var out = '<text x="20" y="26" fill="'+txt+'" font-size="13" font-weight="700">行 '+state.row+' 偏移 = +'+off+' B（'+off+' % 16 = '+(off%16)+' &rarr; '+(aligned?'对齐，启用 float4':'未对齐，整行退回标量')+'）</text>';
-      for (var c=0; c<state.n; c++) {
-        var x = 20 + c*102, isVec = aligned && c<vecCols, stroke = isVec ? ok : (aligned ? amber : warn);
-        out += '<rect x="'+x+'" y="52" width="90" height="66" rx="8" fill="none" stroke="'+stroke+'" stroke-width="1.8"/>';
-        out += '<text x="'+(x+45)+'" y="76" text-anchor="middle" fill="'+txt+'" font-size="12" font-family="var(--font-mono)">col '+c+'</text>';
-        out += '<text x="'+(x+45)+'" y="102" text-anchor="middle" fill="'+stroke+'" font-size="11" font-weight="600">'+(isVec?'float4['+Math.floor(c/4)+']':'标量读取')+'</text>';
+    function explainCell(r, c) {
+      const cfg = CONFIGS[state.scenario];
+      const rowByte = r * cfg.n * 4;
+      const aligned = (rowByte % 16) === 0;
+      const vecEnd = Math.floor(cfg.n / 4) * 4;
+      if (!aligned) {
+        state.customNote = '【第 ' + r + ' 行 · 列 ' + c + '（地址偏移 ' + (rowByte + c * 4) + ' B）】该行行首地址为 ' + rowByte + ' B，' + rowByte + ' % 16 = ' + (rowByte % 16) + ' ≠ 0！整行自动退回安全标量循环，由线程 ' + c + ' 单独读 row[' + c + ']。';
+      } else if (c < vecEnd) {
+        const pkg = Math.floor(c / 4);
+        const comp = ['q.x', 'q.y', 'q.z', 'q.w'][c % 4];
+        state.customNote = '【第 ' + r + ' 行 · 列 ' + c + '（float4 包 ' + pkg + ' 成员 ' + comp + '）】该行首地址 ' + rowByte + ' B 满足 16 字节对齐！由线程 ' + pkg + ' 用 1 条 128 位 float4 指令一次载入 4 列，再按成员 ' + comp + ' 回调 f(' + c + ', ' + comp + ')。';
+      } else {
+        const tid = c - vecEnd;
+        state.customNote = '【第 ' + r + ' 行 · 列 ' + c + '（标量尾部）】该列超出完整四元组边界 (n/4)*4 = ' + vecEnd + '，进入尾部循环由线程 ' + tid + ' 单独标量读取，绝不漏算也绝不越界！';
       }
-      if (aligned && vecCols>0) {
-        for (var g=0; g<vecCols/4; g++) {
-          var gx = 20 + g*4*102;
-          out += '<rect x="'+(gx-4)+'" y="44" width="'+(4*102-4)+'" height="82" rx="10" fill="none" stroke="'+blue+'" stroke-dasharray="4,3" stroke-width="1.4"/>';
-          out += '<text x="'+(gx+196)+'" y="154" text-anchor="middle" fill="'+blue+'" font-size="11" font-weight="600">Thread '+g+' 一次搬 4 列再分别回调 f(j, v)</text>';
+      document.getElementById('narration-box').textContent = state.customNote;
+    }
+
+    function getStepNote() {
+      const cfg = CONFIGS[state.scenario];
+      const vecPacks = Math.floor(cfg.n / 4);
+      const tailCols = cfg.n % 4;
+      const r1Off = cfg.n * 4;
+      const r1Aligned = (r1Off % 16) === 0;
+      const notes = [
+        '步骤 0：每个线程块拿到自己那行的行首指针 row = X + row * ' + cfg.n + '，准备先检验 reinterpret_cast<size_t>(row) % 16 == 0。',
+        '步骤 1（行 0 对齐判定）：第 0 行首偏移 0 B（0 % 16 == 0）对齐通过！共 ' + vecPacks + ' 个完整 float4 包 + ' + tailCols + ' 个标量尾列。',
+        '步骤 2（行 0 float4 加载与四联拆包）：' + (vecPacks > 0 ? ('线程 0..' + (vecPacks - 1) + ' 各发 1 条 128 位 float4 指令载入 4 列，回到寄存器后按 q.x, q.y, q.z, q.w 依次触发 4 次回调。') : '因 n = 3 小于 4（n/4 = 0），完整向量循环执行 0 次，直接进入尾部循环！'),
+        '步骤 3（行 0 标量尾部兜底 + return）：' + (tailCols > 0 ? ('线程 0..' + (tailCols - 1) + ' 接手列 ' + (vecPacks * 4) + '..' + (cfg.n - 1) + ' 标量读取，完毕立刻 return，不落入后备循环！') : '本行正好被 4 整除（尾列数为 0），直接 return 结束本行 visit！'),
+        '步骤 4（行 1 对齐判定）：' + (cfg.rows > 1 ? ('第 1 行首地址偏移 ' + r1Off + ' B，' + r1Off + ' % 16 = ' + (r1Off % 16) + (r1Aligned ? ' == 0（对齐通过！继续走 float4）' : ' ≠ 0（错位！跳过向量区，整行退回纯标量跨步循环！）')) : '当前场景仅 1 行，无第 1 行偏移演示；可切换到 2 行 × 7 列观察第 1 行 28 B 错位！'),
+        '步骤 5（三遍共用同一遍历器）：第 1 遍求 m、第 2 遍求 d、第 3 遍写 y 全部调用同一套 visit<true>，但注意第 3 遍写回 y[j] 仍是逐列标量写入。'
+      ];
+      return notes[state.step];
+    }
+
+    function renderSvg() {
+      const svg = document.getElementById('sim-svg');
+      const t = getTokens();
+      const cfg = CONFIGS[state.scenario];
+      const s = state.step;
+      const vecEnd = Math.floor(cfg.n / 4) * 4;
+      let html = '';
+
+      // Top status bar
+      html += '<rect x="16" y="14" width="848" height="44" rx="14" fill="' + t.surface + '" stroke="' + t.border + '" stroke-width="1.5"/>';
+      html += '<text x="34" y="41" fill="' + t.text + '" font-size="14" font-weight="700">当前矩阵：' + cfg.desc + '（每项 FP32 占 4 字节 · 16 字节对齐边界 = 4 列）</text>';
+      html += '<rect x="650" y="22" width="198" height="28" rx="10" fill="' + t.blueSoft + '" stroke="' + t.blue + '" stroke-width="1.2"/>';
+      html += '<text x="749" y="41" text-anchor="middle" fill="' + t.blue + '" font-size="12" font-weight="700">visit&lt;true&gt; 路径步进</text>';
+
+      for (let r = 0; r < cfg.rows; r++) {
+        const yTop = 78 + r * 126;
+        const rowByte = r * cfg.n * 4;
+        const aligned = (rowByte % 16) === 0;
+        const checked = (r === 0 && s >= 1) || (r === 1 && s >= 4);
+        const badgeColor = !checked ? t.muted : (aligned ? t.emerald : t.amber);
+        const badgeText = !checked ? '待检查 % 16' : (aligned ? ('偏移 ' + rowByte + 'B (%16=0) · 对齐通过') : ('偏移 ' + rowByte + 'B (%16=' + (rowByte % 16) + ') · 错位退回标量'));
+
+        html += '<rect x="16" y="' + yTop + '" width="848" height="112" rx="16" fill="' + t.surface + '" stroke="' + t.border + '" stroke-width="1.4"/>';
+        html += '<text x="34" y="' + (yTop + 26) + '" fill="' + t.text + '" font-size="13.5" font-weight="700">Block ' + r + ' → 第 ' + r + ' 行（点击任意列格查看线程归属）</text>';
+        html += '<rect x="554" y="' + (yTop + 9) + '" width="292" height="26" rx="9" fill="' + badgeColor + '" fill-opacity="0.14" stroke="' + badgeColor + '" stroke-width="1.2"/>';
+        html += '<text x="700" y="' + (yTop + 26) + '" text-anchor="middle" fill="' + badgeColor + '" font-size="11.5" font-weight="700">' + badgeText + '</text>';
+
+        // Draw cells
+        const cellW = 92;
+        for (let c = 0; c < cfg.n; c++) {
+          const cx = 34 + c * (cellW + 8);
+          const byteOff = rowByte + c * 4;
+          const isVec = aligned && c < vecEnd;
+          const isTail = aligned && c >= vecEnd;
+          let fill = 'transparent';
+          let stroke = t.border;
+          let tag = 'col ' + c;
+
+          if (r === 0) {
+            if (isVec && s >= 2) { fill = t.blueSoft; stroke = t.blue; tag = 'float4.' + ['x','y','z','w'][c % 4]; }
+            if (isTail && s >= 3) { fill = t.emeraldSoft; stroke = t.emerald; tag = '标量尾 t=' + (c - vecEnd); }
+          } else if (r === 1 && s >= 4) {
+            if (!aligned) { fill = t.amberSoft; stroke = t.amber; tag = '后备标量 t=' + c; }
+            else if (isVec) { fill = t.blueSoft; stroke = t.blue; tag = 'float4.' + ['x','y','z','w'][c % 4]; }
+            else { fill = t.emeraldSoft; stroke = t.emerald; tag = '标量尾 t=' + (c - vecEnd); }
+          }
+
+          html += '<g style="cursor:pointer" onclick="explainCell(' + r + ',' + c + ')">';
+          html += '<rect x="' + cx + '" y="' + (yTop + 42) + '" width="' + cellW + '" height="56" rx="10" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.6"/>';
+          html += '<text x="' + (cx + cellW / 2) + '" y="' + (yTop + 62) + '" text-anchor="middle" fill="' + t.muted + '" font-size="10.5" font-family="JetBrains Mono,monospace">+' + byteOff + 'B</text>';
+          html += '<text x="' + (cx + cellW / 2) + '" y="' + (yTop + 84) + '" text-anchor="middle" fill="' + t.text + '" font-size="11.5" font-weight="700" font-family="JetBrains Mono,monospace">' + tag + '</text>';
+          html += '</g>';
         }
       }
-      svg.innerHTML = out;
-      document.getElementById('vecNote').innerHTML = !aligned ? '整行退回标量路径，避免硬件未对齐访存错误。' : (vecCols===0 ? '全部落入标量尾部循环。' : '前 '+vecCols+' 列走 <code>float4</code>，尾部 '+(state.n-vecCols)+' 列走标量。');
-    }
-        
-    (function() {
-      setTheme(document.documentElement.getAttribute('data-theme') || 'auto');
-      if (window.matchMedia) {
-        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function() {
-          if ((document.documentElement.getAttribute('data-theme') || 'auto') === 'auto' && typeof render === 'function') render();
-        });
+
+      // Legend / Callback box
+      html += '<rect x="16" y="328" width="848" height="34" rx="12" fill="' + t.surface + '" stroke="' + t.border + '" stroke-width="1.2"/>';
+      html += '<text x="34" y="350" fill="' + t.sub + '" font-size="12">图例：蓝色 = 128-bit float4 一次加载 4 列（随后 4 次独立回调） · 绿色 = (n/4)*4 标量尾部 · 琥珀色 = 错位行安全后备标量</text>';
+
+      svg.innerHTML = html;
+      if (!state.customNote) {
+        document.getElementById('narration-box').textContent = getStepNote();
       }
+    }
+
+    function switchView(v) {
+      state.view = v;
+      ['concept', 'sim', 'eval'].forEach(function (k) {
+        document.getElementById('view-' + k).classList.toggle('active', k === v);
+        document.getElementById('nav-' + k).classList.toggle('active', k === v);
+        document.getElementById('tab-' + k).classList.toggle('active', k === v);
+      });
+      renderSvg();
+    }
+
+    function setScenario(sc) {
+      state.scenario = sc;
+      state.customNote = '';
+      ['n7', 'n8', 'n3'].forEach(function (k) {
+        document.getElementById('sc-' + k).classList.toggle('active', k === sc);
+      });
+      resetSim();
+    }
+
+    function showFault(idx) {
+      [0, 1, 2].forEach(function (i) {
+        document.getElementById('fault-' + i).classList.toggle('active', i === idx);
+      });
+      document.getElementById('fault-detail').textContent = FAULTS[idx];
+    }
+
+    function setTheme(mode) {
+      state.themeMode = mode;
+      try {
+        if (mode === 'auto') {
+          localStorage.removeItem('cuda-lab-theme');
+          document.documentElement.removeAttribute('data-theme');
+        } else {
+          localStorage.setItem('cuda-lab-theme', mode);
+          document.documentElement.setAttribute('data-theme', mode);
+        }
+      } catch (e) {}
+      ['light', 'auto', 'dark'].forEach(function (m) {
+        document.getElementById('theme-' + m).classList.toggle('active', m === mode);
+      });
+      renderSvg();
+    }
+
+    function setSpeed(spd) {
+      state.speed = spd;
+      document.getElementById('spd-05').classList.toggle('active', spd === 0.5);
+      document.getElementById('spd-10').classList.toggle('active', spd === 1);
+      document.getElementById('spd-20').classList.toggle('active', spd === 2);
+      if (state.playing) { stopTimer(); startTimer(); }
+    }
+
+    function stopTimer() { if (state.timer !== null) { clearInterval(state.timer); state.timer = null; } }
+
+    function startTimer() {
+      stopTimer();
+      state.timer = setInterval(function () {
+        if (state.step >= state.maxStep) {
+          state.playing = false;
+          stopTimer();
+          document.getElementById('btn-play').textContent = '▶ 自动推演';
+          return;
+        }
+        stepForward();
+      }, Math.max(250, Math.round(1200 / state.speed)));
+    }
+
+    function togglePlay() {
+      state.playing = !state.playing;
+      document.getElementById('btn-play').textContent = state.playing ? '⏸ 暂停' : '▶ 自动推演';
+      if (state.playing) {
+        if (state.step >= state.maxStep) state.step = 0;
+        state.customNote = '';
+        renderAll();
+        startTimer();
+      } else {
+        stopTimer();
+      }
+    }
+
+    function stepForward() {
+      state.customNote = '';
+      state.step = Math.min(state.maxStep, state.step + 1);
+      renderAll();
+    }
+
+    function resetSim() {
+      state.playing = false;
+      stopTimer();
+      document.getElementById('btn-play').textContent = '▶ 自动推演';
+      state.step = 0;
+      state.customNote = '';
+      renderAll();
+    }
+
+    function renderAll() {
+      document.getElementById('step-badge').textContent = '步骤 ' + state.step + ' / ' + state.maxStep;
+      renderSvg();
+    }
+
+    (function init() {
+      var saved = null;
+      try { saved = localStorage.getItem('cuda-lab-theme'); } catch (e) {}
+      setTheme((saved === 'light' || saved === 'dark') ? saved : 'auto');
+      var mq = window.matchMedia('(prefers-color-scheme: dark)');
+      if (mq && mq.addEventListener) {
+        mq.addEventListener('change', function () { renderSvg(); });
+      }
+      showFault(0);
+      renderAll();
     })();
   </script>
 </body>

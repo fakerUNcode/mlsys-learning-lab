@@ -1,1469 +1,531 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="light">
+<html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="V3 线程束分块（Warp Tiling）交互式教学演示：观察 8 个 Warp 与 32 个 Lane 两级座位表、64×64 输出覆盖及动态 tid 坐标换算。">
-  <title>V3 线程束分块 (Warp Tiling)：GPU 算子架构实验室</title>
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="GEMM V3 线程束分块光学亚克力交互微架构实验室：8-Warp 层次化 4×2 / 4×8 排布对比与动态 tid 坐标换算器。">
+  <title>GEMM V3 线程束分块 · 光学亚克力交互实验室</title>
   <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/regular.css">
   <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/medium.css">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('cuda-lab-theme');
+        if (saved === 'light' || saved === 'dark') document.documentElement.setAttribute('data-theme', saved);
+        else document.documentElement.removeAttribute('data-theme');
+      } catch (e) {}
+    })();
+  </script>
   <style>
-    /* Gemini Liquid Glass · Comfortable Reading System */
     :root {
-      /* Gemini Light Palette */
-      --color-paper: #f6f8fd;
-      --color-paper-2: rgba(255, 255, 255, 0.66);
-      --color-paper-3: rgba(255, 255, 255, 0.84);
-      --glass-well: rgba(255, 255, 255, 0.52);
-      --glass-header: rgba(246, 248, 253, 0.72);
-      --glass-border: rgba(255, 255, 255, 0.82);
-      --glass-sheen: rgba(255, 255, 255, 0.92);
-
-      --color-ink: #1b2232;
-      --color-ink-2: #3b4559;
-      --color-muted: #5d687e;
-      --color-rule: rgba(66, 133, 244, 0.16);
-      --color-rule-2: rgba(66, 133, 244, 0.28);
-
-      /* Gemini Brand Accents */
-      --gemini-blue: #2563eb;
-      --gemini-iris: #7c5dfa;
-      --gemini-rose: #d96570;
-      --gemini-grad: linear-gradient(135deg, #2b70f5 0%, #7c5dfa 58%, #c9628b 100%);
-      --gemini-grad-hover: linear-gradient(135deg, #1d5fe6 0%, #6d4cf2 58%, #bc527d 100%);
-
-      --color-accent: #1a66e8;
-      --color-accent-hi: #1455c8;
-      --color-accent-ink: #ffffff;
-      --color-accent-bg: rgba(37, 99, 235, 0.11);
-      --color-focus: #2563eb;
-
-      /* Semantic Visualization Signals */
-      --sig-a: #1a66e8;
-      --sig-a-bg: rgba(37, 99, 235, 0.12);
-      --sig-b: #b45309;
-      --sig-b-ink: #ffffff;
-      --sig-b-bg: rgba(217, 119, 6, 0.13);
-      --sig-c: #0d8a6a;
-      --sig-c-bg: rgba(13, 138, 106, 0.13);
-      --sig-reg: #6d4cf2;
-      --sig-reg-bg: rgba(124, 93, 250, 0.13);
-      --sig-warn: #c83e54;
-      --sig-warn-ink: #ffffff;
-      --sig-warn-bg: rgba(217, 101, 112, 0.14);
-
-      --color-code-bg: rgba(235, 241, 252, 0.72);
-      --color-backdrop: rgba(15, 23, 42, 0.42);
-      --color-disabled-bg: rgba(226, 232, 240, 0.65);
-      --color-disabled-ink: #64748b;
-      --color-disabled-rule: rgba(148, 163, 184, 0.35);
-
-      /* Comfortable Chinese + Latin Typography */
+      color-scheme: light dark;
       --font-sans: "Inter", "HarmonyOS Sans SC", "HarmonyOS_Regular", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
       --font-display: "Inter", "HarmonyOS Sans SC", "HarmonyOS_Medium", "HarmonyOS_Regular", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
       --font-mono: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
-
-      --radius-card: 20px;
-      --radius-input: 12px;
-      --radius-pill: 999px;
-      --rule-hair: 1px;
-      --glass-blur: blur(22px) saturate(180%);
-      --shadow-glass: 0 12px 36px -12px rgba(37, 99, 235, 0.14), 0 2px 10px rgba(15, 23, 42, 0.05), inset 0 1px 0 var(--glass-sheen);
-      --shadow-btn: 0 2px 8px rgba(37, 99, 235, 0.08), inset 0 1px 0 var(--glass-sheen);
-      --shadow-btn-primary: 0 6px 18px -4px rgba(66, 133, 244, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.38);
-      --tracking-display: -0.02em;
-      --dur-short: 0.18s;
-      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-
-      /* Ambient Gemini Mesh Light */
-      --bg-mesh:
-        radial-gradient(60% 45% at 12% 8%, rgba(66, 133, 244, 0.16) 0%, transparent 70%),
-        radial-gradient(50% 45% at 88% 12%, rgba(155, 114, 203, 0.15) 0%, transparent 70%),
-        radial-gradient(55% 45% at 72% 88%, rgba(217, 101, 112, 0.10) 0%, transparent 72%),
-        radial-gradient(45% 40% at 18% 82%, rgba(56, 189, 248, 0.11) 0%, transparent 70%);
-
-      scrollbar-color: var(--color-rule-2) var(--color-paper);
-      caret-color: var(--color-accent);
+      --bg-page: #e8eef5; --bg-grid-line: rgba(15,23,42,0.045); --bg-watermark: rgba(15,23,42,0.042);
+      --glass-surface: rgba(255,255,255,0.56); --glass-surface-elevated: rgba(255,255,255,0.82); --glass-surface-subtle: rgba(255,255,255,0.38);
+      --glass-slab-heavy: rgba(248,250,252,0.72); --glass-recessed: rgba(214,224,237,0.58);
+      --glass-rim-top: rgba(255,255,255,0.96); --glass-rim-left: rgba(255,255,255,0.82); --glass-rim-right: rgba(15,23,42,0.08); --glass-rim-bottom: rgba(15,23,42,0.14);
+      --glass-border-subtle: rgba(15,23,42,0.09);
+      --glass-inner-shadow: inset 1.5px 2px 2px 0 rgba(255,255,255,0.92), inset -1.5px -2px 3px 0 rgba(15,23,42,0.06), inset 0 0 28px rgba(255,255,255,0.18);
+      --recess-inner-shadow: inset 2px 4px 10px rgba(15,23,42,0.12), inset -1px -2px 4px rgba(255,255,255,0.78);
+      --shadow-liquid-card: 12px 18px 40px -14px rgba(15,23,42,0.14), 2px 6px 14px -4px rgba(15,23,42,0.07);
+      --shadow-liquid-float: 16px 24px 48px -16px rgba(15,23,42,0.18), 4px 8px 18px -6px rgba(15,23,42,0.08);
+      --orb-a: rgba(14,165,233,0.20); --orb-b: rgba(37,99,235,0.18); --orb-c: rgba(16,185,129,0.14);
+      --text-main: #0f172a; --text-sub: #334155; --text-muted: #5b687c;
+      --blue-main: #2563eb; --blue-soft: rgba(37,99,235,0.14);
+      --emerald-main: #059669; --emerald-soft: rgba(5,150,105,0.14);
+      --rose-main: #e11d48; --rose-soft: rgba(225,29,72,0.14);
+      --amber-main: #d97706; --amber-soft: rgba(217,119,6,0.15);
+      --violet-main: #7c3aed; --violet-soft: rgba(124,58,237,0.14);
+      --ease-spring: cubic-bezier(0.34,1.56,0.64,1);
     }
-
-    html[data-theme="dark"] {
-      --color-paper: #0d1017;
-      --color-paper-2: rgba(24, 28, 40, 0.62);
-      --color-paper-3: rgba(34, 40, 56, 0.78);
-      --glass-well: rgba(16, 20, 30, 0.56);
-      --glass-header: rgba(13, 16, 23, 0.72);
-      --glass-border: rgba(255, 255, 255, 0.13);
-      --glass-sheen: rgba(255, 255, 255, 0.16);
-
-      --color-ink: #eef2fa;
-      --color-ink-2: #c6d0e4;
-      --color-muted: #93a0b8;
-      --color-rule: rgba(138, 180, 248, 0.16);
-      --color-rule-2: rgba(138, 180, 248, 0.30);
-
-      --gemini-grad: linear-gradient(135deg, #4f8ef7 0%, #9b72cb 56%, #d96570 100%);
-      --gemini-grad-hover: linear-gradient(135deg, #6aa1ff 0%, #aa84d6 56%, #e37983 100%);
-
-      --color-accent: #8ab4f8;
-      --color-accent-hi: #a8c7fa;
-      --color-accent-ink: #ffffff;
-      --color-accent-bg: rgba(138, 180, 248, 0.16);
-      --color-focus: #8ab4f8;
-
-      --sig-a: #7ab3ff;
-      --sig-a-bg: rgba(122, 179, 255, 0.16);
-      --sig-b: #f6b756;
-      --sig-b-ink: #1a1408;
-      --sig-b-bg: rgba(246, 183, 86, 0.16);
-      --sig-c: #5ce0b8;
-      --sig-c-bg: rgba(92, 224, 184, 0.16);
-      --sig-reg: #b99cff;
-      --sig-reg-bg: rgba(185, 156, 255, 0.16);
-      --sig-warn: #f28492;
-      --sig-warn-ink: #1f0a0e;
-      --sig-warn-bg: rgba(242, 132, 146, 0.16);
-
-      --color-code-bg: rgba(10, 13, 20, 0.72);
-      --color-backdrop: rgba(4, 6, 12, 0.66);
-      --color-disabled-bg: rgba(30, 35, 48, 0.65);
-      --color-disabled-ink: #7d89a0;
-      --color-disabled-rule: rgba(148, 163, 184, 0.18);
-
-      --shadow-glass: 0 18px 44px -14px rgba(0, 0, 0, 0.55), inset 0 1px 0 var(--glass-sheen);
-      --shadow-btn: 0 4px 12px rgba(0, 0, 0, 0.25), inset 0 1px 0 var(--glass-sheen);
-      --shadow-btn-primary: 0 8px 24px -6px rgba(79, 142, 247, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28);
-
-      --bg-mesh:
-        radial-gradient(55% 45% at 14% 8%, rgba(66, 133, 244, 0.20) 0%, transparent 68%),
-        radial-gradient(48% 45% at 86% 12%, rgba(155, 114, 203, 0.18) 0%, transparent 68%),
-        radial-gradient(52% 45% at 75% 88%, rgba(217, 101, 112, 0.13) 0%, transparent 70%),
-        radial-gradient(45% 40% at 16% 84%, rgba(56, 189, 248, 0.12) 0%, transparent 68%);
-    }
-
-    ::selection {
-      background-color: var(--color-accent-bg);
-      color: var(--color-ink);
-    }
-
-    *, *::before, *::after {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    html, body {
-      overflow-x: clip;
-    }
-
-    body {
-      background-color: var(--color-paper);
-      background-image: var(--bg-mesh);
-      background-attachment: fixed;
-      -webkit-font-smoothing: antialiased;
-      color: var(--color-ink);
-      font-family: var(--font-sans);
-      line-height: 1.75;
-      font-size: 16px;
-      min-block-size: 100dvb;
-      transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
-    }
-
-    a:focus-visible,
-    button:focus-visible,
-    input:focus-visible,
-    [tabindex]:focus-visible {
-      outline: 2px solid var(--color-focus);
-      outline-offset: 2px;
-    }
-
-    header {
-      position: sticky;
-      inset-block-start: 0;
-      z-index: 50;
-      background-color: var(--glass-header);
-      backdrop-filter: var(--glass-blur);
-      -webkit-backdrop-filter: var(--glass-blur);
-      color: var(--color-ink);
-      border-block-end: var(--rule-hair) solid var(--color-rule);
-    }
-
-    .nav-inner {
-      max-inline-size: 1200px;
-      margin-inline: auto;
-      padding-inline: 24px;
-      block-size: 64px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-    }
-
-    .brand-cluster {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      font-weight: 500;
-      font-size: 15px;
-      min-inline-size: 0;
-    }
-
-    .brand-sep {
-      inline-size: 1px;
-      block-size: 16px;
-      background-color: var(--color-rule-2);
-    }
-
-    .tag-badge {
-      display: inline-flex;
-      align-items: center;
-      padding-inline: 8px;
-      padding-block: 4px;
-      border-radius: var(--radius-pill);
-      font-family: var(--font-sans);
-      font-size: 13px;
-      font-weight: 500;
-      line-height: 1.1;
-      border: var(--rule-hair) solid var(--color-rule-2);
-      color: var(--color-ink-2);
-      background-color: var(--color-paper-2);
-    }
-
-    .tag-live {
-      background-color: var(--color-accent-bg);
-      color: var(--color-accent);
-      border-color: var(--color-accent);
-    }
-
-    .tag-a {
-      background-color: var(--sig-a-bg);
-      color: var(--sig-a);
-      border-color: var(--sig-a);
-    }
-
-    .tag-reg {
-      background-color: var(--sig-reg-bg);
-      color: var(--sig-reg);
-      border-color: var(--sig-reg);
-    }
-
-    nav {
-      display: flex;
-      gap: 4px;
-      overflow-x: auto;
-    }
-
-    nav a {
-      color: var(--color-muted);
-      text-decoration: none;
-      font-size: 14px;
-      font-weight: 400;
-      padding-inline: 12px;
-      padding-block: 8px;
-      border-radius: var(--radius-card);
-      transition: color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out);
-      white-space: nowrap;
-    }
-
-    nav a:hover {
-      color: var(--color-ink);
-      background-color: var(--color-paper-2);
-    }
-
-    nav a:active {
-      background-color: var(--color-paper-3);
-    }
-
-    .btn-theme-toggle {
-      background-color: var(--color-paper-2);
-      border: var(--rule-hair) solid var(--color-rule-2);
-      border-radius: var(--radius-pill);
-      padding-inline: 12px;
-      padding-block: 8px;
-      font-size: 13px;
-      font-family: var(--font-sans);
-      color: var(--color-ink);
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      white-space: nowrap;
-      transition: border-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out);
-    }
-
-    .btn-theme-toggle:hover {
-      border-color: var(--color-accent);
-      color: var(--color-accent);
-    }
-
-    .btn-theme-toggle:active {
-      background-color: var(--color-paper-3);
-    }
-
-    main {
-      max-inline-size: 1200px;
-      margin-inline: auto;
-      padding-inline: 24px;
-      padding-block-end: 80px;
-    }
-
-    .hero-section {
-      margin-block-start: 40px;
-      padding-block-end: 32px;
-      border-block-end: var(--rule-hair) solid var(--color-rule);
-    }
-
-    .meta-strip {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-block-start: 20px;
-    }
-
-    section {
-      margin-block-start: 48px;
-    }
-
-    h1 {
-      font-family: var(--font-display);
-      font-size: 36px;
-      font-weight: 700;
-      background: var(--gemini-grad);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-      letter-spacing: var(--tracking-display);
-      line-height: 1.2;
-      margin-block-end: 16px;
-      text-wrap: balance;
-      overflow-wrap: break-word;
-      min-inline-size: 0;
-    }
-
-    .hero-lead {
-      font-size: 17px;
-      color: var(--color-ink-2);
-      max-inline-size: 780px;
-      line-height: 1.7;
-    }
-
-    h2 {
-      font-family: var(--font-display);
-      font-size: 22px;
-      font-weight: 700;
-      letter-spacing: var(--tracking-display);
-      line-height: 1.25;
-      margin-block-end: 16px;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      text-wrap: balance;
-      overflow-wrap: break-word;
-      min-inline-size: 0;
-    }
-
-    .sec-index {
-      font-family: var(--font-mono);
-      font-size: 13px;
-      font-variant-numeric: tabular-nums;
-      padding-inline: 8px;
-      padding-block: 4px;
-      border: var(--rule-hair) solid var(--color-rule-2);
-      border-radius: var(--radius-card);
-      background-color: var(--color-paper-2);
-    }
-
-    .sec-intro {
-      color: var(--color-ink-2);
-      margin-block-end: 16px;
-    }
-
-    . {
-      position: relative;
-      background-color: var(--color-paper-2);
-      color: var(--color-ink);
-      border: 0;
-      border-radius: var(--radius-card);
-      box-shadow: var(--shadow-card);
-      padding: 24px;
-      margin-block: 20px;
-    }
-
-    .contain-panel {
-      content-visibility: auto;
-      contain-intrinsic-size: auto 640px;
-    }
-
-    .callout {
-      border: var(--rule-hair) solid var(--sig-warn);
-      background-color: var(--sig-warn-bg);
-      color: var(--color-ink);
-      border-radius: var(--radius-input);
-      padding: 16px 20px;
-      margin-block: 16px;
-      font-size: 15px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    code {
-      font-family: var(--font-mono);
-      background-color: var(--color-code-bg);
-      padding-inline: 8px;
-      padding-block: 2px;
-      border-radius: var(--radius-card);
-      font-size: 13px;
-      color: var(--color-accent);
-      border: var(--rule-hair) solid var(--color-rule);
-    }
-
-    pre {
-      font-family: var(--font-mono);
-      background-color: var(--color-code-bg);
-      color: var(--color-ink);
-      border: var(--rule-hair) solid var(--color-rule);
-      border-radius: var(--radius-card);
-      padding: 16px;
-      overflow-x: auto;
-      font-size: 13px;
-      line-height: 1.75;
-      margin-block: 12px;
-    }
-
-    pre code {
-      background: transparent;
-      border: 0;
-      padding: 0;
-      color: var(--color-ink);
-    }
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      min-block-size: 42px;
-      background-color: var(--color-paper-2);
-      backdrop-filter: var(--glass-blur);
-      -webkit-backdrop-filter: var(--glass-blur);
-      border: 1px solid var(--glass-border);
-      border-radius: var(--radius-pill);
-      padding-inline: 18px;
-      padding-block: 8px;
-      font-size: 14.5px;
-      font-weight: 500;
-      color: var(--color-ink);
-      cursor: pointer;
-      box-shadow: var(--shadow-btn);
-      transition: transform var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out);
-      font-family: var(--font-sans);
-    }
-
-    .btn:hover:not(:disabled) {
-      border-color: var(--color-accent);
-      color: var(--color-accent);
-      background-color: var(--color-paper-3);
-      transform: translateY(-1px);
-    }
-
-    .btn:active:not(:disabled) {
-      transform: scale(0.98);
-    }
-
-    .btn-primary {
-      background-image: var(--gemini-grad);
-      background-color: var(--color-accent);
-      border: 1px solid transparent;
-      color: var(--color-accent-ink);
-      font-weight: 600;
-      box-shadow: var(--shadow-btn-primary);
-    }
-
-    .btn-primary:hover:not(:disabled) {
-      background-image: var(--gemini-grad-hover);
-      border-color: transparent;
-      color: var(--color-accent-ink);
-      transform: translateY(-1px);
-    }
-
-    .btn-primary:active:not(:disabled) {
-      transform: scale(0.98);
-    }
-
-    .warp-layout-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 20px;
-    }
-
-    @media (max-width: 800px) {
-      .warp-layout-grid {
-        grid-template-columns: 1fr;
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg-page: #05080f; --bg-grid-line: rgba(148,163,184,0.055); --bg-watermark: rgba(148,163,184,0.045);
+        --glass-surface: rgba(15,23,38,0.60); --glass-surface-elevated: rgba(24,36,58,0.80); --glass-surface-subtle: rgba(10,16,28,0.48);
+        --glass-slab-heavy: rgba(12,19,32,0.76); --glass-recessed: rgba(4,7,14,0.68);
+        --glass-rim-top: rgba(255,255,255,0.30); --glass-rim-left: rgba(255,255,255,0.19); --glass-rim-right: rgba(0,0,0,0.50); --glass-rim-bottom: rgba(0,0,0,0.76);
+        --glass-border-subtle: rgba(255,255,255,0.10);
+        --glass-inner-shadow: inset 1.5px 2px 2px 0 rgba(255,255,255,0.22), inset -1.5px -2px 3px 0 rgba(0,0,0,0.60), inset 0 0 28px rgba(59,130,246,0.09);
+        --recess-inner-shadow: inset 2px 4px 12px rgba(0,0,0,0.76), inset -1px -1px 2px rgba(255,255,255,0.08);
+        --shadow-liquid-card: 14px 20px 44px -14px rgba(0,0,0,0.62), 2px 6px 16px -4px rgba(0,0,0,0.40);
+        --shadow-liquid-float: 18px 26px 52px -16px rgba(0,0,0,0.72), 4px 8px 20px -6px rgba(0,0,0,0.48);
+        --orb-a: rgba(14,165,233,0.20); --orb-b: rgba(59,130,246,0.20); --orb-c: rgba(52,211,153,0.14);
+        --text-main: #f8fafc; --text-sub: #cbd5e1; --text-muted: #94a3b8;
+        --blue-main: #60a5fa; --blue-soft: rgba(96,165,250,0.18);
+        --emerald-main: #34d399; --emerald-soft: rgba(52,211,153,0.17);
+        --rose-main: #fb7185; --rose-soft: rgba(251,113,133,0.17);
+        --amber-main: #fbbf24; --amber-soft: rgba(251,191,36,0.17);
+        --violet-main: #a78bfa; --violet-soft: rgba(167,139,250,0.18);
       }
     }
-
-    .pane-head {
-      font-weight: 600;
-      font-size: 14px;
-      color: var(--color-ink-2);
-      margin-block-end: 8px;
+    [data-theme="dark"] {
+      --bg-page: #05080f; --bg-grid-line: rgba(148,163,184,0.055); --bg-watermark: rgba(148,163,184,0.045);
+      --glass-surface: rgba(15,23,38,0.60); --glass-surface-elevated: rgba(24,36,58,0.80); --glass-surface-subtle: rgba(10,16,28,0.48);
+      --glass-slab-heavy: rgba(12,19,32,0.76); --glass-recessed: rgba(4,7,14,0.68);
+      --glass-rim-top: rgba(255,255,255,0.30); --glass-rim-left: rgba(255,255,255,0.19); --glass-rim-right: rgba(0,0,0,0.50); --glass-rim-bottom: rgba(0,0,0,0.76);
+      --glass-border-subtle: rgba(255,255,255,0.10);
+      --glass-inner-shadow: inset 1.5px 2px 2px 0 rgba(255,255,255,0.22), inset -1.5px -2px 3px 0 rgba(0,0,0,0.60), inset 0 0 28px rgba(59,130,246,0.09);
+      --recess-inner-shadow: inset 2px 4px 12px rgba(0,0,0,0.76), inset -1px -1px 2px rgba(255,255,255,0.08);
+      --shadow-liquid-card: 14px 20px 44px -14px rgba(0,0,0,0.62), 2px 6px 16px -4px rgba(0,0,0,0.40);
+      --shadow-liquid-float: 18px 26px 52px -16px rgba(0,0,0,0.72), 4px 8px 20px -6px rgba(0,0,0,0.48);
+      --orb-a: rgba(14,165,233,0.20); --orb-b: rgba(59,130,246,0.20); --orb-c: rgba(52,211,153,0.14);
+      --text-main: #f8fafc; --text-sub: #cbd5e1; --text-muted: #94a3b8;
+      --blue-main: #60a5fa; --blue-soft: rgba(96,165,250,0.18);
+      --emerald-main: #34d399; --emerald-soft: rgba(52,211,153,0.17);
+      --rose-main: #fb7185; --rose-soft: rgba(251,113,133,0.17);
+      --amber-main: #fbbf24; --amber-soft: rgba(251,191,36,0.17);
+      --violet-main: #a78bfa; --violet-soft: rgba(167,139,250,0.18);
     }
-
-    .warp-box {
-      border: var(--rule-hair) solid var(--color-rule);
-      border-radius: var(--radius-card);
-      padding: 16px;
-      background-color: var(--glass-well);
-      color: var(--color-ink);
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; min-height: 100%; }
+    body { font-family: var(--font-sans); background: var(--bg-page); color: var(--text-main); line-height: 1.65; overflow-x: hidden; -webkit-font-smoothing: antialiased; }
+    code { font-family: var(--font-mono); font-size: 0.9em; padding: 1px 6px; border-radius: 6px; background: var(--glass-recessed); }
+    .depth-plane { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; background-image: linear-gradient(to right, var(--bg-grid-line) 1px, transparent 1px), linear-gradient(to bottom, var(--bg-grid-line) 1px, transparent 1px); background-size: 64px 64px; }
+    .depth-watermark { position: fixed; right: -2vw; bottom: -4vh; font-family: var(--font-mono); font-size: clamp(72px, 15vw, 188px); font-weight: 700; letter-spacing: -0.04em; color: var(--bg-watermark); white-space: nowrap; user-select: none; }
+    .ambient-orb { position: absolute; border-radius: 50%; filter: blur(55px); animation: orbBreath 14s ease-in-out infinite alternate; }
+    .ambient-orb.a { width: 42vw; height: 42vw; left: -10vw; top: -12vh; background: radial-gradient(circle, var(--orb-a), transparent 70%); }
+    .ambient-orb.b { width: 38vw; height: 38vw; right: -8vw; top: 18vh; background: radial-gradient(circle, var(--orb-b), transparent 70%); animation-delay: -5s; }
+    .ambient-orb.c { width: 34vw; height: 34vw; left: 28vw; bottom: -14vh; background: radial-gradient(circle, var(--orb-c), transparent 70%); animation-delay: -9s; }
+    .frosted-grain-overlay { position: fixed; inset: 0; opacity: 0.035; pointer-events: none; }
+    @keyframes orbBreath { 0% { transform: translate3d(0,0,0) scale(1); } 100% { transform: translate3d(20px,-16px,0) scale(1.07); } }
+    .app-shell { position: relative; z-index: 1; display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: 22px; max-width: 1440px; margin: 0 auto; padding: 20px; min-height: 100vh; }
+    .acrylic-slab { background: var(--glass-surface); backdrop-filter: blur(30px) saturate(180%); -webkit-backdrop-filter: blur(30px) saturate(180%); border-radius: 24px; border-top: 1.5px solid var(--glass-rim-top); border-left: 1.5px solid var(--glass-rim-left); border-right: 1.5px solid var(--glass-rim-right); border-bottom: 1.5px solid var(--glass-rim-bottom); box-shadow: var(--glass-inner-shadow), var(--shadow-liquid-card); }
+    .floating-sidebar { position: sticky; top: 20px; height: calc(100vh - 40px); display: flex; flex-direction: column; gap: 16px; padding: 20px 16px; border-radius: 28px; background: var(--glass-slab-heavy); backdrop-filter: blur(42px) saturate(190%); -webkit-backdrop-filter: blur(42px) saturate(190%); border-top: 1.5px solid var(--glass-rim-top); border-left: 1.5px solid var(--glass-rim-left); border-right: 1.5px solid var(--glass-rim-right); border-bottom: 1.5px solid var(--glass-rim-bottom); box-shadow: var(--glass-inner-shadow), var(--shadow-liquid-float); overflow-y: auto; }
+    .brand-block { padding: 4px 6px 12px; border-bottom: 1px solid var(--glass-border-subtle); }
+    .brand-tag { display: inline-block; font-family: var(--font-mono); font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--blue-soft); color: var(--blue-main); }
+    .brand-title { margin: 8px 0 2px; font-family: var(--font-display); font-size: 16px; font-weight: 700; line-height: 1.3; }
+    .brand-sub { margin: 0; font-size: 12px; color: var(--text-muted); }
+    .nav-group-label { font-size: 11px; font-weight: 600; color: var(--text-muted); padding: 0 8px; margin-bottom: 6px; }
+    .dock-nav { display: flex; flex-direction: column; gap: 6px; }
+    .dock-btn { width: 100%; text-align: left; border: 1px solid transparent; background: transparent; color: var(--text-sub); font-family: var(--font-sans); font-size: 13.5px; font-weight: 500; padding: 10px 12px; border-radius: 14px; cursor: pointer; transition: transform 0.22s var(--ease-spring), background 0.18s ease, color 0.18s ease; }
+    .dock-btn:hover { background: var(--glass-surface-subtle); color: var(--text-main); transform: translateY(-1.5px); }
+    .dock-btn.active { background: var(--glass-surface-elevated); color: var(--blue-main); font-weight: 600; border-top: 1px solid var(--glass-rim-top); border-left: 1px solid var(--glass-rim-left); border-right: 1px solid var(--glass-rim-right); border-bottom: 1px solid var(--glass-rim-bottom); box-shadow: var(--glass-inner-shadow); }
+    .sidebar-kpi { padding: 10px 12px; border-radius: 14px; background: var(--glass-recessed); box-shadow: var(--recess-inner-shadow); font-size: 12px; color: var(--text-sub); }
+    .sidebar-kpi strong { display: block; font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 14px; color: var(--text-main); }
+    .sidebar-footer { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--glass-border-subtle); display: flex; flex-direction: column; gap: 10px; }
+    .recessed-well { background: var(--glass-recessed); border-top: 1px solid var(--glass-rim-bottom); border-left: 1px solid var(--glass-rim-right); border-right: 1px solid var(--glass-rim-left); border-bottom: 1px solid var(--glass-rim-top); box-shadow: var(--recess-inner-shadow); border-radius: 14px; padding: 4px; display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+    .seg-btn { border: none; background: transparent; color: var(--text-sub); font-family: var(--font-sans); font-size: 12.5px; font-weight: 500; padding: 6px 12px; border-radius: 10px; cursor: pointer; transition: transform 0.2s var(--ease-spring), background 0.18s ease, color 0.18s ease; }
+    .seg-btn.active { background: var(--glass-surface-elevated); color: var(--text-main); font-weight: 600; box-shadow: var(--glass-inner-shadow); }
+    .seg-btn:active { transform: translateY(1.5px) scale(0.97); }
+    .workspace { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+    .view-header-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 18px 22px; }
+    .view-header-strip h1 { margin: 0; font-family: var(--font-display); font-size: clamp(20px, 2.3vw, 26px); font-weight: 700; letter-spacing: -0.02em; }
+    .view-subtitle { margin: 4px 0 0; font-size: 13.5px; color: var(--text-sub); }
+    .view-panel { display: none; flex-direction: column; gap: 18px; }
+    .view-panel.active { display: flex; }
+    .article-card, .engine-deck, .gauge-card { padding: 20px 22px; }
+    .section-title { margin: 0 0 12px; font-family: var(--font-display); font-size: 17px; font-weight: 700; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+    .mini-card { padding: 14px 16px; border-radius: 16px; background: var(--glass-surface-elevated); border: 1px solid var(--glass-border-subtle); }
+    .mini-card h3 { margin: 0 0 6px; font-size: 14.5px; font-weight: 700; color: var(--blue-main); }
+    .mini-card p { margin: 0; font-size: 13px; color: var(--text-sub); }
+    .pill { display: inline-block; font-family: var(--font-mono); font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; margin-bottom: 6px; }
+    .pill.blue { background: var(--blue-soft); color: var(--blue-main); }
+    .pill.emerald { background: var(--emerald-soft); color: var(--emerald-main); }
+    .pill.rose { background: var(--rose-soft); color: var(--rose-main); }
+    .pill.amber { background: var(--amber-soft); color: var(--amber-main); }
+    .sim-action-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .tactile-btn { font-family: var(--font-sans); font-size: 13px; font-weight: 600; padding: 8px 14px; border-radius: 12px; cursor: pointer; color: var(--text-main); background: var(--glass-surface-elevated); border-top: 1.5px solid var(--glass-rim-top); border-left: 1.5px solid var(--glass-rim-left); border-right: 1.5px solid var(--glass-rim-right); border-bottom: 1.5px solid var(--glass-rim-bottom); box-shadow: var(--glass-inner-shadow); transition: transform 0.22s var(--ease-spring), box-shadow 0.16s ease; }
+    .tactile-btn:hover { transform: translateY(-2px) scale(1.03); }
+    .tactile-btn:active { transform: translateY(1.5px) scale(0.97); box-shadow: var(--recess-inner-shadow); }
+    .tactile-btn.primary { background: var(--blue-main); color: #ffffff; border-color: transparent; }
+    .step-badge { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 12.5px; font-weight: 600; padding: 6px 12px; border-radius: 10px; background: var(--blue-soft); color: var(--blue-main); }
+    .tabular { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .kpi-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .kpi-box { padding: 10px 14px; border-radius: 16px; background: var(--glass-surface-elevated); border: 1px solid var(--glass-border-subtle); }
+    .kpi-box .label { font-size: 11.5px; color: var(--text-muted); }
+    .kpi-box .val { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 16px; font-weight: 700; margin-top: 2px; }
+    .svg-stage-wrap { padding: 14px; border-radius: 18px; background: var(--glass-recessed); box-shadow: var(--recess-inner-shadow); overflow-x: auto; }
+    .svg-stage-wrap svg { display: block; width: 100%; height: auto; }
+    .narration-box { margin-top: 14px; padding: 14px 16px; border-radius: 16px; background: var(--glass-surface-elevated); border-left: 4px solid var(--blue-main); font-size: 14px; color: var(--text-main); }
+    .slider-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 16px; background: var(--glass-recessed); box-shadow: var(--recess-inner-shadow); margin-top: 14px; }
+    .slider-row input[type="range"] { flex: 1 1 180px; accent-color: var(--blue-main); }
+    details.glossary { margin-top: 12px; padding: 12px 16px; border-radius: 16px; background: var(--glass-recessed); box-shadow: var(--recess-inner-shadow); }
+    details.glossary summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+    @media (max-width: 980px) {
+      .app-shell { grid-template-columns: 1fr; padding: 12px; gap: 14px; }
+      .floating-sidebar { position: static; height: auto; border-radius: 20px; }
+      .dock-nav { flex-direction: row; flex-wrap: wrap; }
+      .dock-btn { width: auto; flex: 1 1 140px; text-align: center; }
     }
-
-    .lane-matrix {
-      display: grid;
-      grid-template-columns: repeat(8, minmax(0, 1fr));
-      gap: 4px;
-    }
-
-    .lane-cell {
-      block-size: 32px;
-      border: var(--rule-hair) solid var(--color-rule);
-      border-radius: var(--radius-card);
-      background-color: var(--color-paper-2);
-      color: var(--color-ink-2);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-family: var(--font-mono);
-      font-size: 12px;
-      font-variant-numeric: tabular-nums;
-      cursor: pointer;
-      transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
-    }
-
-    .lane-cell:hover,
-    .lane-cell.active {
-      background-color: var(--color-accent-bg);
-      border-color: var(--color-accent);
-      color: var(--color-accent);
-      font-weight: 700;
-    }
-
-    .tile-matrix-64 {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      grid-template-rows: repeat(4, 1fr);
-      gap: 8px;
-      block-size: 272px;
-      background-color: var(--glass-well);
-      color: var(--color-ink);
-      padding: 8px;
-      border-radius: var(--radius-card);
-      border: var(--rule-hair) solid var(--color-rule);
-    }
-
-    .warp-macro-block {
-      border: var(--rule-hair) dashed var(--color-rule-2);
-      border-radius: var(--radius-card);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 4px;
-      background-color: var(--color-paper-2);
-      color: var(--color-ink);
-      font-family: var(--font-mono);
-      font-size: 13px;
-      cursor: pointer;
-      transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
-    }
-
-    .warp-macro-block:hover,
-    .warp-macro-block.active {
-      background-color: var(--color-accent-bg);
-      border-style: solid;
-      border-color: var(--color-accent);
-      color: var(--color-accent);
-      font-weight: 700;
-    }
-
-    .lane-desc {
-      margin-block-start: 12px;
-      font-family: var(--font-mono);
-      font-size: 13px;
-      color: var(--color-ink-2);
-      line-height: 1.7;
-    }
-
-    .slider-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 12px;
-    }
-
-    .slider-readout {
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-      font-weight: 600;
-      font-size: 20px;
-      color: var(--color-accent);
-    }
-
-    .v-range {
-      inline-size: 100%;
-      margin-block: 16px;
-      accent-color: var(--color-accent);
-      cursor: pointer;
-    }
-
-    .calc-result {
-      background-color: var(--glass-well);
-      color: var(--color-ink-2);
-      border: var(--rule-hair) solid var(--color-rule);
-      border-radius: var(--radius-card);
-      padding: 16px;
-      font-family: var(--font-mono);
-      font-size: 13px;
-      line-height: 1.75;
-    }
-
-    .algo-cards {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 12px;
-      margin-block: 16px;
-    }
-
-    @media (max-width: 720px) {
-      .algo-cards {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .algo-card {
-      background-color: var(--glass-well);
-      border: var(--rule-hair) solid var(--color-rule);
-      border-radius: var(--radius-input);
-      padding: 14px 16px;
-    }
-
-    .algo-card-head {
-      font-size: 14px;
-      font-weight: 600;
-      color: var(--color-accent);
-      margin-block-end: 6px;
-    }
-
-    .algo-card-body {
-      font-size: 13.5px;
-      color: var(--color-ink-2);
-      line-height: 1.65;
-    }
-
-    .preset-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-block-end: 14px;
-    }
-
-    /* V2 vs V3 视觉对比画布 */
-    .cmp-layout {
-      display: grid;
-      grid-template-columns: auto 1fr;
-      gap: 20px;
-      align-items: start;
-      margin-block-start: 14px;
-    }
-
-    @media (max-width: 820px) {
-      .cmp-layout {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .board-with-strips {
-      display: grid;
-      grid-template-columns: 26px auto;
-      grid-template-rows: 26px auto;
-      gap: 6px;
-      align-items: center;
-      justify-items: center;
-    }
-
-    .strip-b {
-      grid-column: 2;
-      grid-row: 1;
-      display: grid;
-      grid-template-columns: repeat(16, 18px);
-      gap: 2px;
-    }
-
-    .strip-a {
-      grid-column: 1;
-      grid-row: 2;
-      display: grid;
-      grid-template-rows: repeat(16, 18px);
-      gap: 2px;
-    }
-
-    .strip-pip {
-      inline-size: 18px;
-      block-size: 18px;
-      border-radius: 4px;
-      background-color: var(--color-paper);
-      border: var(--rule-hair) solid var(--color-rule);
-      transition: all var(--dur-short) var(--ease-out);
-    }
-
-    .strip-pip.hit-a {
-      background-color: var(--sig-a);
-      border-color: var(--sig-a);
-    }
-
-    .strip-pip.hit-b {
-      background-color: var(--sig-b);
-      border-color: var(--sig-b);
-    }
-
-    .grid-16x16 {
-      grid-column: 2;
-      grid-row: 2;
-      display: grid;
-      grid-template-columns: repeat(16, 18px);
-      grid-template-rows: repeat(16, 18px);
-      gap: 2px;
-      background-color: var(--glass-well);
-      padding: 6px;
-      border-radius: 12px;
-      border: var(--rule-hair) solid var(--color-rule-2);
-    }
-
-    .g16-cell {
-      inline-size: 18px;
-      block-size: 18px;
-      border-radius: 4px;
-      background-color: var(--color-paper-2);
-      border: 1px solid var(--color-rule);
-      font-family: var(--font-mono);
-      font-size: 9px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: var(--color-muted);
-      transition: all var(--dur-short) var(--ease-out);
-      user-select: none;
-    }
-
-    .g16-cell.w0-v2 {
-      background-color: var(--sig-warn-bg);
-      border-color: var(--sig-warn);
-      color: var(--sig-warn);
-      font-weight: 700;
-    }
-
-    .g16-cell.w0-v3 {
-      background-color: var(--color-accent-bg);
-      border-color: var(--color-accent);
-      color: var(--color-accent);
-      font-weight: 700;
-    }
-
-    .g16-cell.warp-area {
-      background-color: var(--sig-a-bg);
-      border-color: var(--sig-a);
-      color: var(--sig-a);
-    }
-
-    .g16-cell.walk-path {
-      background-color: var(--sig-b-bg);
-      border-color: var(--sig-b);
-      color: var(--sig-b);
-      font-weight: 700;
-    }
-
-    .g16-cell.target-seat {
-      background-color: var(--sig-reg);
-      border-color: var(--sig-reg);
-      color: #ffffff;
-      font-weight: 700;
-      transform: scale(1.12);
-      z-index: 2;
-    }
-
-    .cmp-stats {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 10px;
-      margin-block-end: 12px;
-    }
-
-    @media (max-width: 560px) {
-      .cmp-stats {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .stat-pill {
-      background-color: var(--glass-well);
-      border: var(--rule-hair) solid var(--color-rule);
-      border-radius: var(--radius-input);
-      padding: 10px 12px;
-    }
-
-    .stat-pill-label {
-      font-size: 12px;
-      color: var(--color-muted);
-    }
-
-    .stat-pill-num {
-      font-family: var(--font-mono);
-      font-size: 20px;
-      font-weight: 700;
-      margin-block-start: 4px;
-    }
-
-    .code-step-line {
-      padding: 6px 10px;
-      border-radius: 8px;
-      border: 1px solid transparent;
-      font-family: var(--font-mono);
-      font-size: 13px;
-      transition: all var(--dur-short) var(--ease-out);
-    }
-
-    .code-step-line.active-step {
-      background-color: var(--color-accent-bg);
-      border-color: var(--color-accent);
-      color: var(--color-ink);
-      font-weight: 600;
-    }
-
-    .qa-list {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .qa-btn {
-      justify-content: flex-start;
-      text-align: left;
-      border-radius: var(--radius-input);
-      padding: 12px 16px;
-      white-space: normal;
-      line-height: 1.5;
-    }
-
-    dialog.modal-sheet {
-      border: 1px solid var(--glass-border);
-      backdrop-filter: var(--glass-blur);
-      -webkit-backdrop-filter: var(--glass-blur);
-      box-shadow: var(--shadow-glass);
-      border-radius: var(--radius-card);
-      background-color: var(--color-paper-2);
-      color: var(--color-ink);
-      padding: 24px;
-      max-inline-size: 640px;
-      inline-size: 90%;
-      margin: auto;
-    }
-
-    dialog::backdrop {
-      background-color: var(--color-backdrop);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-    }
-
-    dialog .dialog-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      margin-block-end: 16px;
-      padding-block-end: 12px;
-      border-block-end: var(--rule-hair) solid var(--color-rule);
-    }
-
-    dialog .dialog-title {
-      font-size: 18px;
-      font-weight: 600;
-      color: var(--color-accent);
-    }
-
-    dialog .dialog-close {
-      background-color: transparent;
-      border: var(--rule-hair) solid var(--color-rule-2);
-      border-radius: var(--radius-card);
-      color: var(--color-ink-2);
-      font-size: 14px;
-      padding-inline: 12px;
-      padding-block: 4px;
-      cursor: pointer;
-    }
-
-    dialog .dialog-close:hover {
-      border-color: var(--color-accent);
-      color: var(--color-accent);
-    }
-
-    .dialog-content {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      color: var(--color-ink-2);
-      line-height: 1.7;
-    }
-
-    footer {
-      border-block-start: var(--rule-hair) solid var(--color-rule);
-      padding-block: 32px;
-      margin-block-start: 64px;
-      color: var(--color-muted);
-      font-size: 13px;
-    }
-
-    .footer-inner {
-      display: flex;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 12px;
-    }
-
     @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after {
-        transition-duration: 0.001ms !important;
-        animation-duration: 0.001ms !important;
-      }
+      *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
     }
   </style>
 </head>
 <body>
-
-<header>
-  <div class="nav-inner">
-    <div class="brand-cluster">
-      <span class="tag-badge tag-live">V3 线程束分块</span>
-      <span class="brand-sep" aria-hidden="true"></span>
-      <span>GPU 算子架构实验室</span>
-    </div>
-    <nav id="topNav" aria-label="章节导航">
-      <a href="#s0">映射痛点</a>
-      <a href="#s1">两级座位表</a>
-      <a href="#s2">宏观覆盖</a>
-      <a href="#s3">坐标换算器</a>
-      <a href="#s4">架构自检</a>
-    </nav>
-    <button class="btn-theme-toggle" id="themeToggle" type="button" title="切换 Gemini 浅色 / 深色液态玻璃主题">
-      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.5"/>
-        <path d="M8 2a6 6 0 0 1 0 12V2z" fill="currentColor"/>
-      </svg>
-      <span id="themeLabel">浅色</span>
-    </button>
+  <div class="depth-plane" aria-hidden="true">
+    <div class="ambient-orb a"></div><div class="ambient-orb b"></div><div class="ambient-orb c"></div>
+    <div class="depth-watermark">WARP·V3</div>
+    <svg class="frosted-grain-overlay" viewBox="0 0 200 200" preserveAspectRatio="none">
+      <filter id="grainFilter"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" stitchTiles="stitch"/></filter>
+      <rect width="200" height="200" filter="url(#grainFilter)"/>
+    </svg>
   </div>
-</header>
 
-<main>
-  <section class="hero-section">
-    <h1>V3 线程束分块：把 256 人拆成 8 支整齐的 32 人小队</h1>
-    <p class="hero-lead">
-      GPU 硬件发号施令时，不是一个一个喊人，而是<strong>每次同时喊 32 个工人一起行动（叫做一个线程束 Warp）</strong>。V2 把 256 人排成 16×16 方阵，等于把 32 人小队硬生生劈成两截；V3 按硬件习惯，把每支 32 人小队整整齐齐排成 4 行 × 8 列，合力包下一块 16×32 的地盘！
-    </p>
-    <div class="meta-strip">
-      <span class="tag-badge tag-live">每支小队 4×8 人</span>
-      <span class="tag-badge tag-a">每队管 16×32 输出</span>
-      <span class="tag-badge tag-reg">8 支小队拼出 64×64</span>
-    </div>
-  </section>
-
-  <!-- Section 0: 痛点 -->
-  <section id="s0">
-    <h2><span class="sec-index">01</span><span>一眼看懂：为什么 V2 的瘦长条比 V3 多搬 50% 的数？</span></h2>
-    <p class="sec-intro">
-      GPU 每次指挥 <strong>32 个连续编号的工人（1 支小队 Warp）</strong>同时干活。每人算 <code>4×4=16</code> 格，整队面积永远是 <code>512</code> 格。但小学几何告诉我们：<strong>面积一样时，越接近正方形，周长越短！</strong>点击按钮切换，亲眼看 Warp 0 的形状与要读的 A/B 长度变化！
-    </p>
-
-    <div class="v-panel">
-      <div class="preset-row">
-        <button class="btn" id="btnCmpV2" type="button">看 V2 排法（2 排 × 16 列，8×64 瘦长条）</button>
-        <button class="btn btn-primary" id="btnCmpV3" type="button">看 V3 排法（4 排 × 8 列，16×32 胖矩形）</button>
+  <div class="app-shell">
+    <aside class="floating-sidebar" aria-label="V3 导航">
+      <div class="brand-block">
+        <span class="brand-tag">GEMM · V3 WARP TILE</span>
+        <div class="brand-title">V3 线程束分块</div>
+        <p class="brand-sub">8-Warp 4×2 排布 · 72→48 降 33.3%</p>
       </div>
-
-      <div class="cmp-layout">
-        <div class="board-with-strips">
-          <div style="grid-column:1; grid-row:1; font-size:10px; color:var(--color-muted);">A\B</div>
-          <div class="strip-b" id="cmpStripB" title="B 货架需要读取的列数"></div>
-          <div class="strip-a" id="cmpStripA" title="A 货架需要读取的行数"></div>
-          <div class="grid-16x16" id="cmpGrid"></div>
+      <div>
+        <div class="nav-group-label">学习视图</div>
+        <nav class="dock-nav">
+          <button class="dock-btn active" id="nav-concept" onclick="switchView('concept')">1. 原理与参数透视</button>
+          <button class="dock-btn" id="nav-sim" onclick="switchView('sim')">2. 交互仿真实验室</button>
+          <button class="dock-btn" id="nav-eval" onclick="switchView('eval')">3. 对比与避坑指南</button>
+        </nav>
+      </div>
+      <div class="sidebar-kpi">
+        同资源下实测直降 23.4%
+        <strong>0.031040 ms</strong>
+        <span>WarpMap=true · REG: 56</span>
+      </div>
+      <div class="sidebar-footer">
+        <div class="nav-group-label">界面主题</div>
+        <div class="recessed-well" role="group" aria-label="切换明暗主题">
+          <button class="seg-btn" id="theme-light" onclick="setTheme('light')">浅色</button>
+          <button class="seg-btn active" id="theme-auto" onclick="setTheme('auto')">自动</button>
+          <button class="seg-btn" id="theme-dark" onclick="setTheme('dark')">深色</button>
         </div>
+      </div>
+    </aside>
 
+    <main class="workspace">
+      <header class="view-header-strip acrylic-slab">
         <div>
-          <div class="cmp-stats">
-            <div class="stat-pill">
-              <div class="stat-pill-label">需读不同 A（蓝色）</div>
-              <div class="stat-pill-num" id="cmpNeedA" style="color:var(--sig-a);">16 个</div>
+          <h1>V3 线程束分块：把 32 人小队从瘦长条改排成紧凑胖矩形</h1>
+          <p class="view-subtitle">零新增寄存器、零新增共享内存！仅把单束队形从 2×16 (8×64) 改成 4×8 (16×32)，每步共享读取数从 72 骤降至 48！</p>
+        </div>
+        <div class="recessed-well subtab-segmented-control" role="tablist">
+          <button class="seg-btn active" id="tab-concept" onclick="switchView('concept')">原理透视</button>
+          <button class="seg-btn" id="tab-sim" onclick="switchView('sim')">仿真实验室</button>
+          <button class="seg-btn" id="tab-eval" onclick="switchView('eval')">对比避坑</button>
+        </div>
+      </header>
+
+      <section class="view-panel active" id="view-concept">
+        <article class="article-card acrylic-slab">
+          <h2 class="section-title">12 岁大白话类比：操场 8 个班的方阵排座</h2>
+          <p>256 个学生进 <code>64×64</code> 操场摆阵，规则是 <strong>32 人一班（1 个 Warp）必须同拍走</strong>。V2 只发一张 16×16 总座位表，把 1 班（0–31 号）拉成横跨全场的两条细长队（高 8 米 × 宽 64 米），发旗子半周长要走 <code>8 + 64 = 72</code> 米。V3 先把操场划成 <strong>4 排 × 2 列共 8 个班级大区（每区 16×32 米）</strong>，每班内再排 <strong>4 排 × 8 列</strong>，半周长直缩成 <code>16 + 32 = 48</code> 米（省下整整 1/3）！</p>
+          <p><strong>类比边界：</strong>换座位只改变计算阶段的输出映射 <code>tr, tc</code>，不改变全局显存到共享内存的线性搬运分工；共享内存跨行冲突仍需 V5 补齐解决。</p>
+        </article>
+
+        <article class="article-card acrylic-slab">
+          <h2 class="section-title">参数三要素与三次小学除法推导</h2>
+          <div class="grid-3">
+            <div class="mini-card">
+              <span class="pill blue">warp = tid / 32, lane = tid % 32</span>
+              <h3>第 1 次：分 8 支小队</h3>
+              <p>256 线程拆成 <code>warp ∈ 0..7</code> 支 32 人小队与队内座号 <code>lane ∈ 0..31</code>。</p>
             </div>
-            <div class="stat-pill">
-              <div class="stat-pill-label">需读不同 B（琥珀）</div>
-              <div class="stat-pill-num" id="cmpNeedB" style="color:var(--sig-b);">32 个</div>
+            <div class="mini-card">
+              <span class="pill emerald">(warp/2)*16, (warp%2)*32</span>
+              <h3>第 2 次：8 队排 4×2 大区</h3>
+              <p>每队占 <code>16 行 × 32 列</code>，4 排刚好 64 行、2 列刚好 64 列，无一缝隙。</p>
             </div>
-            <div class="stat-pill">
-              <div class="stat-pill-label">每步总读数（A+B）</div>
-              <div class="stat-pill-num" id="cmpNeedSum" style="color:var(--color-accent);">48 个</div>
+            <div class="mini-card">
+              <span class="pill amber">(lane/8)*4, (lane%8)*4</span>
+              <h3>第 3 次：队内 32 人排 4×8</h3>
+              <p>满 8 人折行！重点防错：<code>lane = 8</code> 坐第 1 排第 0 座 <code>(4, 0)</code>，绝不是第 0 排第 8 列！</p>
             </div>
           </div>
-          <div class="calc-result" id="cmpExplain" style="font-family: var(--font-sans); font-size: 14px;"></div>
-        </div>
-      </div>
-    </div>
-  </section>
+        </article>
+      </section>
 
-  <!-- Section 1: 两级座位表与四步寻路动画 -->
-  <section id="s1">
-    <h2><span class="sec-index">02</span><span>彻底讲透：四步寻路动画，看懂 2、16、32、8、4 怎么来！</span></h2>
-    <p class="sec-intro">
-      先记住一条小学除法口诀：<strong>每排坐 W 个人，编号 id 就在第 <code>id / W</code> 排、第 <code>id % W</code> 列</strong>。把这句口诀连用三次，就能一步步跳到你在 <code>64×64</code> 大操场上的座位！点击“下一步”，看当前选中工人怎么从左上角 <code>(0,0)</code> 跳到终点：
-    </p>
+      <section class="view-panel" id="view-sim">
+        <div class="engine-deck acrylic-slab">
+          <div class="sim-action-bar">
+            <div class="btn-group">
+              <button class="tactile-btn primary" id="btn-play" onclick="togglePlay()">▶ 逐束演示</button>
+              <button class="tactile-btn" id="btn-step" onclick="stepForward()">+ 下一束</button>
+              <button class="tactile-btn" id="btn-reset" onclick="resetSim()">↺ 重置</button>
+            </div>
+            <div class="btn-group">
+              <div class="recessed-well" role="group" aria-label="映射模式">
+                <button class="seg-btn active" id="map-v3" onclick="setMap('v3')">V3 束映射 16×32 (48读)</button>
+                <button class="seg-btn" id="map-v2" onclick="setMap('v2')">V2 扁平排 8×64 (72读)</button>
+              </div>
+              <div class="recessed-well" role="group" aria-label="推演速度">
+                <button class="seg-btn" id="spd-05" onclick="setSpeed(0.5)">0.5x</button>
+                <button class="seg-btn active" id="spd-10" onclick="setSpeed(1)">1x</button>
+                <button class="seg-btn" id="spd-20" onclick="setSpeed(2)">2x</button>
+              </div>
+              <span class="step-badge" id="step-badge">Warp 0 / 7</span>
+            </div>
+          </div>
 
-    <div class="v-panel">
-      <div class="preset-row" style="align-items: center;">
-        <button class="btn" id="walkPrev" type="button">上一步</button>
-        <button class="btn btn-primary" id="walkNext" type="button">下一步</button>
-        <button class="btn" id="walkReset" type="button">重置第 1 步</button>
-        <span class="tag-badge tag-live" id="walkStepBadge">第 1 / 4 步</span>
-        <span style="font-size: 13px; color: var(--color-muted);">（可在下方第 04 节换任意 tid，此处自动同步！）</span>
-      </div>
+          <div class="kpi-strip">
+            <div class="kpi-box"><div class="label">当前线程编号 tid</div><div class="val" id="kpi-tid">tid = 37</div></div>
+            <div class="kpi-box"><div class="label">所属小队 / 队内座</div><div class="val" id="kpi-wl">warp=1, lane=5</div></div>
+            <div class="kpi-box"><div class="label">负责 4×4 左上角 (tr, tc)</div><div class="val" id="kpi-trtc">(0, 52)</div></div>
+            <div class="kpi-box"><div class="label">单束每步 k 共享读数</div><div class="val" id="kpi-reads">16+32 = 48 (-33%)</div></div>
+          </div>
 
-      <div class="cmp-layout">
-        <div>
-          <div style="font-size: 12px; color: var(--color-muted); margin-block-end: 6px;">64×64 大操场实时寻路图（每小格 = 1 位工人管的 4×4 输出）</div>
-          <div class="grid-16x16" id="walkGrid"></div>
-        </div>
+          <div class="svg-stage-wrap">
+            <svg id="sim-svg" viewBox="0 0 880 350" role="img" aria-label="V3 64x64 线程块 8-Warp 分块映射图"></svg>
+          </div>
+          <div class="narration-box" id="narration-box">拖动下方 tid 滑块或点快捷边界按钮，看每个线程如何精准落位到 64×64 大操场！</div>
 
-        <div style="display: flex; flex-direction: column; gap: 8px;">
-          <div class="code-step-line" id="walkCode1">1. warp = tid / 32;  lane = tid % 32;</div>
-          <div class="code-step-line" id="walkCode2">2. 小队大区起点 = (warp / 2) * 16 行,  (warp % 2) * 32 列</div>
-          <div class="code-step-line" id="walkCode3">3. 个人队内偏移 = (lane / 8) * 4 行,   (lane % 8) * 4 列</div>
-          <div class="code-step-line" id="walkCode4">4. 合并落座：tr = 大区行 + 队内行,  tc = 大队列 + 队内列</div>
-          <div class="calc-result" id="walkDesc" style="font-family: var(--font-sans); font-size: 14px; margin-block-start: 4px;"></div>
-        </div>
-      </div>
-
-      <div class="algo-cards" style="margin-block-start: 18px; margin-block-end: 0;">
-        <div class="algo-card">
-          <div class="algo-card-head">为什么除以 32？</div>
-          <div class="algo-card-body">GPU 规定 <strong>32 个人一支小队（Warp）</strong>，256 人正好分成 <code>0..7</code> 共 8 支小队。商是队号 <code>warp</code>，余数是队内座号 <code>lane (0..31)</code>。</div>
-        </div>
-        <div class="algo-card">
-          <div class="algo-card-head">为什么除以 2、又乘 16 和 32？</div>
-          <div class="algo-card-body">8 支小队在 64×64 操场上排成 <strong>4 排 × 2 列</strong>（每排 2 队 → 除以 2 算排号、模 2 算左右）。每队包 <strong>16 行 × 32 列</strong>，所以下移一排跨 <code>16</code>、右移一列跨 <code>32</code>。</div>
-        </div>
-        <div class="algo-card">
-          <div class="algo-card-head">为什么除以 8、又乘 4？</div>
-          <div class="algo-card-body">小队内 32 人排成 <strong>4 排 × 8 列</strong>（每排 8 人 → 除以 8 算排号、模 8 算列号，<code>lane=8</code> 刚好换行）。每人包 <strong>4×4</strong>，所以每跳一格乘 <code>4</code>。</div>
-        </div>
-        <div class="algo-card">
-          <div class="algo-card-head">搬运数据顺序变了吗？</div>
-          <div class="algo-card-body"><strong>没变！</strong>往公共桌搬运原料仍按 <code>tid = 0..255</code> 顺排平摊；只有搬完同步后，算输出时才按这套 <code>tr, tc</code> 座位表领地盘。</div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Section 2: 宏观覆盖交互 -->
-  <section id="s2">
-    <h2><span class="sec-index">03</span><span>全自动联动图：点大区、点座位、或拖下面滑块都会一起动！</span></h2>
-    <p class="sec-intro">点击左边 64×64 大操场里的任意一支小队（Warp 0～7），或点击右边 4×8 座位图里的任意一号（Lane 0～31），下方第 04 节的算式会同步算出这个人的 <code>tr, tc</code>！</p>
-
-    <div class="v-panel contain-panel">
-      <div class="warp-layout-grid">
-        <div>
-          <div class="pane-head">输出块 C (64×64) 与 8 支小队（4 排 × 2 列）</div>
-          <div class="tile-matrix-64" id="macroGrid"></div>
-        </div>
-
-        <div>
-          <div class="pane-head" id="warpDetailTitle">Warp 0 内部 32 人座次 (4 排 × 8 列)</div>
-          <div class="warp-box">
-            <div class="lane-matrix" id="laneGrid"></div>
-            <div id="laneInspectDesc" class="lane-desc">
-              点击任意小格（Lane），查看这位工人具体算哪几行、哪几列
+          <div class="slider-row">
+            <strong style="font-size:13px;">动态 tid 换算器 (0..255)：</strong>
+            <input type="range" id="tid-slider" min="0" max="255" value="37" oninput="setTid(this.value)">
+            <div class="recessed-well">
+              <button class="seg-btn" onclick="setTid(0)">tid=0</button>
+              <button class="seg-btn" onclick="setTid(7)">tid=7</button>
+              <button class="seg-btn" onclick="setTid(8)">tid=8(折行!)</button>
+              <button class="seg-btn" onclick="setTid(37)">tid=37</button>
+              <button class="seg-btn" onclick="setTid(255)">tid=255</button>
             </div>
           </div>
         </div>
-      </div>
-    </div>
-  </section>
+      </section>
 
-  <!-- Section 3: 坐标换算器 -->
-  <section id="s3">
-    <h2><span class="sec-index">04</span><span>点名算式追踪台：拖动 tid 或点预设，看四步怎么算出来</span></h2>
-    <div class="v-panel">
-      <div class="preset-row" aria-label="典型线程编号预设">
-        <button class="btn tid-preset" data-tid="0" type="button">tid=0（第一人）</button>
-        <button class="btn tid-preset" data-tid="8" type="button">tid=8（刚换到第1排!）</button>
-        <button class="btn tid-preset" data-tid="32" type="button">tid=32（第1小队队长）</button>
-        <button class="btn tid-preset btn-primary" data-tid="37" type="button">tid=37（示例）</button>
-        <button class="btn tid-preset" data-tid="255" type="button">tid=255（最后一人）</button>
-      </div>
-      <div class="slider-header">
-        <span>拖动选择工人编号 tid (0..255)</span>
-        <span class="slider-readout" id="tidVal">37</span>
-      </div>
-      <input class="v-range" type="range" id="tidSlider" min="0" max="255" value="37" aria-label="线程编号 tid 滑块">
+      <section class="view-panel" id="view-eval">
+        <article class="gauge-card acrylic-slab">
+          <h2 class="section-title">真实历史实测证据（单一变量完美对照）</h2>
+          <div class="grid-3">
+            <div class="mini-card">
+              <span class="pill emerald">同资源直降 23.4%</span>
+              <h3 class="tabular">0.0405 → 0.0310 ms</h3>
+              <p>V2 与 V3 寄存器均为 56、共享内存均为 9,216 B、块数均为 16；仅把 <code>WarpMap</code> 改为 <code>true</code> 即快出 23.4%！</p>
+            </div>
+            <div class="mini-card">
+              <span class="pill blue">27 项精度严丝合缝</span>
+              <h3 class="tabular">9.0944342e-06</h3>
+              <p>全 1 的 64×64×17 矩阵 4,096 格全精确等于 17，证明新映射无漏格无重格。</p>
+            </div>
+            <div class="mini-card">
+              <span class="pill amber">零开销位运算 & 边界</span>
+              <h3 class="tabular">REG: 56 · SHM: 9,216 B</h3>
+              <p>除 32、除 8、模 2 全被编译成位移指令；WSL/WDDM 动态检查边界照常保留。</p>
+            </div>
+          </div>
+        </article>
 
-      <div class="calc-result" id="calcResult"></div>
-    </div>
-  </section>
+        <article class="article-card acrylic-slab">
+          <h2 class="section-title">反面避坑推演</h2>
+          <div class="recessed-well" style="margin-bottom:12px;">
+            <button class="seg-btn active" id="bug-0" onclick="selectBug(0)">坑 1：写反 lane/8 与 lane%8</button>
+            <button class="seg-btn" id="bug-1" onclick="selectBug(1)">坑 2：误改搬运阶段下标</button>
+            <button class="seg-btn" id="bug-2" onclick="selectBug(2)">坑 3：以为已消除 Bank 冲突</button>
+          </div>
+          <div class="mini-card" id="bug-detail"></div>
 
-  <!-- Section 4: 架构自检 -->
-  <section id="s4">
-    <h2><span class="sec-index">05</span><span>小测验：检验你真的读懂了吗</span></h2>
-    <div class="v-panel">
-      <div class="qa-list">
-        <button class="btn qa-btn" id="btnQa1" type="button">
-          问答 1：为什么小队内部排成 4 行 × 8 列，而不是 8 行 × 4 列？
-        </button>
-        <button class="btn qa-btn" id="btnQa2" type="button">
-          问答 2：只是换了个排座位的方式，总搬运量没变，为什么还能更快？
-        </button>
-      </div>
-    </div>
-  </section>
+          <details class="glossary">
+            <summary>展开本单元术语速查表</summary>
+            <p style="font-size:13px;margin:8px 0 0;color:var(--text-sub);">
+              <strong>Warp（线程束）</strong>：32 个连续编号线程组成的最小硬件执行编队。<br>
+              <strong>Lane</strong>：线程在所属 32 人小队里的 0..31 座位号。<br>
+              <strong>双射映射</strong>：256 个线程与 256 个 4×4 子块一一对应，不重不漏。
+            </p>
+          </details>
+        </article>
+      </section>
+    </main>
+  </div>
 
-  <dialog class="modal-sheet" id="qaModal">
-    <div class="dialog-header">
-      <div class="dialog-title" id="qaModalTitle">深度解析</div>
-      <button class="dialog-close" id="qaModalClose" type="button" aria-label="关闭弹窗">关闭</button>
-    </div>
-    <div class="dialog-content" id="qaModalBody"></div>
-  </dialog>
-
-  <footer>
-    <div class="footer-inner">
-      <span>MLSys Learning Lab (GPU Kernel Optimization Series V3)</span>
-      <span>Gemini 液态玻璃风格</span>
-    </div>
-  </footer>
-</main>
-
-<script>
-"use strict";
-
-/* ---------- 主题管理 (Gemini Light / Dark) ---------- */
-(function initTheme() {
-  const toggleBtn = document.getElementById("themeToggle");
-  const label = document.getElementById("themeLabel");
-
-  function getPreferredTheme() {
-    const saved = localStorage.getItem("gemm-gemini-glass-theme");
-    return saved === "dark" ? "dark" : "light";
-  }
-
-  function applyTheme(theme) {
-    document.documentElement.setAttribute("data-theme", theme);
-    localStorage.setItem("gemm-gemini-glass-theme", theme);
-    if (label) label.textContent = theme === "dark" ? "深色" : "浅色";
-  }
-
-  applyTheme(getPreferredTheme());
-
-  if (toggleBtn) {
-    toggleBtn.addEventListener("click", () => {
-      const cur = document.documentElement.getAttribute("data-theme") || "light";
-      applyTheme(cur === "light" ? "dark" : "light");
-    });
-  }
-})();
-
-/* ---------- §0 V2 瘦长条 vs V3 胖矩形视觉对比 ---------- */
-(function initV2V3Compare() {
-  const grid = document.getElementById("cmpGrid");
-  const stripA = document.getElementById("cmpStripA");
-  const stripB = document.getElementById("cmpStripB");
-  const btnV2 = document.getElementById("btnCmpV2");
-  const btnV3 = document.getElementById("btnCmpV3");
-  const needA = document.getElementById("cmpNeedA");
-  const needB = document.getElementById("cmpNeedB");
-  const needSum = document.getElementById("cmpNeedSum");
-  const explain = document.getElementById("cmpExplain");
-
-  const pipsA = [], pipsB = [], cells = [];
-  for (let i = 0; i < 16; i++) {
-    const pa = document.createElement("div"); pa.className = "strip-pip"; stripA.appendChild(pa); pipsA.push(pa);
-    const pb = document.createElement("div"); pb.className = "strip-pip"; stripB.appendChild(pb); pipsB.push(pb);
-  }
-  for (let r = 0; r < 16; r++) {
-    for (let c = 0; c < 16; c++) {
-      const cell = document.createElement("div");
-      cell.className = "g16-cell";
-      grid.appendChild(cell);
-      cells.push({ el: cell, r, c });
-    }
-  }
-
-  function renderMode(mode) {
-    const isV3 = mode === "v3";
-    btnV2.classList.toggle("btn-primary", !isV3);
-    btnV3.classList.toggle("btn-primary", isV3);
-
-    cells.forEach(({ el, r, c }) => {
-      el.className = "g16-cell";
-      el.textContent = "";
-      if (!isV3) {
-        if (r < 2) {
-          el.classList.add("w0-v2");
-          el.textContent = r * 16 + c;
-        }
-      } else {
-        if (r < 4 && c < 8) {
-          el.classList.add("w0-v3");
-          el.textContent = r * 8 + c;
-        }
-      }
-    });
-
-    pipsA.forEach((p, i) => p.className = "strip-pip" + (i < (isV3 ? 4 : 2) ? " hit-a" : ""));
-    pipsB.forEach((p, i) => p.className = "strip-pip" + (i < (isV3 ? 8 : 16) ? " hit-b" : ""));
-
-    if (!isV3) {
-      needA.textContent = "8 个";
-      needB.textContent = "64 个";
-      needSum.textContent = "72 个";
-      needSum.style.color = "var(--sig-warn)";
-      explain.innerHTML = `
-        <strong style="color:var(--sig-warn);">V2 排法（2 排 × 16 列 = 8 行 × 64 列瘦长条）：</strong><br>
-        红色这 32 个格就是第 0 支小队（<code>0..31</code> 号工人）。因为他们横着拉满了整整 16 列（64 列输出），每往前算 1 步 <code>k</code>，这支小队必须从公共桌拿 <strong>8 个 A + 64 个 B = 72 个不同的数</strong>！
-      `;
-    } else {
-      needA.textContent = "16 个";
-      needB.textContent = "32 个";
-      needSum.textContent = "48 个";
-      needSum.style.color = "var(--color-accent)";
-      explain.innerHTML = `
-        <strong style="color:var(--color-accent);">V3 排法（4 排 × 8 列 = 16 行 × 32 列胖矩形）：</strong><br>
-        同样是 32 个工人、同样算 512 格输出，只把队形从 <code>2×16</code> 改成更方正的 <code>4×8</code>，每步 <code>k</code> 从公共桌拿的不同数据总数就从 72 个骤降到 <strong>16 个 A + 32 个 B = 48 个（直降 33.3%）</strong>！
-      `;
-    }
-  }
-
-  btnV2.addEventListener("click", () => renderMode("v2"));
-  btnV3.addEventListener("click", () => renderMode("v3"));
-  renderMode("v3");
-})();
-
-/* ---------- §1 & §2 & §3 全联动交互：四步寻路动画 + 64×64 大操场 + 4×8 座位图 + tid 四步算式 ---------- */
-(function initWarpAndCalculator() {
-  const macroGrid = document.getElementById("macroGrid");
-  const laneGrid = document.getElementById("laneGrid");
-  const warpDetailTitle = document.getElementById("warpDetailTitle");
-  const laneInspectDesc = document.getElementById("laneInspectDesc");
-  const slider = document.getElementById("tidSlider");
-  const tidVal = document.getElementById("tidVal");
-  const result = document.getElementById("calcResult");
-  const presetBtns = document.querySelectorAll(".tid-preset");
-
-  // 四步寻路画布 DOM
-  const walkGrid = document.getElementById("walkGrid");
-  const walkStepBadge = document.getElementById("walkStepBadge");
-  const walkDesc = document.getElementById("walkDesc");
-  const walkPrev = document.getElementById("walkPrev");
-  const walkNext = document.getElementById("walkNext");
-  const walkReset = document.getElementById("walkReset");
-  const walkCodes = [1, 2, 3, 4].map(n => document.getElementById(`walkCode${n}`));
-
-  const walkCells = [];
-  for (let r = 0; r < 16; r++) {
-    for (let c = 0; c < 16; c++) {
-      const cell = document.createElement("div");
-      cell.className = "g16-cell";
-      if (c === 8) cell.style.borderInlineStart = "2px solid var(--color-rule-2)";
-      if (r % 4 === 0 && r > 0) cell.style.borderBlockStart = "2px solid var(--color-rule-2)";
-      walkGrid.appendChild(cell);
-      walkCells.push({ el: cell, r, c });
-    }
-  }
-
-  let currentTid = 37;
-  let walkStep = 4; // 1..4，默认显示最终完整状态，用户可点上一步/重置从第 1 步走起
-
-  // 创建 8 个 Warp 领地块 (4 行 × 2 列)
-  for (let w = 0; w < 8; w++) {
-    const b = document.createElement("div");
-    b.className = "warp-macro-block";
-    b.dataset.warp = w;
-    b.tabIndex = 0;
-    const row = Math.floor(w / 2);
-    const col = w % 2;
-    b.innerHTML = `<span>Warp ${w}（第${row}排第${col}列）</span><span style="font-size:11px; color:var(--color-muted);">行 ${row*16}..${row*16+15}, 列 ${col*32}..${col*32+31}</span>`;
-    const act = () => selectTid(w * 32 + (currentTid % 32));
-    b.addEventListener("click", act);
-    b.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); act(); } });
-    macroGrid.appendChild(b);
-  }
-
-  // 创建 32 个 Lane 座位格 (4 排 × 8 列)
-  for (let lane = 0; lane < 32; lane++) {
-    const c = document.createElement("div");
-    c.className = "lane-cell";
-    c.dataset.lane = lane;
-    c.textContent = lane;
-    c.tabIndex = 0;
-    const act = () => {
-      const w = Math.floor(currentTid / 32);
-      selectTid(w * 32 + lane);
-    };
-    c.addEventListener("click", act);
-    c.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); act(); } });
-    laneGrid.appendChild(c);
-  }
-
-  function renderWalk() {
-    const warp = Math.floor(currentTid / 32);
-    const lane = currentTid % 32;
-    const warpRow = Math.floor(warp / 2);
-    const warpCol = warp % 2;
-    const laneRow = Math.floor(lane / 8);
-    const laneCol = lane % 8;
-    const tr = warpRow * 16 + laneRow * 4;
-    const tc = warpCol * 32 + laneCol * 4;
-
-    const targetCellR = warpRow * 4 + laneRow;
-    const targetCellC = warpCol * 8 + laneCol;
-
-    walkStepBadge.textContent = `第 ${walkStep} / 4 步（tid=${currentTid}）`;
-    walkCodes.forEach((el, idx) => el.classList.toggle("active-step", idx + 1 === walkStep));
-
-    walkCells.forEach(({ el, r, c }) => {
-      el.className = "g16-cell";
-      el.textContent = "";
-      const inWarp = r >= warpRow * 4 && r < (warpRow + 1) * 4 && c >= warpCol * 8 && c < (warpCol + 1) * 8;
-      if (walkStep >= 2 && inWarp) {
-        el.classList.add("warp-area");
-        const localLane = (r - warpRow * 4) * 8 + (c - warpCol * 8);
-        if (walkStep >= 3 && localLane <= lane) {
-          el.classList.add("walk-path");
-          el.textContent = localLane;
-        }
-        if (walkStep === 2 && r === warpRow * 4 && c === warpCol * 8) {
-          el.textContent = "起";
-        }
-      }
-      if (walkStep === 4 && r === targetCellR && c === targetCellC) {
-        el.className = "g16-cell target-seat";
-        el.textContent = "★";
-      }
-    });
-
-    const stepTexts = [
-      `<strong>第 1 步（分小队）：</strong>总编号 <code>tid = ${currentTid}</code>，按 32 人一队算：<code>${currentTid} ÷ 32 = ${warp} 余 ${lane}</code> → 你属于 <strong>${warp} 号小队（Warp ${warp}）</strong> 的 <strong>${lane} 号座位（Lane ${lane}）</strong>。`,
-      `<strong>第 2 步（跳到小队大区左上角）：</strong>8 支小队排成 4 排 × 2 列，<code>${warp} ÷ 2 = ${warpRow} 余 ${warpCol}</code> → 蓝色区域就是 Warp ${warp} 的大区！左上角起点在 <code>(${warpRow}×16, ${warpCol}×32) = (${warpRow*16}, ${warpCol*32})</code>。`,
-      `<strong>第 3 步（在队内数到第 ${lane} 号座位）：</strong>小队里每排坐 8 人，从 0 号顺着琥珀色格子数到 ${lane} 号：<code>${lane} ÷ 8 = ${laneRow} 排 余 ${laneCol} 列</code> → 队内偏移是 <code>(${laneRow}×4, ${laneCol}×4) = (+${laneRow*4}, +${laneCol*4})</code>。`,
-      `<strong>第 4 步（落座！）：</strong>把小队左上角和队内偏移加起来：<code>tr = ${warpRow*16} + ${laneRow*4} = ${tr}</code>，<code>tc = ${warpCol*32} + ${laneCol*4} = ${tc}</code>！紫色 ★ 格就是你负责的 <code>C[${tr}..${tr+3}][${tc}..${tc+3}]</code>（16 格）！`
+  <script>
+    const BUGS = [
+      { title: '把 lane/8 和 lane%8 写反，却不改小队乘数 16/32', body: '队内排布会从 4×8 (16行×32列) 变成 8×4 (32行×16列)，直接与相邻小队大区重叠踩写，算出一堆错误脏数！' },
+      { title: '误把 tr/tc 套用到协作搬运 sa/sb 的循环上', body: '搬运和计算必须解耦！搬运阶段必须维持线性 tid 递增访问以触发全球显存合并读取；计算阶段才按 tr/tc 去共享内存领料。' },
+      { title: '以为束映射已经顺便消灭共享内存 Bank Conflict', body: 'V3 减少的是单束请求的唯一数据个数（72→48），但同列 4 个线程读取 sa[0][k], sa[4][k], sa[8][k], sa[12][k] 依然因行宽 16 撞死在同一 Bank，要留给 V5 补齐解决。' }
     ];
-    walkDesc.innerHTML = stepTexts[walkStep - 1];
-    walkPrev.disabled = walkStep === 1;
-    walkNext.disabled = walkStep === 4;
-  }
+    const state = { view: 'concept', step: 1, maxStep: 7, playing: false, speed: 1, timer: null, themeMode: 'auto', mapMode: 'v3', tid: 37, bugIdx: 0 };
 
-  function selectTid(tid) {
-    currentTid = Math.max(0, Math.min(255, Number(tid)));
-    const warp = Math.floor(currentTid / 32);
-    const lane = currentTid % 32;
-    const warpRow = Math.floor(warp / 2);
-    const warpCol = warp % 2;
-    const laneRow = Math.floor(lane / 8);
-    const laneCol = lane % 8;
-    const tr = warpRow * 16 + laneRow * 4;
-    const tc = warpCol * 32 + laneCol * 4;
-
-    // 同步滑块与预设按钮
-    slider.value = currentTid;
-    tidVal.textContent = currentTid;
-    presetBtns.forEach(btn => btn.classList.toggle("btn-primary", +btn.dataset.tid === currentTid));
-
-    // 高亮 64×64 大操场中的对应 Warp
-    macroGrid.querySelectorAll(".warp-macro-block").forEach(el => {
-      el.classList.toggle("active", +el.dataset.warp === warp);
-    });
-
-    // 高亮 4×8 座位图中的对应 Lane
-    warpDetailTitle.textContent = `Warp ${warp} 内部 32 人座次 (4 排 × 8 列，当前选中 Lane ${lane})`;
-    laneGrid.querySelectorAll(".lane-cell").forEach(el => {
-      const l = +el.dataset.lane;
-      el.classList.toggle("active", l === lane);
-      el.title = `Lane ${l} (块内 tid: ${warp * 32 + l})`;
-    });
-
-    laneInspectDesc.innerHTML = `
-      <strong>当前选中：Warp ${warp} 的 Lane ${lane}（总编号 tid=${currentTid}）</strong><br>
-      小队内部位置：第 ${laneRow} 排（<code>${lane}/8</code>）、第 ${laneCol} 列（<code>${lane}%8</code>）<br>
-      负责输出起点：<code>tr=${tr}, tc=${tc}</code> → 覆盖 <code>C[${tr}..${tr+3}][${tc}..${tc+3}]</code>（共 16 格）
-    `;
-
-    result.innerHTML = `
-      <strong>// 第 1 步：32 人一小队，算出你在第几队、队里第几号</strong><br>
-      int warp = ${currentTid} / 32 = <strong style="color:var(--sig-a);">${warp}</strong>;  // 第 ${warp} 号小队 (0..7)<br>
-      int lane = ${currentTid} % 32 = <strong style="color:var(--sig-b);">${lane}</strong>;  // 队里第 ${lane} 号座位 (0..31)<br><br>
-      <strong>// 第 2 步：8 支小队排成 4 排 × 2 列（每队包 16 行 × 32 列），找小队左上角</strong><br>
-      int warp_row = ${warp} / 2 = <strong>${warpRow}</strong> → 往下跳 ${warpRow} × 16 = <strong>${warpRow * 16}</strong> 行<br>
-      int warp_col = ${warp} % 2 = <strong>${warpCol}</strong> → 往右跳 ${warpCol} × 32 = <strong>${warpCol * 32}</strong> 列<br><br>
-      <strong>// 第 3 步：队里 32 人排成 4 排 × 8 列（每人包 4 行 × 4 列），找个人偏移</strong><br>
-      int lane_row = ${lane} / 8 = <strong>${laneRow}</strong> → 队内往下跳 ${laneRow} × 4 = <strong>${laneRow * 4}</strong> 行<br>
-      int lane_col = ${lane} % 8 = <strong>${laneCol}</strong> → 队内往右跳 ${laneCol} × 4 = <strong>${laneCol * 4}</strong> 列<br><br>
-      <strong>// 第 4 步：小队左上角 + 个人队内偏移 = 最终输出坐标</strong><br>
-      int tr = ${warpRow * 16} + ${laneRow * 4} = <span style="color:var(--color-accent); font-weight:700;">${tr}</span>;  // 负责第 ${tr}～${tr+3} 行<br>
-      int tc = ${warpCol * 32} + ${laneCol * 4} = <span style="color:var(--color-accent); font-weight:700;">${tc}</span>;  // 负责第 ${tc}～${tc+3} 列
-    `;
-
-    renderWalk();
-  }
-
-  walkPrev.addEventListener("click", () => { if (walkStep > 1) { walkStep--; renderWalk(); } });
-  walkNext.addEventListener("click", () => { if (walkStep < 4) { walkStep++; renderWalk(); } });
-  walkReset.addEventListener("click", () => { walkStep = 1; renderWalk(); });
-  slider.addEventListener("input", () => selectTid(slider.value));
-  presetBtns.forEach(btn => btn.addEventListener("click", () => selectTid(btn.dataset.tid)));
-
-  selectTid(37);
-})();
-
-/* ---------- §4 答疑原生弹窗 ---------- */
-(function initQaModal() {
-  const modal = document.getElementById("qaModal");
-  const modalTitle = document.getElementById("qaModalTitle");
-  const modalBody = document.getElementById("qaModalBody");
-  const closeBtn = document.getElementById("qaModalClose");
-
-  const qaData = {
-    qa1: {
-      title: "问答 1：为什么 Warp 内部排成 4 行 × 8 列，而不是 8 行 × 4 列？",
-      body: `
-        <p><strong>强化列方向的连续性与合并访问：</strong></p>
-        <p>在行主序（Row-Major）矩阵中，同一行内的元素在内存中连续存放。将 8 个线程排在列方向，意味着连续 8 个线程负责相邻的列输出，读取矩阵 B 时地址跨度更小，能最大化触发共享内存广播机制。</p>
-      `
-    },
-    qa2: {
-      title: "问答 2：线程束分块有没有改变全局内存搬运量？",
-      body: `
-        <p><strong>全局显存搬运量完全不变：</strong></p>
-        <p>从 V2 到 V3，每个线程块装载的 A 和 B 依然是 64×16 与 16×64，全局搬运总量相同。</p>
-        <p>提升来自<strong>芯片内部的执行效率</strong>：消除线程束内线程割裂，让同束线程访问共享内存的地址模式更规整，减少指令发射停顿。</p>
-      `
+    function getTokens() {
+      const s = getComputedStyle(document.documentElement);
+      return {
+        text: s.getPropertyValue('--text-main').trim() || '#0f172a',
+        sub: s.getPropertyValue('--text-sub').trim() || '#334155',
+        muted: s.getPropertyValue('--text-muted').trim() || '#5b687c',
+        blue: s.getPropertyValue('--blue-main').trim() || '#2563eb',
+        blueSoft: s.getPropertyValue('--blue-soft').trim() || 'rgba(37,99,235,0.14)',
+        emerald: s.getPropertyValue('--emerald-main').trim() || '#059669',
+        emeraldSoft: s.getPropertyValue('--emerald-soft').trim() || 'rgba(5,150,105,0.14)',
+        rose: s.getPropertyValue('--rose-main').trim() || '#e11d48',
+        roseSoft: s.getPropertyValue('--rose-soft').trim() || 'rgba(225,29,72,0.14)',
+        amber: s.getPropertyValue('--amber-main').trim() || '#d97706',
+        amberSoft: s.getPropertyValue('--amber-soft').trim() || 'rgba(217,119,6,0.15)',
+        violet: s.getPropertyValue('--violet-main').trim() || '#7c3aed',
+        border: s.getPropertyValue('--glass-border-subtle').trim() || 'rgba(15,23,42,0.12)',
+        surface: s.getPropertyValue('--glass-surface-elevated').trim() || 'rgba(255,255,255,0.82)'
+      };
     }
-  };
 
-  function openModal(k) {
-    const d = qaData[k];
-    modalTitle.textContent = d.title;
-    modalBody.innerHTML = d.body;
-    modal.showModal();
-  }
+    function switchView(v) {
+      state.view = v;
+      ['concept', 'sim', 'eval'].forEach(function (k) {
+        document.getElementById('view-' + k).classList.toggle('active', k === v);
+        document.getElementById('nav-' + k).classList.toggle('active', k === v);
+        document.getElementById('tab-' + k).classList.toggle('active', k === v);
+      });
+      renderSvg();
+    }
+    function setTheme(mode) {
+      state.themeMode = mode;
+      try {
+        if (mode === 'auto') { localStorage.removeItem('cuda-lab-theme'); document.documentElement.removeAttribute('data-theme'); }
+        else { localStorage.setItem('cuda-lab-theme', mode); document.documentElement.setAttribute('data-theme', mode); }
+      } catch (e) {}
+      ['light', 'auto', 'dark'].forEach(function (m) { document.getElementById('theme-' + m).classList.toggle('active', m === mode); });
+      renderSvg();
+    }
+    function setSpeed(spd) {
+      state.speed = spd;
+      document.getElementById('spd-05').classList.toggle('active', spd === 0.5);
+      document.getElementById('spd-10').classList.toggle('active', spd === 1);
+      document.getElementById('spd-20').classList.toggle('active', spd === 2);
+      if (state.playing) { stopTimer(); startTimer(); }
+    }
+    function stopTimer() { if (state.timer !== null) { clearInterval(state.timer); state.timer = null; } }
+    function startTimer() {
+      stopTimer();
+      state.timer = setInterval(function () {
+        state.step = (state.step + 1) % 8;
+        state.tid = state.step * 32 + (state.tid % 32);
+        document.getElementById('tid-slider').value = state.tid;
+        renderAll();
+      }, Math.max(300, Math.round(1200 / state.speed)));
+    }
+    function togglePlay() {
+      state.playing = !state.playing;
+      document.getElementById('btn-play').textContent = state.playing ? '⏸ 暂停' : '▶ 逐束演示';
+      if (state.playing) startTimer(); else stopTimer();
+    }
+    function stepForward() {
+      state.step = (state.step + 1) % 8;
+      state.tid = state.step * 32 + (state.tid % 32);
+      document.getElementById('tid-slider').value = state.tid;
+      renderAll();
+    }
+    function resetSim() {
+      state.playing = false; stopTimer();
+      document.getElementById('btn-play').textContent = '▶ 逐束演示';
+      state.step = 0; state.tid = 0;
+      document.getElementById('tid-slider').value = 0;
+      renderAll();
+    }
+    function setMap(m) {
+      state.mapMode = m;
+      document.getElementById('map-v3').classList.toggle('active', m === 'v3');
+      document.getElementById('map-v2').classList.toggle('active', m === 'v2');
+      renderAll();
+    }
+    function setTid(val) {
+      state.tid = Math.max(0, Math.min(255, parseInt(val, 10) || 0));
+      state.step = Math.floor(state.tid / 32);
+      document.getElementById('tid-slider').value = state.tid;
+      renderAll();
+    }
+    function selectBug(idx) {
+      state.bugIdx = idx;
+      [0, 1, 2].forEach(function (i) { document.getElementById('bug-' + i).classList.toggle('active', i === idx); });
+      document.getElementById('bug-detail').innerHTML = '<h3>' + BUGS[idx].title + '</h3><p>' + BUGS[idx].body + '</p>';
+    }
 
-  document.getElementById("btnQa1").addEventListener("click", () => openModal("qa1"));
-  document.getElementById("btnQa2").addEventListener("click", () => openModal("qa2"));
-  closeBtn.addEventListener("click", () => modal.close());
-  modal.addEventListener("click", e => { if (e.target === modal) modal.close(); });
-})();
-</script>
+    function computePos(tid, mode) {
+      var w = Math.floor(tid / 32), l = tid % 32;
+      if (mode === 'v3') {
+        return { w: w, l: l, tr: Math.floor(w / 2) * 16 + Math.floor(l / 8) * 4, tc: (w % 2) * 32 + (l % 8) * 4 };
+      }
+      return { w: w, l: l, tr: Math.floor(tid / 16) * 4, tc: (tid % 16) * 4 };
+    }
+
+    function renderSvg() {
+      var svg = document.getElementById('sim-svg');
+      var t = getTokens();
+      var p = computePos(state.tid, state.mapMode);
+      var out = [];
+
+      // Left: 64x64 Block map (16x16 grid of 4x4 thread tiles)
+      out.push('<text x="200" y="22" text-anchor="middle" fill="' + t.text + '" font-size="13.5" font-weight="700">64×64 输出块（16×16 个 4×4 线程子块，高亮 Warp ' + p.w + '）</text>');
+      var ox = 40, oy = 36, cell = 18.5;
+      for (var id = 0; id < 256; id++) {
+        var pos = computePos(id, state.mapMode);
+        var gx = ox + (pos.tc / 4) * cell, gy = oy + (pos.tr / 4) * cell;
+        var inW = (pos.w === p.w);
+        var isMe = (id === state.tid);
+        var fill = isMe ? t.rose : (inW ? (state.mapMode === 'v3' ? t.blue : t.amber) : t.surface);
+        var op = isMe ? 1 : (inW ? 0.80 : 0.7);
+        out.push('<rect x="' + gx + '" y="' + gy + '" width="' + (cell - 1.5) + '" height="' + (cell - 1.5) + '" rx="3" fill="' + fill + '" fill-opacity="' + op + '" stroke="' + (isMe ? t.text : t.border) + '" stroke-width="' + (isMe ? 1.8 : 0.6) + '" style="cursor:pointer" onclick="setTid(' + id + ')"/>');
+      }
+      // Draw Warp 4x2 borders in V3
+      if (state.mapMode === 'v3') {
+        for (var wr = 0; wr < 4; wr++) {
+          for (var wc = 0; wc < 2; wc++) {
+            var wx = ox + wc * 8 * cell, wy = oy + wr * 4 * cell;
+            var wid = wr * 2 + wc;
+            out.push('<rect x="' + (wx - 1) + '" y="' + (wy - 1) + '" width="' + (8 * cell) + '" height="' + (4 * cell) + '" fill="none" stroke="' + (wid === p.w ? t.blue : t.muted) + '" stroke-width="' + (wid === p.w ? 2.4 : 1) + '" stroke-dasharray="' + (wid === p.w ? '' : '4 3') + '" pointer-events="none"/>');
+          }
+        }
+      }
+
+      // Right: Enlarged Warp interior + formula decode card
+      out.push('<rect x="382" y="36" width="470" height="296" rx="18" fill="' + t.surface + '" stroke="' + t.border + '" stroke-width="1.3"/>');
+      out.push('<text x="404" y="64" fill="' + t.text + '" font-size="14" font-weight="700">放大观察：Warp ' + p.w + ' 内部 32 线程队形与公式逐步拆解</text>');
+
+      if (state.mapMode === 'v3') {
+        out.push('<text x="404" y="88" fill="' + t.blue + '" font-size="12.5" font-weight="600">V3 胖矩形：4 排 × 8 列（16 行 × 32 列 → 读 16A + 32B = 48 个）</text>');
+        for (var lr = 0; lr < 4; lr++) {
+          for (var lc = 0; lc < 8; lc++) {
+            var lnum = lr * 8 + lc;
+            var lx = 404 + lc * 52, ly = 102 + lr * 34;
+            var isL = lnum === p.l;
+            out.push('<rect x="' + lx + '" y="' + ly + '" width="46" height="28" rx="7" fill="' + (isL ? t.rose : t.blueSoft) + '" stroke="' + (isL ? t.text : t.blue) + '" style="cursor:pointer" onclick="setTid(' + (p.w * 32 + lnum) + ')"/>');
+            out.push('<text x="' + (lx + 23) + '" y="' + (ly + 18) + '" text-anchor="middle" fill="' + (isL ? '#ffffff' : t.text) + '" font-size="11" font-family="monospace" font-weight="600">L' + lnum + '</text>');
+          }
+        }
+        out.push('<text x="404" y="264" fill="' + t.text + '" font-size="12.5" font-family="monospace">1) warp = ' + state.tid + '/32 = ' + p.w + '，lane = ' + state.tid + '%32 = ' + p.l + '</text>');
+        out.push('<text x="404" y="288" fill="' + t.blue + '" font-size="12.5" font-family="monospace">2) tr = (' + p.w + '/2)*16 + (' + p.l + '/8)*4 = ' + (Math.floor(p.w / 2) * 16) + ' + ' + (Math.floor(p.l / 8) * 4) + ' = ' + p.tr + '</text>');
+        out.push('<text x="404" y="312" fill="' + t.emerald + '" font-size="12.5" font-family="monospace">3) tc = (' + p.w + '%2)*32 + (' + p.l + '%8)*4 = ' + ((p.w % 2) * 32) + ' + ' + ((p.l % 8) * 4) + ' = ' + p.tc + '</text>');
+      } else {
+        out.push('<text x="404" y="88" fill="' + t.amber + '" font-size="12.5" font-weight="600">V2 瘦长条：2 排 × 16 列（8 行 × 64 列 → 读 8A + 64B = 72 个！）</text>');
+        for (var vr = 0; vr < 2; vr++) {
+          for (var vc = 0; vc < 16; vc++) {
+            var vnum = vr * 16 + vc;
+            var vx = 404 + vc * 26.5, vy = 116 + vr * 40;
+            var isVL = vnum === p.l;
+            out.push('<rect x="' + vx + '" y="' + vy + '" width="23" height="32" rx="5" fill="' + (isVL ? t.rose : t.amberSoft) + '" stroke="' + (isVL ? t.text : t.amber) + '" style="cursor:pointer" onclick="setTid(' + (p.w * 32 + vnum) + ')"/>');
+            out.push('<text x="' + (vx + 11.5) + '" y="' + (vy + 20) + '" text-anchor="middle" fill="' + (isVL ? '#ffffff' : t.text) + '" font-size="9.5" font-family="monospace">' + vnum + '</text>');
+          }
+        }
+        out.push('<text x="404" y="232" fill="' + t.rose + '" font-size="13" font-weight="700">横跨整整 64 列宽！B 货架读取压力是 V3 的 2 倍！</text>');
+        out.push('<text x="404" y="264" fill="' + t.text + '" font-size="12.5" font-family="monospace">tr = (' + state.tid + '/16)*4 = ' + p.tr + '，tc = (' + state.tid + '%16)*4 = ' + p.tc + '</text>');
+        out.push('<text x="404" y="294" fill="' + t.muted + '" font-size="12">点击左上切换回 V3 束映射，立刻对比半周长从 72 缩为 48！</text>');
+      }
+      svg.innerHTML = out.join('');
+    }
+
+    function renderAll() {
+      var p = computePos(state.tid, state.mapMode);
+      document.getElementById('step-badge').textContent = 'Warp ' + p.w + ' / 7';
+      document.getElementById('kpi-tid').textContent = 'tid = ' + state.tid;
+      document.getElementById('kpi-wl').textContent = 'warp=' + p.w + ', lane=' + p.l;
+      document.getElementById('kpi-trtc').textContent = '(' + p.tr + ', ' + p.tc + ')';
+      document.getElementById('kpi-reads').textContent = state.mapMode === 'v3' ? '16+32 = 48 (-33%)' : '8+64 = 72 (瘦长条)';
+      document.getElementById('narration-box').innerHTML =
+        '<strong>【点哪讲哪 · 线程 tid=' + state.tid + '】</strong>属于 <strong>Warp ' + p.w + ' 的 ' + p.l + ' 号队员</strong>，负责 64×64 输出块中行 <code>' + p.tr + '..' + (p.tr + 3) + '</code>、列 <code>' + p.tc + '..' + (p.tc + 3) + '</code> 共 16 个格子。' +
+        (state.mapMode === 'v3' ? '当前 V3 排法下该 32 人小队紧凑覆盖 16×32，每步 k 只需读 48 个不同共享元素！' : '当前 V2 排法下该小队拉成 8×64 瘦长条，每步 k 要读 72 个共享元素！');
+      renderSvg();
+    }
+
+    (function init() {
+      var saved = null;
+      try { saved = localStorage.getItem('cuda-lab-theme'); } catch (e) {}
+      setTheme((saved === 'light' || saved === 'dark') ? saved : 'auto');
+      var mq = window.matchMedia('(prefers-color-scheme: dark)');
+      if (mq && mq.addEventListener) { mq.addEventListener('change', function () { renderSvg(); }); }
+      selectBug(0);
+      renderAll();
+    })();
+  </script>
 </body>
 </html>

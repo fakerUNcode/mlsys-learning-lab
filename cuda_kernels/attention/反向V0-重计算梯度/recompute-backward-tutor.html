@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="反向 V0 重计算梯度交互实验室：LSE 无表概率重建与 dO→D_i→dS→dQ/dK/dV 梯度流仿真">
+  <title>反向 V0 重计算梯度 · 光学亚克力交互实验室</title>
+  <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/regular.css">
+  <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/medium.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('cuda-lab-theme');
+        if (saved === 'light' || saved === 'dark') document.documentElement.setAttribute('data-theme', saved);
+        else document.documentElement.removeAttribute('data-theme');
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --font-sans: "Inter", "HarmonyOS Sans SC", "HarmonyOS_Regular", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-display: "Inter", "HarmonyOS Sans SC", "HarmonyOS_Medium", "HarmonyOS_Regular", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+
+      --bg-page: #e8eef5;
+      --bg-grid-line: rgba(15, 23, 42, 0.045);
+      --bg-watermark: rgba(15, 23, 42, 0.042);
+
+      --glass-surface: rgba(255, 255, 255, 0.56);
+      --glass-surface-elevated: rgba(255, 255, 255, 0.80);
+      --glass-surface-subtle: rgba(255, 255, 255, 0.38);
+      --glass-slab-heavy: rgba(248, 250, 252, 0.72);
+      --glass-recessed: rgba(214, 224, 237, 0.58);
+
+      --glass-rim-top: rgba(255, 255, 255, 0.96);
+      --glass-rim-left: rgba(255, 255, 255, 0.82);
+      --glass-rim-right: rgba(15, 23, 42, 0.08);
+      --glass-rim-bottom: rgba(15, 23, 42, 0.14);
+      --glass-border-subtle: rgba(15, 23, 42, 0.08);
+
+      --glass-inner-shadow:
+        inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.92),
+        inset -1.5px -2px 3px 0 rgba(15, 23, 42, 0.06),
+        inset 0 0 28px rgba(255, 255, 255, 0.18);
+      --recess-inner-shadow:
+        inset 2px 4px 10px rgba(15, 23, 42, 0.12),
+        inset -1px -2px 4px rgba(255, 255, 255, 0.78);
+      --shadow-liquid-card:
+        12px 18px 40px -14px rgba(15, 23, 42, 0.14),
+        2px 6px 14px -4px rgba(15, 23, 42, 0.07);
+      --shadow-liquid-float:
+        16px 24px 48px -16px rgba(15, 23, 42, 0.18),
+        4px 8px 18px -6px rgba(15, 23, 42, 0.08);
+
+      --orb-a: rgba(124, 58, 237, 0.18);
+      --orb-b: rgba(225, 29, 72, 0.15);
+      --orb-c: rgba(37, 99, 235, 0.16);
+
+      --text-main: #0f172a;
+      --text-sub: #334155;
+      --text-muted: #5b687c;
+      --blue-main: #2563eb;
+      --blue-soft: rgba(37, 99, 235, 0.13);
+      --emerald-main: #059669;
+      --emerald-soft: rgba(5, 150, 105, 0.13);
+      --rose-main: #e11d48;
+      --rose-soft: rgba(225, 29, 72, 0.13);
+      --amber-main: #d97706;
+      --amber-soft: rgba(217, 119, 6, 0.14);
+      --violet-main: #7c3aed;
+      --violet-soft: rgba(124, 58, 237, 0.13);
+      --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg-page: #05080f;
+        --bg-grid-line: rgba(148, 163, 184, 0.055);
+        --bg-watermark: rgba(148, 163, 184, 0.045);
+        --glass-surface: rgba(15, 23, 38, 0.60);
+        --glass-surface-elevated: rgba(24, 36, 58, 0.78);
+        --glass-surface-subtle: rgba(10, 16, 28, 0.48);
+        --glass-slab-heavy: rgba(12, 19, 32, 0.76);
+        --glass-recessed: rgba(4, 7, 14, 0.68);
+        --glass-rim-top: rgba(255, 255, 255, 0.30);
+        --glass-rim-left: rgba(255, 255, 255, 0.19);
+        --glass-rim-right: rgba(0, 0, 0, 0.50);
+        --glass-rim-bottom: rgba(0, 0, 0, 0.76);
+        --glass-border-subtle: rgba(255, 255, 255, 0.09);
+        --glass-inner-shadow:
+          inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.22),
+          inset -1.5px -2px 3px 0 rgba(0, 0, 0, 0.60),
+          inset 0 0 28px rgba(59, 130, 246, 0.09);
+        --recess-inner-shadow:
+          inset 2px 4px 12px rgba(0, 0, 0, 0.76),
+          inset -1px -1px 2px rgba(255, 255, 255, 0.08);
+        --shadow-liquid-card:
+          14px 20px 44px -14px rgba(0, 0, 0, 0.62),
+          2px 6px 16px -4px rgba(0, 0, 0, 0.40);
+        --shadow-liquid-float:
+          18px 26px 52px -16px rgba(0, 0, 0, 0.72),
+          4px 8px 20px -6px rgba(0, 0, 0, 0.48);
+        --orb-a: rgba(167, 139, 250, 0.20);
+        --orb-b: rgba(251, 113, 133, 0.16);
+        --orb-c: rgba(96, 165, 250, 0.18);
+        --text-main: #f8fafc;
+        --text-sub: #cbd5e1;
+        --text-muted: #94a3b8;
+        --blue-main: #60a5fa;
+        --blue-soft: rgba(96, 165, 250, 0.17);
+        --emerald-main: #34d399;
+        --emerald-soft: rgba(52, 211, 153, 0.16);
+        --rose-main: #fb7185;
+        --rose-soft: rgba(251, 113, 133, 0.16);
+        --amber-main: #fbbf24;
+        --amber-soft: rgba(251, 191, 36, 0.16);
+        --violet-main: #a78bfa;
+        --violet-soft: rgba(167, 139, 250, 0.17);
+      }
+    }
+
+    [data-theme="dark"] {
+      --bg-page: #05080f;
+      --bg-grid-line: rgba(148, 163, 184, 0.055);
+      --bg-watermark: rgba(148, 163, 184, 0.045);
+      --glass-surface: rgba(15, 23, 38, 0.60);
+      --glass-surface-elevated: rgba(24, 36, 58, 0.78);
+      --glass-surface-subtle: rgba(10, 16, 28, 0.48);
+      --glass-slab-heavy: rgba(12, 19, 32, 0.76);
+      --glass-recessed: rgba(4, 7, 14, 0.68);
+      --glass-rim-top: rgba(255, 255, 255, 0.30);
+      --glass-rim-left: rgba(255, 255, 255, 0.19);
+      --glass-rim-right: rgba(0, 0, 0, 0.50);
+      --glass-rim-bottom: rgba(0, 0, 0, 0.76);
+      --glass-border-subtle: rgba(255, 255, 255, 0.09);
+      --glass-inner-shadow:
+        inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.22),
+        inset -1.5px -2px 3px 0 rgba(0, 0, 0, 0.60),
+        inset 0 0 28px rgba(59, 130, 246, 0.09);
+      --recess-inner-shadow:
+        inset 2px 4px 12px rgba(0, 0, 0, 0.76),
+        inset -1px -1px 2px rgba(255, 255, 255, 0.08);
+      --shadow-liquid-card:
+        14px 20px 44px -14px rgba(0, 0, 0, 0.62),
+        2px 6px 16px -4px rgba(0, 0, 0, 0.40);
+      --shadow-liquid-float:
+        18px 26px 52px -16px rgba(0, 0, 0, 0.72),
+        4px 8px 20px -6px rgba(0, 0, 0, 0.48);
+      --orb-a: rgba(167, 139, 250, 0.20);
+      --orb-b: rgba(251, 113, 133, 0.16);
+      --orb-c: rgba(96, 165, 250, 0.18);
+      --text-main: #f8fafc;
+      --text-sub: #cbd5e1;
+      --text-muted: #94a3b8;
+      --blue-main: #60a5fa;
+      --blue-soft: rgba(96, 165, 250, 0.17);
+      --emerald-main: #34d399;
+      --emerald-soft: rgba(52, 211, 153, 0.16);
+      --rose-main: #fb7185;
+      --rose-soft: rgba(251, 113, 133, 0.16);
+      --amber-main: #fbbf24;
+      --amber-soft: rgba(251, 191, 36, 0.16);
+      --violet-main: #a78bfa;
+      --violet-soft: rgba(167, 139, 250, 0.17);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; min-height: 100%; }
+    body { font-family: var(--font-sans); background: var(--bg-page); color: var(--text-main); line-height: 1.65; overflow-x: hidden; -webkit-font-smoothing: antialiased; }
+
+    .depth-plane {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+      background-image: linear-gradient(to right, var(--bg-grid-line) 1px, transparent 1px), linear-gradient(to bottom, var(--bg-grid-line) 1px, transparent 1px);
+      background-size: 64px 64px;
+    }
+    .depth-watermark {
+      position: fixed; right: -2vw; bottom: -4vh; font-family: var(--font-mono);
+      font-size: clamp(64px, 12vw, 168px); font-weight: 700; letter-spacing: -0.04em;
+      color: var(--bg-watermark); white-space: nowrap; user-select: none;
+    }
+    .ambient-orb { position: absolute; border-radius: 50%; filter: blur(55px); animation: orbBreath 14s ease-in-out infinite alternate; }
+    .ambient-orb.a { width: 42vw; height: 42vw; left: -10vw; top: -12vh; background: radial-gradient(circle, var(--orb-a), transparent 70%); }
+    .ambient-orb.b { width: 38vw; height: 38vw; right: -8vw; top: 18vh; background: radial-gradient(circle, var(--orb-b), transparent 70%); animation-delay: -5s; }
+    .ambient-orb.c { width: 34vw; height: 34vw; left: 28vw; bottom: -14vh; background: radial-gradient(circle, var(--orb-c), transparent 70%); animation-delay: -9s; }
+    .frosted-grain-overlay { position: fixed; inset: 0; opacity: 0.035; pointer-events: none; }
+    @keyframes orbBreath { 0% { transform: translate3d(0, 0, 0) scale(1); } 100% { transform: translate3d(20px, -16px, 0) scale(1.07); } }
+
+    .app-shell { position: relative; z-index: 1; display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: 24px; max-width: 1440px; margin: 0 auto; padding: 20px; min-height: 100vh; }
+    .acrylic-slab {
+      background: var(--glass-surface); backdrop-filter: blur(30px) saturate(180%); -webkit-backdrop-filter: blur(30px) saturate(180%);
+      border-radius: 24px; border-top: 1.5px solid var(--glass-rim-top); border-left: 1.5px solid var(--glass-rim-left);
+      border-right: 1.5px solid var(--glass-rim-right); border-bottom: 1.5px solid var(--glass-rim-bottom);
+      box-shadow: var(--glass-inner-shadow), var(--shadow-liquid-card);
+    }
+    .floating-sidebar {
+      position: sticky; top: 20px; height: calc(100vh - 40px); display: flex; flex-direction: column; gap: 16px; padding: 20px 16px;
+      border-radius: 28px; background: var(--glass-slab-heavy); backdrop-filter: blur(42px) saturate(190%); -webkit-backdrop-filter: blur(42px) saturate(190%);
+      border-top: 1.5px solid var(--glass-rim-top); border-left: 1.5px solid var(--glass-rim-left);
+      border-right: 1.5px solid var(--glass-rim-right); border-bottom: 1.5px solid var(--glass-rim-bottom);
+      box-shadow: var(--glass-inner-shadow), var(--shadow-liquid-float); overflow-y: auto;
+    }
+    .brand-block { padding: 4px 6px 12px; border-bottom: 1px solid var(--glass-border-subtle); }
+    .brand-tag { display: inline-block; font-family: var(--font-mono); font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--violet-soft); color: var(--violet-main); }
+    .brand-title { margin: 8px 0 2px; font-family: var(--font-display); font-size: 16px; font-weight: 700; line-height: 1.3; }
+    .brand-sub { margin: 0; font-size: 12px; color: var(--text-muted); }
+    .nav-group-label { font-size: 11px; font-weight: 600; color: var(--text-muted); padding: 0 8px; margin-bottom: 6px; }
+    .dock-nav { display: flex; flex-direction: column; gap: 6px; }
+    .dock-btn {
+      width: 100%; text-align: left; border: 1px solid transparent; background: transparent; color: var(--text-sub);
+      font-family: var(--font-sans); font-size: 13.5px; font-weight: 500; padding: 10px 12px; border-radius: 14px; cursor: pointer;
+      transition: transform 0.22s var(--ease-spring), background 0.18s ease, color 0.18s ease;
+    }
+    .dock-btn:hover { background: var(--glass-surface-subtle); color: var(--text-main); transform: translateY(-1.5px); }
+    .dock-btn.active {
+      background: var(--glass-surface-elevated); color: var(--violet-main); font-weight: 600;
+      border-top: 1px solid var(--glass-rim-top); border-left: 1px solid var(--glass-rim-left);
+      border-right: 1px solid var(--glass-rim-right); border-bottom: 1px solid var(--glass-rim-bottom);
+      box-shadow: var(--glass-inner-shadow);
+    }
+    .sidebar-footer { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--glass-border-subtle); display: flex; flex-direction: column; gap: 10px; }
+
+    .recessed-well {
+      background: var(--glass-recessed); border-top: 1px solid var(--glass-rim-bottom); border-left: 1px solid var(--glass-rim-right);
+      border-right: 1px solid var(--glass-rim-left); border-bottom: 1px solid var(--glass-rim-top);
+      box-shadow: var(--recess-inner-shadow); border-radius: 14px; padding: 4px; display: inline-flex; gap: 4px; align-items: center;
+    }
+    .seg-btn {
+      border: none; background: transparent; color: var(--text-sub); font-family: var(--font-sans); font-size: 12.5px; font-weight: 500;
+      padding: 6px 12px; border-radius: 10px; cursor: pointer; transition: transform 0.2s var(--ease-spring), background 0.18s ease, color 0.18s ease;
+    }
+    .seg-btn.active { background: var(--glass-surface-elevated); color: var(--text-main); font-weight: 600; box-shadow: var(--glass-inner-shadow); }
+    .seg-btn:active { transform: translateY(1.5px) scale(0.97); }
+
+    .workspace { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+    .view-header-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 18px 22px; }
+    .view-header-strip h1 { margin: 0; font-family: var(--font-display); font-size: clamp(20px, 2.4vw, 26px); font-weight: 700; letter-spacing: -0.02em; }
+    .view-subtitle { margin: 4px 0 0; font-size: 13.5px; color: var(--text-sub); }
+    .view-panel { display: none; flex-direction: column; gap: 18px; }
+    .view-panel.active { display: flex; }
+
+    .article-card, .engine-deck, .gauge-card { padding: 20px 22px; }
+    .section-title { margin: 0 0 12px; font-family: var(--font-display); font-size: 17px; font-weight: 700; }
+
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .mini-card {
+      padding: 14px 16px; border-radius: 16px; background: var(--glass-surface-elevated);
+      border-top: 1px solid var(--glass-rim-top); border-left: 1px solid var(--glass-rim-left);
+      border-right: 1px solid var(--glass-rim-right); border-bottom: 1px solid var(--glass-rim-bottom);
+      box-shadow: var(--glass-inner-shadow);
+    }
+    .mini-label { font-size: 12px; color: var(--text-muted); margin-bottom: 4px; }
+    .mini-value { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 19px; font-weight: 700; color: var(--text-main); }
+    .mini-desc { font-size: 12.5px; color: var(--text-sub); margin-top: 4px; }
+
+    .data-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    .data-table th, .data-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--glass-border-subtle); vertical-align: top; }
+    .data-table th { font-weight: 600; color: var(--text-muted); font-size: 12px; }
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+    .sim-action-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .tactile-btn {
+      font-family: var(--font-sans); font-size: 13px; font-weight: 600; padding: 8px 14px; border-radius: 12px; cursor: pointer;
+      color: var(--text-main); background: var(--glass-surface-elevated);
+      border-top: 1.5px solid var(--glass-rim-top); border-left: 1.5px solid var(--glass-rim-left);
+      border-right: 1.5px solid var(--glass-rim-right); border-bottom: 1.5px solid var(--glass-rim-bottom);
+      box-shadow: var(--glass-inner-shadow); transition: transform 0.22s var(--ease-spring), box-shadow 0.16s ease;
+    }
+    .tactile-btn:hover { transform: translateY(-2px) scale(1.02); }
+    .tactile-btn:active { transform: translateY(1.5px) scale(0.97); box-shadow: var(--recess-inner-shadow); }
+    .tactile-btn.primary { background: var(--violet-main); color: #ffffff; border-color: transparent; }
+    .step-badge {
+      font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 12.5px; font-weight: 600;
+      padding: 6px 12px; border-radius: 10px; background: var(--violet-soft); color: var(--violet-main);
+    }
+
+    .control-strip {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 12px 16px;
+      border-radius: 16px; background: var(--glass-recessed); box-shadow: var(--recess-inner-shadow); margin-bottom: 14px;
+    }
+    .slider-group { display: flex; flex-direction: column; gap: 6px; }
+    .slider-head { display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 600; }
+    .slider-group input[type="range"] { width: 100%; accent-color: var(--violet-main); cursor: pointer; }
+
+    .svg-stage-wrap { padding: 14px; border-radius: 18px; background: var(--glass-recessed); box-shadow: var(--recess-inner-shadow); overflow-x: auto; }
+    .svg-stage-wrap svg { display: block; width: 100%; height: auto; }
+    .narration-box {
+      margin-top: 14px; padding: 14px 16px; border-radius: 16px; background: var(--glass-surface-elevated);
+      border-left: 4px solid var(--violet-main); font-size: 14px; color: var(--text-main);
+    }
+    .fault-card {
+      padding: 14px 16px; border-radius: 16px; background: var(--glass-surface-elevated);
+      border-left: 4px solid var(--rose-main); cursor: pointer; transition: transform 0.2s var(--ease-spring);
+    }
+    .fault-card:hover { transform: translateY(-2px); }
+    .fault-card.selected { border-left-color: var(--amber-main); background: var(--amber-soft); }
+    details.glossary-drawer { padding: 14px 18px; border-radius: 16px; background: var(--glass-surface-elevated); border: 1px solid var(--glass-border-subtle); }
+    details.glossary-drawer summary { cursor: pointer; font-weight: 600; }
+
+    @media (max-width: 980px) {
+      .app-shell { grid-template-columns: 1fr; padding: 12px; gap: 14px; }
+      .floating-sidebar { position: static; height: auto; border-radius: 20px; }
+      .dock-nav { flex-direction: row; flex-wrap: wrap; }
+      .dock-btn { width: auto; flex: 1 1 140px; text-align: center; }
+      .grid-3, .grid-4, .control-strip { grid-template-columns: 1fr; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="depth-plane" aria-hidden="true">
+    <div class="ambient-orb a"></div>
+    <div class="ambient-orb b"></div>
+    <div class="ambient-orb c"></div>
+    <div class="depth-watermark">BWD·LSE</div>
+    <svg class="frosted-grain-overlay" viewBox="0 0 200 200" preserveAspectRatio="none">
+      <filter id="grainFilter"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" stitchTiles="stitch"/></filter>
+      <rect width="200" height="200" filter="url(#grainFilter)"/>
+    </svg>
+  </div>
+
+  <div class="app-shell">
+    <aside class="floating-sidebar" aria-label="单元导航">
+      <div class="brand-block">
+        <span class="brand-tag">BACKWARD · V0</span>
+        <div class="brand-title">反向 V0 重计算实验室</div>
+        <p class="brand-sub">LSE 重建概率与 dQ/dK/dV 梯度流</p>
+      </div>
+      <div>
+        <div class="nav-group-label">学习视图</div>
+        <nav class="dock-nav">
+          <button class="dock-btn active" id="nav-concept" onclick="switchView('concept')">1. 原理与参数透视</button>
+          <button class="dock-btn" id="nav-sim" onclick="switchView('sim')">2. 交互仿真实验室</button>
+          <button class="dock-btn" id="nav-eval" onclick="switchView('eval')">3. 对比与避坑指南</button>
+        </nav>
+      </div>
+      <div class="sidebar-footer">
+        <div class="nav-group-label">界面主题</div>
+        <div class="recessed-well" role="group" aria-label="切换明暗主题">
+          <button class="seg-btn" id="theme-light" onclick="setTheme('light')">浅色</button>
+          <button class="seg-btn active" id="theme-auto" onclick="setTheme('auto')">自动</button>
+          <button class="seg-btn" id="theme-dark" onclick="setTheme('dark')">深色</button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="workspace">
+      <header class="view-header-strip acrylic-slab">
+        <div>
+          <h1>反向 V0 重计算梯度：不存概率表也能反推 dQ / dK / dV</h1>
+          <p class="view-subtitle">用前向保存的 O 与 LSE 现场折现出概率 P = exp(S − LSE)，再经 delta = go · O 拆解 Softmax 行内联动。</p>
+        </div>
+        <div class="recessed-well subtab-segmented-control" role="tablist">
+          <button class="seg-btn active" id="tab-concept" onclick="switchView('concept')">原理透视</button>
+          <button class="seg-btn" id="tab-sim" onclick="switchView('sim')">仿真实验室</button>
+          <button class="seg-btn" id="tab-eval" onclick="switchView('eval')">对比避坑</button>
+        </div>
+      </header>
+
+      <!-- View 1 -->
+      <section class="view-panel active" id="view-concept">
+        <article class="article-card acrylic-slab">
+          <h2 class="section-title">不留小票、凭“汇率底账 LSE”现算占比的类比</h2>
+          <p>前向为了省显存刚扔掉整张 <code>P[S, T]</code> 概率表，反向却处处需要 <code>P</code>。怎么办？像商店不存海量小票，只保留两张薄凭证：每单汇总金额（前向输出 <code>O</code>）和汇率底账（<code>LSE = m + ln(d)</code>）。需要哪一笔占比时，拿 <code>Q·K/√D</code> 减去 <code>LSE</code> 取指数就瞬间还原；而 Softmax 求导独有的整行耦合修正项 <code>delta = Σ dP·P</code>，恰巧恒等于 <strong><code>go · O</code></strong>！</p>
+          <p><strong>源码易错提醒</strong>：<code>kernel.cu</code> 里的 <code>ds()</code> 函数只返回 <code>dp - delta</code>（<strong>尚未乘 p</strong>），真正的 <code>dS</code> 是在 <code>dq_kernel</code> 和 <code>dkv_kernel</code> 调用处由 <code>p * ds(...)</code> 合成的！</p>
+        </article>
+
+        <article class="article-card acrylic-slab">
+          <h2 class="section-title">参数三要素透视看板</h2>
+          <table class="data-table">
+            <thead>
+              <tr><th>参数 / 核函数</th><th>物理含义</th><th>选数理由</th><th>真实训练尺度映射</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="mono">Q=0, K=[1,2], V=[10,20]</td>
+                <td>极简 D=1 默认梯度验证输入</td>
+                <td>go=1 时可手算全 6 个量：P=[0.5,0.5], delta=15, dS=[-2.5,2.5], dQ=2.5, dV=[0.5,0.5], dK=[0,0]</td>
+                <td>真实训练 S/T=4K..32K, D=64..128，但数学公式完全一致</td>
+              </tr>
+              <tr>
+                <td class="mono">dq_kernel (40 REG)</td>
+                <td>每线程独占 1 个 dQ[bh,s,d] 元素</td>
+                <td>沿键轴 t=0..T-1 累加，避免 atomicAdd 不确定求和顺序，末乘 1/√D</td>
+                <td>工业优化反向会在片上分块复用重算的 P，避免 O(S·T·D²) 重复计算</td>
+              </tr>
+              <tr>
+                <td class="mono">dkv_kernel (48 REG)</td>
+                <td>每线程独占同一键通道 dK 与 dV</td>
+                <td>沿查询轴 s=0..S-1 累加；dK 乘 1/√D，dV 未经过点积缩放故不乘</td>
+                <td>本目录定位为“正确性教学基线”，无独立性能基准入口</td>
+              </tr>
+            </tbody>
+          </table>
+        </article>
+      </section>
+
+      <!-- View 2 -->
+      <section class="view-panel" id="view-sim">
+        <div class="engine-deck acrylic-slab">
+          <div class="sim-action-bar">
+            <div class="btn-group">
+              <button class="tactile-btn primary" id="btn-play" onclick="togglePlay()">▶ 自动推演</button>
+              <button class="tactile-btn" id="btn-step" onclick="stepForward()">+ 单步</button>
+              <button class="tactile-btn" id="btn-reset" onclick="resetSim()">↺ 重置</button>
+              <button class="tactile-btn" id="btn-causal" onclick="toggleCausal()">因果遮罩：关</button>
+            </div>
+            <div class="btn-group">
+              <div class="recessed-well" role="group" aria-label="推演速度">
+                <button class="seg-btn" id="spd-05" onclick="setSpeed(0.5)">0.5x</button>
+                <button class="seg-btn active" id="spd-10" onclick="setSpeed(1)">1x</button>
+                <button class="seg-btn" id="spd-20" onclick="setSpeed(2)">2x</button>
+              </div>
+              <span class="step-badge" id="step-badge">步骤 0 / 5</span>
+            </div>
+          </div>
+
+          <div class="control-strip">
+            <div class="slider-group">
+              <div class="slider-head"><span>上游梯度 go (标量)</span><span class="mono" id="val-go">1.0</span></div>
+              <input id="sl-go" type="range" min="-2" max="4" step="0.5" value="1" oninput="renderAll()">
+            </div>
+            <div class="slider-group">
+              <div class="slider-head"><span>查询标量 Q (D=1, K=[1,2], V=[10,20])</span><span class="mono" id="val-q">0.0</span></div>
+              <input id="sl-q" type="range" min="-1" max="1" step="0.5" value="0" oninput="renderAll()">
+            </div>
+          </div>
+
+          <div class="grid-4" style="margin-bottom:14px;">
+            <div class="mini-card">
+              <div class="mini-label">重建概率 P = exp(S−LSE)</div>
+              <div class="mini-value" id="ro-p">[0.50, 0.50]</div>
+              <div class="mini-desc" id="ro-lse">凭 LSE=0.6931 重建</div>
+            </div>
+            <div class="mini-card">
+              <div class="mini-label">行共同项 delta = go·O</div>
+              <div class="mini-value" id="ro-delta">15.00</div>
+              <div class="mini-desc" id="ro-dp">dP = [10.0, 20.0]</div>
+            </div>
+            <div class="mini-card">
+              <div class="mini-label">真实 dS = P × ds()</div>
+              <div class="mini-value" id="ro-ds">[-2.50, 2.50]</div>
+              <div class="mini-desc" id="ro-dssum">行和 ΣdS = 0.000</div>
+            </div>
+            <div class="mini-card">
+              <div class="mini-label">最终梯度 dQ / dK / dV</div>
+              <div class="mini-value" id="ro-grads" style="font-size:15px;">dQ=2.50</div>
+              <div class="mini-desc" id="ro-dkv">dK=[0,0] · dV=[0.5,0.5]</div>
+            </div>
+          </div>
+
+          <div class="svg-stage-wrap">
+            <svg id="sim-svg" viewBox="0 0 840 280" role="img" aria-label="反向重计算梯度数据流图"></svg>
+          </div>
+          <div class="narration-box" id="narration-box"></div>
+        </div>
+      </section>
+
+      <!-- View 3 -->
+      <section class="view-panel" id="view-eval">
+        <article class="gauge-card acrylic-slab">
+          <h2 class="section-title">真实历史实测与诚实边界</h2>
+          <div class="grid-3" style="margin-bottom:14px;">
+            <div class="mini-card">
+              <div class="mini-label">正确性覆盖（54 项）</div>
+              <div class="mini-value" style="color:var(--emerald-main);">6.476e-7</div>
+              <div class="mini-desc">分别接通 V0/V1/V2 三个前向，并另含 72 项 FP64 自动求导核对。</div>
+            </div>
+            <div class="mini-card">
+              <div class="mini-label">独立性能基准</div>
+              <div class="mini-value" style="color:var(--amber-main);">无（未测）</div>
+              <div class="mini-desc">本目录无独立 benchmark 入口；严禁拿验证时间伪造吞吐结论！</div>
+            </div>
+            <div class="mini-card">
+              <div class="mini-label">sm_120 硬件占用</div>
+              <div class="mini-value">40 / 48 REG</div>
+              <div class="mini-desc">dq_kernel 40 REG、dkv_kernel 48 REG，共享内存 0B，每线程独占输出无原子加。</div>
+            </div>
+          </div>
+        </article>
+
+        <article class="gauge-card acrylic-slab">
+          <h2 class="section-title">反面灾难实验室：点选一项看梯度哪里会算崩</h2>
+          <div class="grid-3" style="margin-bottom:14px;">
+            <div class="fault-card selected" id="fault-0" onclick="selectFault(0)">
+              <strong>灾难 1：忘记减去行共同项 delta</strong>
+              <p class="mini-desc">直接把 dS 写成 P × dP，丢掉 Softmax 列间耦合。</p>
+            </div>
+            <div class="fault-card" id="fault-1" onclick="selectFault(1)">
+              <strong>灾难 2：误把 ds() 当成已经乘过 P</strong>
+              <p class="mini-desc">在 dq_kernel 里漏写外层的 <code>p *</code>（或重复多乘一次 p）。</p>
+            </div>
+            <div class="fault-card" id="fault-2" onclick="selectFault(2)">
+              <strong>灾难 3：给 dV 也乘上 1/√D</strong>
+              <p class="mini-desc">把 dQ/dK 的点积缩放因子错搬到 dV 上。</p>
+            </div>
+          </div>
+          <div class="narration-box" id="fault-detail"></div>
+        </article>
+
+        <details class="glossary-drawer acrylic-slab">
+          <summary>展开本单元核心术语速查表（LSE / go / delta / ds() / Recompute）</summary>
+          <table class="data-table" style="margin-top:10px;">
+            <tbody>
+              <tr><td class="mono">LSE</td><td>Log-Sum-Exp</td><td>m + ln(Σ exp(S - m))，反向用 exp(S - LSE) 无表重建概率的唯一凭证。</td></tr>
+              <tr><td class="mono">delta</td><td>Row-Wise Softmax Coupling Term</td><td>Σ dP·P = go·O，衡量概率归一化带来的整行联动修正。</td></tr>
+              <tr><td class="mono">ds()</td><td>Unscaled Difference Helper</td><td>源码中仅返回 dp - delta，调用方必须再乘 p 才构成真实 dS。</td></tr>
+            </tbody>
+          </table>
+        </details>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const state = {
+      view: 'concept',
+      step: 0,
+      maxStep: 5,
+      causal: false,
+      playing: false,
+      speed: 1,
+      timer: null,
+      themeMode: 'auto',
+      faultIdx: 0
+    };
+
+    const FAULTS = [
+      '灾难 1（漏减 delta）：默认输入 Q=0, K=[1,2], V=[10,20], go=1 下，正确 dS = [-2.5, 2.5]（行和为 0）。若漏减 delta=15，dS 变成 [0.5×10, 0.5×20] = [5, 10]，dQ 错变成 5×1 + 10×2 = 25（比真值 2.5 暴涨 10 倍）！',
+      '灾难 2（被 ds() 函数名误导）：kernel.cu 中 ds() 只返回 dp - delta = [-5, 5]。如果在 dq_kernel 里忘了乘外层的 p=0.5，dQ 会错成 -5×1 + 5×2 = 5.0（放大 2 倍）；若多乘一次 p，则缩水成 1.25。',
+      '灾难 3（给 dV 错乘 1/√D）：前向中 O = Σ P·V，V 根本没有参与 1/√D 缩放点积！若在 D=64 时给 dV 错乘 1/√64 = 1/8，整个 Value 投影层的训练梯度会直接缩水 8 倍。'
+    ];
+
+    function getTokens() {
+      const s = getComputedStyle(document.documentElement);
+      return {
+        text: s.getPropertyValue('--text-main').trim() || '#0f172a',
+        sub: s.getPropertyValue('--text-sub').trim() || '#334155',
+        muted: s.getPropertyValue('--text-muted').trim() || '#5b687c',
+        blue: s.getPropertyValue('--blue-main').trim() || '#2563eb',
+        blueSoft: s.getPropertyValue('--blue-soft').trim() || 'rgba(37,99,235,0.14)',
+        emerald: s.getPropertyValue('--emerald-main').trim() || '#059669',
+        emeraldSoft: s.getPropertyValue('--emerald-soft').trim() || 'rgba(5,150,105,0.14)',
+        rose: s.getPropertyValue('--rose-main').trim() || '#e11d48',
+        roseSoft: s.getPropertyValue('--rose-soft').trim() || 'rgba(225,29,72,0.14)',
+        amber: s.getPropertyValue('--amber-main').trim() || '#d97706',
+        amberSoft: s.getPropertyValue('--amber-soft').trim() || 'rgba(217,119,6,0.14)',
+        violet: s.getPropertyValue('--violet-main').trim() || '#7c3aed',
+        violetSoft: s.getPropertyValue('--violet-soft').trim() || 'rgba(124,58,237,0.14)',
+        border: s.getPropertyValue('--glass-border-subtle').trim() || 'rgba(15,23,42,0.12)',
+        surface: s.getPropertyValue('--glass-surface-elevated').trim() || 'rgba(255,255,255,0.82)'
+      };
+    }
+
+    function computeValues() {
+      var go = parseFloat(document.getElementById('sl-go').value);
+      var q = parseFloat(document.getElementById('sl-q').value);
+      var k = [1, 2];
+      var v = [10, 20];
+      var s0 = q * k[0];
+      var s1 = q * k[1];
+      var p0, p1, lse;
+      if (state.causal) {
+        lse = s0;
+        p0 = 1.0;
+        p1 = 0.0;
+      } else {
+        var m = Math.max(s0, s1);
+        var e0 = Math.exp(s0 - m), e1 = Math.exp(s1 - m);
+        lse = m + Math.log(e0 + e1);
+        p0 = Math.exp(s0 - lse);
+        p1 = Math.exp(s1 - lse);
+      }
+      var o = p0 * v[0] + p1 * v[1];
+      var dp0 = go * v[0], dp1 = go * v[1];
+      var delta = go * o;
+      var raw0 = dp0 - delta, raw1 = dp1 - delta;
+      var ds0 = p0 * raw0, ds1 = p1 * raw1;
+      var dq = ds0 * k[0] + ds1 * k[1];
+      var dk0 = ds0 * q, dk1 = ds1 * q;
+      var dv0 = p0 * go, dv1 = p1 * go;
+      return { go: go, q: q, s0: s0, s1: s1, lse: lse, p0: p0, p1: p1, o: o, dp0: dp0, dp1: dp1, delta: delta, raw0: raw0, raw1: raw1, ds0: ds0, ds1: ds1, dq: dq, dk0: dk0, dk1: dk1, dv0: dv0, dv1: dv1 };
+    }
+
+    function switchView(v) {
+      state.view = v;
+      ['concept', 'sim', 'eval'].forEach(function (k) {
+        document.getElementById('view-' + k).classList.toggle('active', k === v);
+        document.getElementById('nav-' + k).classList.toggle('active', k === v);
+        document.getElementById('tab-' + k).classList.toggle('active', k === v);
+      });
+      renderAll();
+    }
+
+    function setTheme(mode) {
+      state.themeMode = mode;
+      try {
+        if (mode === 'auto') { localStorage.removeItem('cuda-lab-theme'); document.documentElement.removeAttribute('data-theme'); }
+        else { localStorage.setItem('cuda-lab-theme', mode); document.documentElement.setAttribute('data-theme', mode); }
+      } catch (e) {}
+      ['light', 'auto', 'dark'].forEach(function (m) {
+        document.getElementById('theme-' + m).classList.toggle('active', m === mode);
+      });
+      renderAll();
+    }
+
+    function toggleCausal() {
+      state.causal = !state.causal;
+      document.getElementById('btn-causal').textContent = state.causal ? '因果遮罩：开 (s=0)' : '因果遮罩：关';
+      renderAll();
+    }
+
+    function setSpeed(spd) {
+      state.speed = spd;
+      document.getElementById('spd-05').classList.toggle('active', spd === 0.5);
+      document.getElementById('spd-10').classList.toggle('active', spd === 1);
+      document.getElementById('spd-20').classList.toggle('active', spd === 2);
+      if (state.playing) { stopTimer(); startTimer(); }
+    }
+
+    function stopTimer() { if (state.timer !== null) { clearInterval(state.timer); state.timer = null; } }
+
+    function startTimer() {
+      stopTimer();
+      state.timer = setInterval(function () {
+        if (state.step >= state.maxStep) {
+          state.playing = false; stopTimer();
+          document.getElementById('btn-play').textContent = '▶ 自动推演';
+          return;
+        }
+        stepForward();
+      }, Math.max(300, Math.round(1450 / state.speed)));
+    }
+
+    function togglePlay() {
+      state.playing = !state.playing;
+      document.getElementById('btn-play').textContent = state.playing ? '⏸ 暂停' : '▶ 自动推演';
+      if (state.playing) {
+        if (state.step >= state.maxStep) state.step = 0;
+        renderAll(); startTimer();
+      } else { stopTimer(); }
+    }
+
+    function stepForward() { state.step = Math.min(state.maxStep, state.step + 1); renderAll(); }
+
+    function resetSim() {
+      state.playing = false; stopTimer();
+      document.getElementById('btn-play').textContent = '▶ 自动推演';
+      state.step = 0; renderAll();
+    }
+
+    function jumpStage(idx) { state.step = idx; renderAll(); }
+
+    function selectFault(idx) {
+      state.faultIdx = idx;
+      for (var i = 0; i < 3; i++) document.getElementById('fault-' + i).classList.toggle('selected', i === idx);
+      document.getElementById('fault-detail').textContent = FAULTS[idx];
+    }
+
+    function renderAll() {
+      var v = computeValues();
+      document.getElementById('val-go').textContent = v.go.toFixed(1);
+      document.getElementById('val-q').textContent = v.q.toFixed(1);
+      document.getElementById('ro-p').textContent = '[' + v.p0.toFixed(2) + ', ' + v.p1.toFixed(2) + ']';
+      document.getElementById('ro-lse').textContent = 'O=' + v.o.toFixed(2) + ' · LSE=' + v.lse.toFixed(3);
+      document.getElementById('ro-delta').textContent = v.delta.toFixed(2);
+      document.getElementById('ro-dp').textContent = 'dP=[' + v.dp0.toFixed(1) + ', ' + v.dp1.toFixed(1) + ']';
+      document.getElementById('ro-ds').textContent = '[' + v.ds0.toFixed(2) + ', ' + v.ds1.toFixed(2) + ']';
+      document.getElementById('ro-dssum').textContent = '行和 ΣdS = ' + (v.ds0 + v.ds1).toFixed(3);
+      document.getElementById('ro-grads').textContent = 'dQ = ' + v.dq.toFixed(2);
+      document.getElementById('ro-dkv').textContent = 'dK=[' + v.dk0.toFixed(2) + ',' + v.dk1.toFixed(2) + '] · dV=[' + v.dv0.toFixed(2) + ',' + v.dv1.toFixed(2) + ']';
+      document.getElementById('step-badge').textContent = '步骤 ' + state.step + ' / ' + state.maxStep;
+
+      var t = getTokens();
+      var svg = document.getElementById('sim-svg');
+      var nodes = [
+        { id: 1, x: 18, y: 26, w: 146, h: 98, title: '1. probability()', sub: 'exp(Q·K/√D − LSE)', val: 'P=[' + v.p0.toFixed(2) + ',' + v.p1.toFixed(2) + ']', col: t.blue, soft: t.blueSoft },
+        { id: 2, x: 186, y: 26, w: 152, h: 98, title: '2. 行共同项 delta', sub: 'delta = go · O', val: 'δ=' + v.delta.toFixed(2), col: t.violet, soft: t.violetSoft },
+        { id: 3, x: 360, y: 26, w: 152, h: 98, title: '3. ds() ⚠未乘P', sub: '返回 dP − delta', val: '[' + v.raw0.toFixed(1) + ',' + v.raw1.toFixed(1) + ']', col: t.amber, soft: t.amberSoft },
+        { id: 4, x: 534, y: 26, w: 136, h: 98, title: '4. 真实 dS', sub: 'P × ds(...)', val: '[' + v.ds0.toFixed(2) + ',' + v.ds1.toFixed(2) + ']', col: t.rose, soft: t.roseSoft },
+        { id: 5, x: 692, y: 18, w: 130, h: 114, title: '5. dQ / dK / dV', sub: 'dQ,dK乘1/√D', val: 'dQ=' + v.dq.toFixed(2), col: t.emerald, soft: t.emeraldSoft }
+      ];
+
+      var html = '';
+      for (var i = 0; i < nodes.length; i++) {
+        var n = nodes[i];
+        var isCur = state.step === n.id;
+        var isDone = state.step > n.id;
+        html += '<g style="cursor:pointer" onclick="jumpStage(' + n.id + ')">';
+        html += '<rect x="' + n.x + '" y="' + n.y + '" width="' + n.w + '" height="' + n.h + '" rx="14" fill="' + (isCur || isDone ? n.soft : t.surface) + '" stroke="' + (isCur ? n.col : (isDone ? n.col : t.border)) + '" stroke-width="' + (isCur ? '2.8' : '1.4') + '"/>';
+        html += '<text x="' + (n.x + 12) + '" y="' + (n.y + 26) + '" fill="' + t.text + '" font-size="12.5" font-weight="700">' + n.title + '</text>';
+        html += '<text x="' + (n.x + 12) + '" y="' + (n.y + 48) + '" fill="' + t.sub + '" font-size="11" font-family="var(--font-mono)">' + n.sub + '</text>';
+        html += '<text x="' + (n.x + 12) + '" y="' + (n.y + 78) + '" fill="' + n.col + '" font-size="12.5" font-weight="700" font-family="var(--font-mono)">' + n.val + '</text>';
+        html += '</g>';
+        if (i < 4) {
+          var ax = n.x + n.w + 2;
+          var ay = 75;
+          html += '<line x1="' + ax + '" y1="' + ay + '" x2="' + (ax + 16) + '" y2="' + ay + '" stroke="' + (state.step > n.id ? t.emerald : t.muted) + '" stroke-width="2"/>';
+          html += '<polygon points="' + (ax + 19) + ',' + ay + ' ' + (ax + 12) + ',' + (ay - 4) + ' ' + (ax + 12) + ',' + (ay + 4) + '" fill="' + (state.step > n.id ? t.emerald : t.muted) + '"/>';
+        }
+      }
+
+      // Bottom two kernel dispatch cards
+      var kActive = state.step === 5;
+      html += '<rect x="18" y="156" width="392" height="106" rx="16" fill="' + (kActive ? t.blueSoft : t.surface) + '" stroke="' + (kActive ? t.blue : t.border) + '" stroke-width="1.6"/>';
+      html += '<text x="34" y="182" fill="' + t.text + '" font-size="13" font-weight="700">启动 1：dq_kernel (40 REG · 每线程独占 1 个 dQ 元素)</text>';
+      html += '<text x="34" y="206" fill="' + t.sub + '" font-size="12" font-family="var(--font-mono)">固定 (bh, s, d) → 沿键轴 t=0..T-1 累加 p*ds()*K</text>';
+      html += '<text x="34" y="234" fill="' + t.blue + '" font-size="13" font-weight="700" font-family="var(--font-mono)">dQ = (' + v.ds0.toFixed(2) + '×1 + ' + v.ds1.toFixed(2) + '×2) × 1/√1 = ' + v.dq.toFixed(2) + '</text>';
+
+      html += '<rect x="430" y="156" width="392" height="106" rx="16" fill="' + (kActive ? t.emeraldSoft : t.surface) + '" stroke="' + (kActive ? t.emerald : t.border) + '" stroke-width="1.6"/>';
+      html += '<text x="446" y="182" fill="' + t.text + '" font-size="13" font-weight="700">启动 2：dkv_kernel (48 REG · 每线程独占 dK 与 dV)</text>';
+      html += '<text x="446" y="206" fill="' + t.sub + '" font-size="12" font-family="var(--font-mono)">固定 (bh, t, d) → 沿查询轴 s=0..S-1 累加</text>';
+      html += '<text x="446" y="234" fill="' + t.emerald + '" font-size="12.5" font-weight="700" font-family="var(--font-mono)">dK=[' + v.dk0.toFixed(2) + ', ' + v.dk1.toFixed(2) + '] (乘1/√D) · dV=[' + v.dv0.toFixed(2) + ', ' + v.dv1.toFixed(2) + '] (不乘)</text>';
+
+      svg.innerHTML = html;
+
+      var narrs = [
+        '初始态（0/5）：前向没有保存 S×T 概率表，只交来 O=' + v.o.toFixed(2) + '、LSE=' + v.lse.toFixed(3) + ' 以及上游梯度 go=' + v.go.toFixed(1) + '。拖动滑块可实时观察梯度联动。',
+        '步骤 1（重建概率 probability）：按需现场算 Q·K/√D 再减去 LSE 取指数，瞬间恢复 P=[' + v.p0.toFixed(2) + ', ' + v.p1.toFixed(2) + ']' + (state.causal ? '（因果屏蔽位 t=1 直接返回精确 0.0）。' : '，零额外显存。'),
+        '步骤 2（行共同项 delta）：利用前向输出 O 本身就是概率加权 V 的性质，直接点积 go·O = ' + v.delta.toFixed(2) + '，一步拿到 Softmax 行内耦合修正项，无需遍历全行存 dP。',
+        '步骤 3（ds() 助手陷阱）：ds() 计算 dP - delta = [' + v.raw0.toFixed(1) + ', ' + v.raw1.toFixed(1) + ']。注意！源码里该函数虽叫 ds，但此刻还没有乘概率 P！',
+        '步骤 4（合成真实 dS）：调用处计算 p * ds(...) = [' + v.ds0.toFixed(2) + ', ' + v.ds1.toFixed(2) + ']。检查守恒律：ΣdS = ' + (v.ds0 + v.ds1).toFixed(3) + ' 严格为 0！',
+        '步骤 5（独占写出 dQ/dK/dV）：dq_kernel 沿键轴累乘 K 并乘 1/√D 得 dQ=' + v.dq.toFixed(2) + '；dkv_kernel 沿查询轴分别算出 dK=[' + v.dk0.toFixed(2) + ',' + v.dk1.toFixed(2) + ']（乘 1/√D）与 dV=[' + v.dv0.toFixed(2) + ',' + v.dv1.toFixed(2) + ']（直接 p×go，不乘缩放）。'
+      ];
+      document.getElementById('narration-box').textContent = narrs[state.step];
+      selectFault(state.faultIdx);
+    }
+
+    (function init() {
+      var saved = null;
+      try { saved = localStorage.getItem('cuda-lab-theme'); } catch (e) {}
+      var mode = (saved === 'light' || saved === 'dark') ? saved : 'auto';
+      setTheme(mode);
+      var mq = window.matchMedia('(prefers-color-scheme: dark)');
+      if (mq && mq.addEventListener) mq.addEventListener('change', function () { renderAll(); });
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

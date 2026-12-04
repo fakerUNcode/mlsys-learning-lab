@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="V0 物化注意力交互实验室：S×T 二次方显存爆炸计算器与 4 阶段 CUDA 核函数接力推演">
+  <title>V0 物化注意力 · 光学亚克力交互实验室</title>
+  <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/regular.css">
+  <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/medium.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('cuda-lab-theme');
+        if (saved === 'light' || saved === 'dark') {
+          document.documentElement.setAttribute('data-theme', saved);
+        } else {
+          document.documentElement.removeAttribute('data-theme');
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --font-sans: "Inter", "HarmonyOS Sans SC", "HarmonyOS_Regular", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-display: "Inter", "HarmonyOS Sans SC", "HarmonyOS_Medium", "HarmonyOS_Regular", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+
+      --bg-page: #e8eef5;
+      --bg-grid-line: rgba(15, 23, 42, 0.045);
+      --bg-watermark: rgba(15, 23, 42, 0.042);
+
+      --glass-surface: rgba(255, 255, 255, 0.56);
+      --glass-surface-elevated: rgba(255, 255, 255, 0.80);
+      --glass-surface-subtle: rgba(255, 255, 255, 0.38);
+      --glass-slab-heavy: rgba(248, 250, 252, 0.72);
+      --glass-recessed: rgba(214, 224, 237, 0.58);
+
+      --glass-rim-top: rgba(255, 255, 255, 0.96);
+      --glass-rim-left: rgba(255, 255, 255, 0.82);
+      --glass-rim-right: rgba(15, 23, 42, 0.08);
+      --glass-rim-bottom: rgba(15, 23, 42, 0.14);
+      --glass-border-subtle: rgba(15, 23, 42, 0.08);
+
+      --glass-inner-shadow:
+        inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.92),
+        inset -1.5px -2px 3px 0 rgba(15, 23, 42, 0.06),
+        inset 0 0 28px rgba(255, 255, 255, 0.18);
+      --recess-inner-shadow:
+        inset 2px 4px 10px rgba(15, 23, 42, 0.12),
+        inset -1px -2px 4px rgba(255, 255, 255, 0.78);
+      --shadow-liquid-card:
+        12px 18px 40px -14px rgba(15, 23, 42, 0.14),
+        2px 6px 14px -4px rgba(15, 23, 42, 0.07);
+      --shadow-liquid-float:
+        16px 24px 48px -16px rgba(15, 23, 42, 0.18),
+        4px 8px 18px -6px rgba(15, 23, 42, 0.08);
+
+      --orb-a: rgba(37, 99, 235, 0.20);
+      --orb-b: rgba(14, 165, 233, 0.18);
+      --orb-c: rgba(225, 29, 72, 0.12);
+
+      --text-main: #0f172a;
+      --text-sub: #334155;
+      --text-muted: #5b687c;
+      --blue-main: #2563eb;
+      --blue-soft: rgba(37, 99, 235, 0.13);
+      --emerald-main: #059669;
+      --emerald-soft: rgba(5, 150, 105, 0.13);
+      --rose-main: #e11d48;
+      --rose-soft: rgba(225, 29, 72, 0.13);
+      --amber-main: #d97706;
+      --amber-soft: rgba(217, 119, 6, 0.14);
+      --violet-main: #7c3aed;
+      --violet-soft: rgba(124, 58, 237, 0.13);
+
+      --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg-page: #05080f;
+        --bg-grid-line: rgba(148, 163, 184, 0.055);
+        --bg-watermark: rgba(148, 163, 184, 0.045);
+        --glass-surface: rgba(15, 23, 38, 0.60);
+        --glass-surface-elevated: rgba(24, 36, 58, 0.78);
+        --glass-surface-subtle: rgba(10, 16, 28, 0.48);
+        --glass-slab-heavy: rgba(12, 19, 32, 0.76);
+        --glass-recessed: rgba(4, 7, 14, 0.68);
+        --glass-rim-top: rgba(255, 255, 255, 0.30);
+        --glass-rim-left: rgba(255, 255, 255, 0.19);
+        --glass-rim-right: rgba(0, 0, 0, 0.50);
+        --glass-rim-bottom: rgba(0, 0, 0, 0.76);
+        --glass-border-subtle: rgba(255, 255, 255, 0.09);
+        --glass-inner-shadow:
+          inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.22),
+          inset -1.5px -2px 3px 0 rgba(0, 0, 0, 0.60),
+          inset 0 0 28px rgba(59, 130, 246, 0.09);
+        --recess-inner-shadow:
+          inset 2px 4px 12px rgba(0, 0, 0, 0.76),
+          inset -1px -1px 2px rgba(255, 255, 255, 0.08);
+        --shadow-liquid-card:
+          14px 20px 44px -14px rgba(0, 0, 0, 0.62),
+          2px 6px 16px -4px rgba(0, 0, 0, 0.40);
+        --shadow-liquid-float:
+          18px 26px 52px -16px rgba(0, 0, 0, 0.72),
+          4px 8px 20px -6px rgba(0, 0, 0, 0.48);
+        --orb-a: rgba(59, 130, 246, 0.22);
+        --orb-b: rgba(14, 165, 233, 0.17);
+        --orb-c: rgba(251, 113, 133, 0.14);
+        --text-main: #f8fafc;
+        --text-sub: #cbd5e1;
+        --text-muted: #94a3b8;
+        --blue-main: #60a5fa;
+        --blue-soft: rgba(96, 165, 250, 0.17);
+        --emerald-main: #34d399;
+        --emerald-soft: rgba(52, 211, 153, 0.16);
+        --rose-main: #fb7185;
+        --rose-soft: rgba(251, 113, 133, 0.16);
+        --amber-main: #fbbf24;
+        --amber-soft: rgba(251, 191, 36, 0.16);
+        --violet-main: #a78bfa;
+        --violet-soft: rgba(167, 139, 250, 0.17);
+      }
+    }
+
+    [data-theme="dark"] {
+      --bg-page: #05080f;
+      --bg-grid-line: rgba(148, 163, 184, 0.055);
+      --bg-watermark: rgba(148, 163, 184, 0.045);
+      --glass-surface: rgba(15, 23, 38, 0.60);
+      --glass-surface-elevated: rgba(24, 36, 58, 0.78);
+      --glass-surface-subtle: rgba(10, 16, 28, 0.48);
+      --glass-slab-heavy: rgba(12, 19, 32, 0.76);
+      --glass-recessed: rgba(4, 7, 14, 0.68);
+      --glass-rim-top: rgba(255, 255, 255, 0.30);
+      --glass-rim-left: rgba(255, 255, 255, 0.19);
+      --glass-rim-right: rgba(0, 0, 0, 0.50);
+      --glass-rim-bottom: rgba(0, 0, 0, 0.76);
+      --glass-border-subtle: rgba(255, 255, 255, 0.09);
+      --glass-inner-shadow:
+        inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.22),
+        inset -1.5px -2px 3px 0 rgba(0, 0, 0, 0.60),
+        inset 0 0 28px rgba(59, 130, 246, 0.09);
+      --recess-inner-shadow:
+        inset 2px 4px 12px rgba(0, 0, 0, 0.76),
+        inset -1px -1px 2px rgba(255, 255, 255, 0.08);
+      --shadow-liquid-card:
+        14px 20px 44px -14px rgba(0, 0, 0, 0.62),
+        2px 6px 16px -4px rgba(0, 0, 0, 0.40);
+      --shadow-liquid-float:
+        18px 26px 52px -16px rgba(0, 0, 0, 0.72),
+        4px 8px 20px -6px rgba(0, 0, 0, 0.48);
+      --orb-a: rgba(59, 130, 246, 0.22);
+      --orb-b: rgba(14, 165, 233, 0.17);
+      --orb-c: rgba(251, 113, 133, 0.14);
+      --text-main: #f8fafc;
+      --text-sub: #cbd5e1;
+      --text-muted: #94a3b8;
+      --blue-main: #60a5fa;
+      --blue-soft: rgba(96, 165, 250, 0.17);
+      --emerald-main: #34d399;
+      --emerald-soft: rgba(52, 211, 153, 0.16);
+      --rose-main: #fb7185;
+      --rose-soft: rgba(251, 113, 133, 0.16);
+      --amber-main: #fbbf24;
+      --amber-soft: rgba(251, 191, 36, 0.16);
+      --violet-main: #a78bfa;
+      --violet-soft: rgba(167, 139, 250, 0.17);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; min-height: 100%; }
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg-page);
+      color: var(--text-main);
+      line-height: 1.65;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .depth-plane {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+      background-image:
+        linear-gradient(to right, var(--bg-grid-line) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--bg-grid-line) 1px, transparent 1px);
+      background-size: 64px 64px;
+    }
+    .depth-watermark {
+      position: fixed;
+      right: -2vw;
+      bottom: -4vh;
+      font-family: var(--font-mono);
+      font-size: clamp(68px, 13vw, 172px);
+      font-weight: 700;
+      letter-spacing: -0.04em;
+      color: var(--bg-watermark);
+      white-space: nowrap;
+      user-select: none;
+    }
+    .ambient-orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(55px);
+      animation: orbBreath 14s ease-in-out infinite alternate;
+    }
+    .ambient-orb.a { width: 42vw; height: 42vw; left: -10vw; top: -12vh; background: radial-gradient(circle, var(--orb-a), transparent 70%); }
+    .ambient-orb.b { width: 38vw; height: 38vw; right: -8vw; top: 18vh; background: radial-gradient(circle, var(--orb-b), transparent 70%); animation-delay: -5s; }
+    .ambient-orb.c { width: 34vw; height: 34vw; left: 28vw; bottom: -14vh; background: radial-gradient(circle, var(--orb-c), transparent 70%); animation-delay: -9s; }
+    .frosted-grain-overlay { position: fixed; inset: 0; opacity: 0.035; pointer-events: none; }
+    @keyframes orbBreath {
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      100% { transform: translate3d(20px, -16px, 0) scale(1.07); }
+    }
+
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: 248px minmax(0, 1fr);
+      gap: 24px;
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px;
+      min-height: 100vh;
+    }
+    .acrylic-slab {
+      background: var(--glass-surface);
+      backdrop-filter: blur(30px) saturate(180%);
+      -webkit-backdrop-filter: blur(30px) saturate(180%);
+      border-radius: 24px;
+      border-top: 1.5px solid var(--glass-rim-top);
+      border-left: 1.5px solid var(--glass-rim-left);
+      border-right: 1.5px solid var(--glass-rim-right);
+      border-bottom: 1.5px solid var(--glass-rim-bottom);
+      box-shadow: var(--glass-inner-shadow), var(--shadow-liquid-card);
+    }
+    .floating-sidebar {
+      position: sticky;
+      top: 20px;
+      height: calc(100vh - 40px);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      padding: 20px 16px;
+      border-radius: 28px;
+      background: var(--glass-slab-heavy);
+      backdrop-filter: blur(42px) saturate(190%);
+      -webkit-backdrop-filter: blur(42px) saturate(190%);
+      border-top: 1.5px solid var(--glass-rim-top);
+      border-left: 1.5px solid var(--glass-rim-left);
+      border-right: 1.5px solid var(--glass-rim-right);
+      border-bottom: 1.5px solid var(--glass-rim-bottom);
+      box-shadow: var(--glass-inner-shadow), var(--shadow-liquid-float);
+      overflow-y: auto;
+    }
+    .brand-block { padding: 4px 6px 12px; border-bottom: 1px solid var(--glass-border-subtle); }
+    .brand-tag {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--blue-soft);
+      color: var(--blue-main);
+    }
+    .brand-title { margin: 8px 0 2px; font-family: var(--font-display); font-size: 16px; font-weight: 700; line-height: 1.3; }
+    .brand-sub { margin: 0; font-size: 12px; color: var(--text-muted); }
+    .nav-group-label { font-size: 11px; font-weight: 600; color: var(--text-muted); padding: 0 8px; margin-bottom: 6px; }
+    .dock-nav { display: flex; flex-direction: column; gap: 6px; }
+    .dock-btn {
+      width: 100%;
+      text-align: left;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-sub);
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      font-weight: 500;
+      padding: 10px 12px;
+      border-radius: 14px;
+      cursor: pointer;
+      transition: transform 0.22s var(--ease-spring), background 0.18s ease, color 0.18s ease;
+    }
+    .dock-btn:hover { background: var(--glass-surface-subtle); color: var(--text-main); transform: translateY(-1.5px); }
+    .dock-btn.active {
+      background: var(--glass-surface-elevated);
+      color: var(--blue-main);
+      font-weight: 600;
+      border-top: 1px solid var(--glass-rim-top);
+      border-left: 1px solid var(--glass-rim-left);
+      border-right: 1px solid var(--glass-rim-right);
+      border-bottom: 1px solid var(--glass-rim-bottom);
+      box-shadow: var(--glass-inner-shadow);
+    }
+    .sidebar-footer { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--glass-border-subtle); display: flex; flex-direction: column; gap: 10px; }
+
+    .recessed-well {
+      background: var(--glass-recessed);
+      border-top: 1px solid var(--glass-rim-bottom);
+      border-left: 1px solid var(--glass-rim-right);
+      border-right: 1px solid var(--glass-rim-left);
+      border-bottom: 1px solid var(--glass-rim-top);
+      box-shadow: var(--recess-inner-shadow);
+      border-radius: 14px;
+      padding: 4px;
+      display: inline-flex;
+      gap: 4px;
+      align-items: center;
+    }
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-sub);
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: transform 0.2s var(--ease-spring), background 0.18s ease, color 0.18s ease;
+    }
+    .seg-btn.active { background: var(--glass-surface-elevated); color: var(--text-main); font-weight: 600; box-shadow: var(--glass-inner-shadow); }
+    .seg-btn:active { transform: translateY(1.5px) scale(0.97); }
+
+    .workspace { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+    .view-header-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 18px 22px; }
+    .view-header-strip h1 { margin: 0; font-family: var(--font-display); font-size: clamp(20px, 2.4vw, 26px); font-weight: 700; letter-spacing: -0.02em; }
+    .view-subtitle { margin: 4px 0 0; font-size: 13.5px; color: var(--text-sub); }
+    .view-panel { display: none; flex-direction: column; gap: 18px; }
+    .view-panel.active { display: flex; }
+
+    .article-card, .engine-deck, .gauge-card { padding: 20px 22px; }
+    .section-title { margin: 0 0 12px; font-family: var(--font-display); font-size: 17px; font-weight: 700; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+
+    .mini-card {
+      padding: 14px 16px;
+      border-radius: 16px;
+      background: var(--glass-surface-elevated);
+      border-top: 1px solid var(--glass-rim-top);
+      border-left: 1px solid var(--glass-rim-left);
+      border-right: 1px solid var(--glass-rim-right);
+      border-bottom: 1px solid var(--glass-rim-bottom);
+      box-shadow: var(--glass-inner-shadow);
+    }
+    .mini-label { font-size: 12px; color: var(--text-muted); margin-bottom: 4px; }
+    .mini-value { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 20px; font-weight: 700; color: var(--text-main); }
+    .mini-desc { font-size: 12.5px; color: var(--text-sub); margin-top: 4px; }
+
+    .data-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    .data-table th, .data-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--glass-border-subtle); vertical-align: top; }
+    .data-table th { font-weight: 600; color: var(--text-muted); font-size: 12px; }
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+    .sim-action-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .tactile-btn {
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 12px;
+      cursor: pointer;
+      color: var(--text-main);
+      background: var(--glass-surface-elevated);
+      border-top: 1.5px solid var(--glass-rim-top);
+      border-left: 1.5px solid var(--glass-rim-left);
+      border-right: 1.5px solid var(--glass-rim-right);
+      border-bottom: 1.5px solid var(--glass-rim-bottom);
+      box-shadow: var(--glass-inner-shadow);
+      transition: transform 0.22s var(--ease-spring), box-shadow 0.16s ease;
+    }
+    .tactile-btn:hover { transform: translateY(-2px) scale(1.02); }
+    .tactile-btn:active { transform: translateY(1.5px) scale(0.97); box-shadow: var(--recess-inner-shadow); }
+    .tactile-btn.primary { background: var(--blue-main); color: #ffffff; border-color: transparent; }
+    .step-badge {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 10px;
+      background: var(--blue-soft);
+      color: var(--blue-main);
+    }
+
+    .control-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      padding: 14px 16px;
+      border-radius: 16px;
+      background: var(--glass-recessed);
+      box-shadow: var(--recess-inner-shadow);
+      margin-bottom: 14px;
+    }
+    .slider-group { display: flex; flex-direction: column; gap: 6px; }
+    .slider-head { display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 600; }
+    .slider-group input[type="range"] { width: 100%; accent-color: var(--blue-main); cursor: pointer; }
+
+    .svg-stage-wrap {
+      padding: 14px;
+      border-radius: 18px;
+      background: var(--glass-recessed);
+      box-shadow: var(--recess-inner-shadow);
+      overflow-x: auto;
+    }
+    .svg-stage-wrap svg { display: block; width: 100%; height: auto; }
+    .narration-box {
+      margin-top: 14px;
+      padding: 14px 16px;
+      border-radius: 16px;
+      background: var(--glass-surface-elevated);
+      border-left: 4px solid var(--blue-main);
+      font-size: 14px;
+      color: var(--text-main);
+    }
+    .fault-card {
+      padding: 14px 16px;
+      border-radius: 16px;
+      background: var(--glass-surface-elevated);
+      border-left: 4px solid var(--rose-main);
+      cursor: pointer;
+      transition: transform 0.2s var(--ease-spring);
+    }
+    .fault-card:hover { transform: translateY(-2px); }
+    .fault-card.selected { border-left-color: var(--amber-main); background: var(--amber-soft); }
+    .pill-badge {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--emerald-soft);
+      color: var(--emerald-main);
+    }
+    .pill-badge.warn { background: var(--rose-soft); color: var(--rose-main); }
+    details.glossary-drawer {
+      padding: 14px 18px;
+      border-radius: 16px;
+      background: var(--glass-surface-elevated);
+      border: 1px solid var(--glass-border-subtle);
+    }
+    details.glossary-drawer summary { cursor: pointer; font-weight: 600; }
+
+    @media (max-width: 980px) {
+      .app-shell { grid-template-columns: 1fr; padding: 12px; gap: 14px; }
+      .floating-sidebar { position: static; height: auto; border-radius: 20px; }
+      .dock-nav { flex-direction: row; flex-wrap: wrap; }
+      .dock-btn { width: auto; flex: 1 1 140px; text-align: center; }
+      .grid-2, .grid-3, .grid-4, .control-strip { grid-template-columns: 1fr; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="depth-plane" aria-hidden="true">
+    <div class="ambient-orb a"></div>
+    <div class="ambient-orb b"></div>
+    <div class="ambient-orb c"></div>
+    <div class="depth-watermark">ATTN·V0</div>
+    <svg class="frosted-grain-overlay" viewBox="0 0 200 200" preserveAspectRatio="none">
+      <filter id="grainFilter"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" stitchTiles="stitch"/></filter>
+      <rect width="200" height="200" filter="url(#grainFilter)"/>
+    </svg>
+  </div>
+
+  <div class="app-shell">
+    <aside class="floating-sidebar" aria-label="单元导航">
+      <div class="brand-block">
+        <span class="brand-tag">ATTENTION · V0</span>
+        <div class="brand-title">V0 物化注意力实验室</div>
+        <p class="brand-sub">S×T 二次方显存账与 4 阶段接力</p>
+      </div>
+      <div>
+        <div class="nav-group-label">学习视图</div>
+        <nav class="dock-nav">
+          <button class="dock-btn active" id="nav-concept" onclick="switchView('concept')">1. 原理与参数透视</button>
+          <button class="dock-btn" id="nav-sim" onclick="switchView('sim')">2. 交互仿真实验室</button>
+          <button class="dock-btn" id="nav-eval" onclick="switchView('eval')">3. 对比与避坑指南</button>
+        </nav>
+      </div>
+      <div class="sidebar-footer">
+        <div class="nav-group-label">界面主题</div>
+        <div class="recessed-well" role="group" aria-label="切换明暗主题">
+          <button class="seg-btn" id="theme-light" onclick="setTheme('light')">浅色</button>
+          <button class="seg-btn active" id="theme-auto" onclick="setTheme('auto')">自动</button>
+          <button class="seg-btn" id="theme-dark" onclick="setTheme('dark')">深色</button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="workspace">
+      <header class="view-header-strip acrylic-slab">
+        <div>
+          <h1>V0 物化注意力：两张大表与四次接力</h1>
+          <p class="view-subtitle">先把每一步算出的 score 表与 probability 表摊开看清，才能真正懂后续 FlashAttention 在省什么。</p>
+        </div>
+        <div class="recessed-well subtab-segmented-control" role="tablist">
+          <button class="seg-btn active" id="tab-concept" onclick="switchView('concept')">原理透视</button>
+          <button class="seg-btn" id="tab-sim" onclick="switchView('sim')">仿真实验室</button>
+          <button class="seg-btn" id="tab-eval" onclick="switchView('eval')">对比避坑</button>
+        </div>
+      </header>
+
+      <!-- View 1 -->
+      <section class="view-panel active" id="view-concept">
+        <article class="article-card acrylic-slab">
+          <h2 class="section-title">大厅铺卡片类比：为什么显存会被中间表吃光？</h2>
+          <p>把注意力想象成“评委团给每位顾客对每件商品的兴趣打分并配货”。V0 的做法最老实：第一步由 <code>scores</code> 把所有“顾客×商品”的原始分数卡铺满第一块大厅（<strong>score 表</strong>）；第二步由 <code>safe_softmax&lt;2&gt;</code> 按顾客逐行折算成百分比，抄满第二块同样大的大厅（<strong>probability 表</strong>）；第三步派记分员 <code>logsum</code> 重扫分数大厅，记下每位顾客的“最高分 + 指数和”凭证（<strong>LSE</strong>）；第四步由 <code>apply_values</code> 按百分比把商品装篮输出 <code>O</code>。</p>
+          <p><strong>类比边界</strong>：现实大厅面积固定，但 GPU 全局显存里的 <code>work</code> 工作区按 <span class="mono">2 × BH × S × T × 4B</span> 二次方暴涨。只要把序列长度翻倍，中间表直接变 4 倍！</p>
+        </article>
+
+        <article class="article-card acrylic-slab">
+          <h2 class="section-title">参数三要素透视看板</h2>
+          <table class="data-table">
+            <thead>
+              <tr><th>参数</th><th>物理含义</th><th>选数理由（为什么教学选它）</th><th>真实大模型尺度映射</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="mono">S=1, T=2, D=1</td>
+                <td>查询数、键数与特征通道宽度</td>
+                <td>纸笔 4 步算出点积 [0,0] → 权重 [0.5,0.5] → 输出 15，零噪音</td>
+                <td>LLaMA / Qwen 单头常为 D=64/128，S/T 可达 4K–128K</td>
+              </tr>
+              <tr>
+                <td class="mono">S=T=4096, BH=1</td>
+                <td>单头长序列显存标尺</td>
+                <td>4096×4096×4B = 64 MiB，两张表正好 128 MiB，直观感受二次方爆炸</td>
+                <td>多头 BH=32 时仅两张中间表便达 4 GiB，直接撑爆单卡显存</td>
+              </tr>
+              <tr>
+                <td class="mono">grid = BH*S, block = 256</td>
+                <td>每次启动的线程块数与块内线程数</td>
+                <td>每块独占 1 条查询行，256 线程（8 个 Warp）沿 T 或 D 跨步分工</td>
+                <td>[2,128,128,64] 产生 256 块，刚好填满 RTX 5080 的 60 个 SM</td>
+              </tr>
+            </tbody>
+          </table>
+        </article>
+
+        <article class="article-card acrylic-slab">
+          <h2 class="section-title">四阶段硬件归属图谱（主谓宾明确）</h2>
+          <div class="grid-4">
+            <div class="mini-card">
+              <div class="mini-label">第 1 阶段 · scores</div>
+              <div class="mini-value">40 REG</div>
+              <div class="mini-desc"><strong>每个线程块</strong>包干 1 条查询；<strong>每个线程</strong>跨步领取键 t，顺序遍历 D 写 <code>score</code>，因果位先写 <code>-inf</code>。</div>
+            </div>
+            <div class="mini-card">
+              <div class="mini-label">第 2 阶段 · safe_softmax&lt;2&gt;</div>
+              <div class="mini-value">36 REG · 2KB</div>
+              <div class="mini-desc"><strong>8 个 Warp</strong>协作求行最大值与分母，借助 2048B 共享内存汇总，写出 <code>probability</code> 表。</div>
+            </div>
+            <div class="mini-card">
+              <div class="mini-label">第 3 阶段 · logsum</div>
+              <div class="mini-value">21 REG · 1.25KB</div>
+              <div class="mini-desc"><strong>256 线程</strong>跳过 <code>-inf</code> 归约在线状态，仅<strong>块内 0 号线程</strong>写出标量 <code>LSE</code> 供反向重计算。</div>
+            </div>
+            <div class="mini-card">
+              <div class="mini-label">第 4 阶段 · apply_values</div>
+              <div class="mini-value">40 REG</div>
+              <div class="mini-desc"><strong>每个线程</strong>独占输出通道 d，顺序遍历全部 T 键用 <code>fmaf</code> 累加 <code>p×V</code>，无原子冲突。</div>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- View 2 -->
+      <section class="view-panel" id="view-sim">
+        <div class="engine-deck acrylic-slab">
+          <h2 class="section-title">实验一：S × T 二次方显存爆炸计算器（FP32 · 4 字节/项）</h2>
+          <div class="control-strip">
+            <div class="slider-group">
+              <div class="slider-head"><span>序列长度 S = T</span><span class="mono" id="val-seq">4096</span></div>
+              <input id="sl-seq" type="range" min="7" max="14" step="1" value="12" oninput="updateMemCalc()">
+            </div>
+            <div class="slider-group">
+              <div class="slider-head"><span>合并批次头数 BH</span><span class="mono" id="val-bh">1</span></div>
+              <input id="sl-bh" type="range" min="1" max="32" step="1" value="1" oninput="updateMemCalc()">
+            </div>
+            <div class="slider-group">
+              <div class="slider-head"><span>通道宽度 D (≤128)</span><span class="mono" id="val-d">64</span></div>
+              <input id="sl-d" type="range" min="16" max="128" step="16" value="64" oninput="updateMemCalc()">
+            </div>
+          </div>
+          <div class="grid-4" style="margin-bottom:14px;">
+            <div class="mini-card">
+              <div class="mini-label">score 分数表</div>
+              <div class="mini-value" id="mem-score">64.0 MiB</div>
+              <div class="mini-desc"><code>work[0 .. size)</code></div>
+            </div>
+            <div class="mini-card">
+              <div class="mini-label">probability 概率表</div>
+              <div class="mini-value" id="mem-prob">64.0 MiB</div>
+              <div class="mini-desc"><code>work[size .. 2*size)</code></div>
+            </div>
+            <div class="mini-card">
+              <div class="mini-label">两张中间表合计</div>
+              <div class="mini-value" id="mem-total" style="color:var(--rose-main);">128.0 MiB</div>
+              <div class="mini-desc">按 S×T 二次方增长</div>
+            </div>
+            <div class="mini-card">
+              <div class="mini-label">Q+K+V+O 本体合计</div>
+              <div class="mini-value" id="mem-qkvo" style="color:var(--emerald-main);">4.0 MiB</div>
+              <div class="mini-desc" id="mem-ratio">中间表是本体的 32.0 倍</div>
+            </div>
+          </div>
+          <div class="svg-stage-wrap">
+            <svg id="mem-svg" viewBox="0 0 840 165" role="img" aria-label="显存爆炸对比图"></svg>
+          </div>
+        </div>
+
+        <div class="engine-deck acrylic-slab">
+          <div class="sim-action-bar">
+            <div class="btn-group">
+              <button class="tactile-btn primary" id="btn-play" onclick="togglePlay()">▶ 自动推演</button>
+              <button class="tactile-btn" id="btn-step" onclick="stepForward()">+ 单步</button>
+              <button class="tactile-btn" id="btn-reset" onclick="resetSim()">↺ 重置</button>
+              <button class="tactile-btn" id="btn-causal" onclick="toggleCausal()">因果遮罩：关</button>
+            </div>
+            <div class="btn-group">
+              <div class="recessed-well" role="group" aria-label="推演速度">
+                <button class="seg-btn" id="spd-05" onclick="setSpeed(0.5)">0.5x</button>
+                <button class="seg-btn active" id="spd-10" onclick="setSpeed(1)">1x</button>
+                <button class="seg-btn" id="spd-20" onclick="setSpeed(2)">2x</button>
+              </div>
+              <span class="step-badge" id="step-badge">阶段 0 / 4</span>
+            </div>
+          </div>
+          <div class="svg-stage-wrap">
+            <svg id="sim-svg" viewBox="0 0 840 270" role="img" aria-label="V0 四阶段核函数接力流水线"></svg>
+          </div>
+          <div class="narration-box" id="narration-box">点击“+ 单步”或点击图中任意核函数模块，逐阶段观察 Q=[0], K=[1,2], V=[10,20] 如何通过 4 次启动流过全局显存。</div>
+        </div>
+      </section>
+
+      <!-- View 3 -->
+      <section class="view-panel" id="view-eval">
+        <article class="gauge-card acrylic-slab">
+          <h2 class="section-title">真实历史实测证据（RTX 5080 Laptop · sm_120 · 60 SM）</h2>
+          <div class="grid-3" style="margin-bottom:14px;">
+            <div class="mini-card">
+              <div class="mini-label">正确性覆盖与最大绝对误差</div>
+              <div class="mini-value">7.119e-7</div>
+              <div class="mini-desc">16 项覆盖输入全部匹配 FP64 参考，未超出 FP32 正常舍入范围。</div>
+            </div>
+            <div class="mini-card">
+              <div class="mini-label">[2,128,128,64] 5 轮中位耗时</div>
+              <div class="mini-value">0.053520 ms</div>
+              <div class="mini-desc">单次调用含 4 次启动；短序列下 256 块吃满 60 SM，快于单头单块的 V1（0.604752 ms）。</div>
+            </div>
+            <div class="mini-card">
+              <div class="mini-label">诚实边界</div>
+              <div class="mini-value"><span class="pill-badge warn">WSL/WDDM 受限</span></div>
+              <div class="mini-desc">动态内存/竞争/屏障检查在 WSL/WDDM 调试接口初始化失败，不能由精度通过反推已通过。</div>
+            </div>
+          </div>
+        </article>
+
+        <article class="gauge-card acrylic-slab">
+          <h2 class="section-title">反面灾难实验室：点选一项看改错会怎样</h2>
+          <div class="grid-3" style="margin-bottom:14px;">
+            <div class="fault-card selected" id="fault-0" onclick="selectFault(0)">
+              <strong>灾难 1：因果遮罩放到 Softmax 之后</strong>
+              <p class="mini-desc">先归一化再把未来位概率清零，不做二次重归一化。</p>
+            </div>
+            <div class="fault-card" id="fault-1" onclick="selectFault(1)">
+              <strong>灾难 2：沿查询轴 S 而不是键轴 T 归一化</strong>
+              <p class="mini-desc">把行与列搞反，跨查询分摊权重。</p>
+            </div>
+            <div class="fault-card" id="fault-2" onclick="selectFault(2)">
+              <strong>灾难 3：work 只分配 1×BH×S×T 空间</strong>
+              <p class="mini-desc">忘记 score 和 probability 需要两段独立空间。</p>
+            </div>
+          </div>
+          <div class="narration-box" id="fault-detail"></div>
+        </article>
+
+        <details class="glossary-drawer acrylic-slab">
+          <summary>展开本单元核心术语速查表（HBM / SRAM / SM / Warp / LSE / FMA）</summary>
+          <table class="data-table" style="margin-top:10px;">
+            <tbody>
+              <tr><td class="mono">HBM</td><td>High Bandwidth Memory</td><td>片外全局显存，容量大但读写慢，V0 的两张大表就存在这里。</td></tr>
+              <tr><td class="mono">SRAM</td><td>Static Random-Access Memory</td><td>片上共享内存，极快但容量小，V0 仅在 softmax/logsum 归约时少量使用。</td></tr>
+              <tr><td class="mono">LSE</td><td>Log-Sum-Exp</td><td>对数指数和 m + ln(d)，V0 第 3 次启动特意保存供反向重计算概率。</td></tr>
+              <tr><td class="mono">FMA</td><td>Fused Multiply-Add</td><td>单条指令完成 a*b+c，源码中的 <code>fmaf</code> 用于点积与值加权累加。</td></tr>
+            </tbody>
+          </table>
+        </details>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const state = {
+      view: 'concept',
+      step: 0,
+      maxStep: 4,
+      causal: false,
+      playing: false,
+      speed: 1,
+      timer: null,
+      themeMode: 'auto',
+      faultIdx: 0
+    };
+
+    const FAULTS = [
+      '灾难 1（因果遮罩后置）：对 Q=[0], K=[1,2], V=[10,20], s=0，若先做 Softmax 得 [0.5, 0.5] 再把 t=1 清零，权重变成 [0.5, 0.0]，总和只剩 0.5！最终输出 O = 0.5×10 = 5，而正确答案是 10（整整蒸发了一半权重）。正确做法是在 scores 阶段就对 t>s 写入 -INFINITY。',
+      '灾难 2（轴向搞反）：若沿查询轴 S 做 Softmax，每条查询自己的权重和不再等于 1，不同时刻的查询互相抢权重，加权出来的 O[s,d] 彻底错位。必须每条查询行独立沿键轴 T 归一化。',
+      '灾难 3（工作区少分一半）：attention_0 中 probability = work + BH*S*T。如果外层只分配一张表的显存，safe_softmax<2> 写出 probability 时就会直接越界写坏后续显存区，导致输出损坏或非法内存访问崩溃。'
+    ];
+
+    function getTokens() {
+      const s = getComputedStyle(document.documentElement);
+      return {
+        text: s.getPropertyValue('--text-main').trim() || '#0f172a',
+        sub: s.getPropertyValue('--text-sub').trim() || '#334155',
+        muted: s.getPropertyValue('--text-muted').trim() || '#5b687c',
+        blue: s.getPropertyValue('--blue-main').trim() || '#2563eb',
+        blueSoft: s.getPropertyValue('--blue-soft').trim() || 'rgba(37,99,235,0.14)',
+        emerald: s.getPropertyValue('--emerald-main').trim() || '#059669',
+        emeraldSoft: s.getPropertyValue('--emerald-soft').trim() || 'rgba(5,150,105,0.14)',
+        rose: s.getPropertyValue('--rose-main').trim() || '#e11d48',
+        roseSoft: s.getPropertyValue('--rose-soft').trim() || 'rgba(225,29,72,0.14)',
+        amber: s.getPropertyValue('--amber-main').trim() || '#d97706',
+        amberSoft: s.getPropertyValue('--amber-soft').trim() || 'rgba(217,119,6,0.14)',
+        violet: s.getPropertyValue('--violet-main').trim() || '#7c3aed',
+        border: s.getPropertyValue('--glass-border-subtle').trim() || 'rgba(15,23,42,0.12)',
+        surface: s.getPropertyValue('--glass-surface-elevated').trim() || 'rgba(255,255,255,0.82)'
+      };
+    }
+
+    function switchView(v) {
+      state.view = v;
+      ['concept', 'sim', 'eval'].forEach(function (k) {
+        document.getElementById('view-' + k).classList.toggle('active', k === v);
+        document.getElementById('nav-' + k).classList.toggle('active', k === v);
+        document.getElementById('tab-' + k).classList.toggle('active', k === v);
+      });
+      renderAll();
+    }
+
+    function setTheme(mode) {
+      state.themeMode = mode;
+      try {
+        if (mode === 'auto') {
+          localStorage.removeItem('cuda-lab-theme');
+          document.documentElement.removeAttribute('data-theme');
+        } else {
+          localStorage.setItem('cuda-lab-theme', mode);
+          document.documentElement.setAttribute('data-theme', mode);
+        }
+      } catch (e) {}
+      ['light', 'auto', 'dark'].forEach(function (m) {
+        document.getElementById('theme-' + m).classList.toggle('active', m === mode);
+      });
+      renderAll();
+    }
+
+    function setSpeed(spd) {
+      state.speed = spd;
+      document.getElementById('spd-05').classList.toggle('active', spd === 0.5);
+      document.getElementById('spd-10').classList.toggle('active', spd === 1);
+      document.getElementById('spd-20').classList.toggle('active', spd === 2);
+      if (state.playing) { stopTimer(); startTimer(); }
+    }
+
+    function stopTimer() {
+      if (state.timer !== null) { clearInterval(state.timer); state.timer = null; }
+    }
+
+    function startTimer() {
+      stopTimer();
+      state.timer = setInterval(function () {
+        if (state.step >= state.maxStep) {
+          state.playing = false;
+          stopTimer();
+          document.getElementById('btn-play').textContent = '▶ 自动推演';
+          return;
+        }
+        stepForward();
+      }, Math.max(300, Math.round(1400 / state.speed)));
+    }
+
+    function togglePlay() {
+      state.playing = !state.playing;
+      document.getElementById('btn-play').textContent = state.playing ? '⏸ 暂停' : '▶ 自动推演';
+      if (state.playing) {
+        if (state.step >= state.maxStep) state.step = 0;
+        renderAll();
+        startTimer();
+      } else {
+        stopTimer();
+      }
+    }
+
+    function stepForward() {
+      state.step = Math.min(state.maxStep, state.step + 1);
+      renderAll();
+    }
+
+    function resetSim() {
+      state.playing = false;
+      stopTimer();
+      document.getElementById('btn-play').textContent = '▶ 自动推演';
+      state.step = 0;
+      renderAll();
+    }
+
+    function toggleCausal() {
+      state.causal = !state.causal;
+      document.getElementById('btn-causal').textContent = state.causal ? '因果遮罩：开 (s=0)' : '因果遮罩：关';
+      renderAll();
+    }
+
+    function jumpStage(idx) {
+      state.step = idx;
+      renderAll();
+    }
+
+    function selectFault(idx) {
+      state.faultIdx = idx;
+      for (var i = 0; i < 3; i++) {
+        document.getElementById('fault-' + i).classList.toggle('selected', i === idx);
+      }
+      document.getElementById('fault-detail').textContent = FAULTS[idx];
+    }
+
+    function fmtBytes(bytes) {
+      var mib = bytes / (1024 * 1024);
+      if (mib >= 1024) return (mib / 1024).toFixed(2) + ' GiB';
+      if (mib >= 1) return mib.toFixed(1) + ' MiB';
+      return (bytes / 1024).toFixed(1) + ' KiB';
+    }
+
+    function updateMemCalc() {
+      var exp = parseInt(document.getElementById('sl-seq').value, 10);
+      var seq = Math.pow(2, exp);
+      var bh = parseInt(document.getElementById('sl-bh').value, 10);
+      var d = parseInt(document.getElementById('sl-d').value, 10);
+
+      document.getElementById('val-seq').textContent = String(seq);
+      document.getElementById('val-bh').textContent = String(bh);
+      document.getElementById('val-d').textContent = String(d);
+
+      var oneTable = bh * seq * seq * 4;
+      var twoTables = oneTable * 2;
+      var qkvo = 4 * bh * seq * d * 4;
+      var ratio = twoTables / Math.max(1, qkvo);
+
+      document.getElementById('mem-score').textContent = fmtBytes(oneTable);
+      document.getElementById('mem-prob').textContent = fmtBytes(oneTable);
+      document.getElementById('mem-total').textContent = fmtBytes(twoTables);
+      document.getElementById('mem-qkvo').textContent = fmtBytes(qkvo);
+      document.getElementById('mem-ratio').textContent = '中间表是本体的 ' + ratio.toFixed(1) + ' 倍';
+
+      var svg = document.getElementById('mem-svg');
+      var t = getTokens();
+      var maxRef = Math.max(twoTables, qkvo, 1024 * 1024);
+      var barMaxW = 540;
+      var wTables = Math.max(8, Math.round((twoTables / maxRef) * barMaxW));
+      var wQkvo = Math.max(8, Math.round((qkvo / maxRef) * barMaxW));
+      var scoreW = Math.round(wTables / 2);
+
+      svg.innerHTML =
+        '<text x="20" y="34" fill="' + t.text + '" font-size="13" font-weight="600">V0 中间两张大表 (score + prob)</text>' +
+        '<rect x="245" y="18" width="' + scoreW + '" height="24" rx="6" fill="' + t.rose + '" opacity="0.88"/>' +
+        '<rect x="' + (245 + scoreW + 2) + '" y="18" width="' + Math.max(4, wTables - scoreW - 2) + '" height="24" rx="6" fill="' + t.amber + '" opacity="0.88"/>' +
+        '<text x="' + Math.min(820, 255 + wTables) + '" y="35" fill="' + t.rose + '" font-size="13" font-weight="700" font-family="var(--font-mono)">' + fmtBytes(twoTables) + '</text>' +
+        '<text x="20" y="84" fill="' + t.text + '" font-size="13" font-weight="600">Q + K + V + O 全部本体</text>' +
+        '<rect x="245" y="68" width="' + wQkvo + '" height="24" rx="6" fill="' + t.emerald + '" opacity="0.88"/>' +
+        '<text x="' + Math.min(820, 255 + wQkvo) + '" y="85" fill="' + t.emerald + '" font-size="13" font-weight="700" font-family="var(--font-mono)">' + fmtBytes(qkvo) + '</text>' +
+        '<line x1="20" y1="114" x2="820" y2="114" stroke="' + t.border + '" stroke-dasharray="4 4"/>' +
+        '<text x="20" y="142" fill="' + t.sub + '" font-size="12.5">当前配置 BH=' + bh + ', S=T=' + seq + ', D=' + d + '：' +
+        (seq === 4096 && bh === 1 ? '正好对应教材标尺 64 MiB + 64 MiB = 128 MiB！' : '序列长度每翻倍，红橙色条立刻暴涨为 4 倍，而绿色本体条仅变 2 倍。') + '</text>';
+    }
+
+    function renderPipelineSvg() {
+      var svg = document.getElementById('sim-svg');
+      var t = getTokens();
+      var scoreTxt = state.causal ? '[0, -inf]' : '[0, 0]';
+      var probTxt = state.causal ? '[1.0, 0.0]' : '[0.5, 0.5]';
+      var lseTxt = state.causal ? '0.0000' : '0.6931 (ln2)';
+      var outTxt = state.causal ? '10.0' : '15.0';
+
+      var stages = [
+        { id: 1, name: '1. scores', sub: 'Q·K / √D', out: 'score=' + scoreTxt, meta: '40 REG · 0B SRAM', x: 24 },
+        { id: 2, name: '2. safe_softmax<2>', sub: '沿键轴 T 归一化', out: 'prob=' + probTxt, meta: '36 REG · 2KB SRAM', x: 226 },
+        { id: 3, name: '3. logsum', sub: '行级在线归约', out: 'LSE=' + lseTxt, meta: '21 REG · 1.25KB', x: 428 },
+        { id: 4, name: '4. apply_values', sub: 'Σ prob × V', out: 'O=' + outTxt, meta: '40 REG · 0B SRAM', x: 630 }
+      ];
+
+      var html = '';
+      // HBM work bar at bottom
+      html += '<rect x="24" y="182" width="792" height="66" rx="14" fill="' + t.surface + '" stroke="' + t.border + '" stroke-width="1.5"/>';
+      html += '<text x="40" y="206" fill="' + t.muted + '" font-size="12" font-weight="600">片外 HBM 工作区 work[2 × BH × S × T] 与输出（每次接力都要整表落盘再读回）</text>';
+
+      var scoreActive = state.step >= 1;
+      var probActive = state.step >= 2;
+      var lseActive = state.step >= 3;
+      var outActive = state.step >= 4;
+
+      html += '<rect x="40" y="216" width="180" height="24" rx="6" fill="' + (scoreActive ? t.roseSoft : t.border) + '" stroke="' + (scoreActive ? t.rose : t.border) + '"/>';
+      html += '<text x="130" y="232" text-anchor="middle" fill="' + (scoreActive ? t.rose : t.muted) + '" font-size="11.5" font-family="var(--font-mono)">score: ' + (scoreActive ? scoreTxt : '待写') + '</text>';
+
+      html += '<rect x="234" y="216" width="190" height="24" rx="6" fill="' + (probActive ? t.amberSoft : t.border) + '" stroke="' + (probActive ? t.amber : t.border) + '"/>';
+      html += '<text x="329" y="232" text-anchor="middle" fill="' + (probActive ? t.amber : t.muted) + '" font-size="11.5" font-family="var(--font-mono)">prob: ' + (probActive ? probTxt : '待写') + '</text>';
+
+      html += '<rect x="438" y="216" width="175" height="24" rx="6" fill="' + (lseActive ? t.blueSoft : t.border) + '" stroke="' + (lseActive ? t.blue : t.border) + '"/>';
+      html += '<text x="525" y="232" text-anchor="middle" fill="' + (lseActive ? t.blue : t.muted) + '" font-size="11.5" font-family="var(--font-mono)">LSE: ' + (lseActive ? lseTxt : '待写') + '</text>';
+
+      html += '<rect x="627" y="216" width="173" height="24" rx="6" fill="' + (outActive ? t.emeraldSoft : t.border) + '" stroke="' + (outActive ? t.emerald : t.border) + '"/>';
+      html += '<text x="713" y="232" text-anchor="middle" fill="' + (outActive ? t.emerald : t.muted) + '" font-size="11.5" font-family="var(--font-mono)">O: ' + (outActive ? outTxt : '待写') + '</text>';
+
+      for (var i = 0; i < stages.length; i++) {
+        var st = stages[i];
+        var isCur = state.step === st.id;
+        var isDone = state.step > st.id;
+        var strokeCol = isCur ? t.blue : (isDone ? t.emerald : t.border);
+        var fillCol = isCur ? t.blueSoft : t.surface;
+        html += '<g style="cursor:pointer" onclick="jumpStage(' + st.id + ')">';
+        html += '<rect x="' + st.x + '" y="22" width="186" height="126" rx="16" fill="' + fillCol + '" stroke="' + strokeCol + '" stroke-width="' + (isCur ? '2.5' : '1.5') + '"/>';
+        html += '<text x="' + (st.x + 14) + '" y="48" fill="' + t.text + '" font-size="13.5" font-weight="700">' + st.name + '</text>';
+        html += '<text x="' + (st.x + 14) + '" y="70" fill="' + t.sub + '" font-size="12">' + st.sub + '</text>';
+        html += '<text x="' + (st.x + 14) + '" y="102" fill="' + (isCur || isDone ? t.blue : t.muted) + '" font-size="12.5" font-weight="700" font-family="var(--font-mono)">' + st.out + '</text>';
+        html += '<text x="' + (st.x + 14) + '" y="132" fill="' + t.muted + '" font-size="11" font-family="var(--font-mono)">' + st.meta + '</text>';
+        html += '</g>';
+        if (i < 3) {
+          var ax = st.x + 188;
+          html += '<line x1="' + ax + '" y1="85" x2="' + (ax + 12) + '" y2="85" stroke="' + (state.step > st.id ? t.emerald : t.muted) + '" stroke-width="2"/>';
+          html += '<polygon points="' + (ax + 14) + ',85 ' + (ax + 8) + ',80 ' + (ax + 8) + ',90" fill="' + (state.step > st.id ? t.emerald : t.muted) + '"/>';
+        }
+      }
+      svg.innerHTML = html;
+
+      var narrations = [
+        '准备阶段（0/4）：主机 api.cu 一次性借出 work[2×BH×S×T] 显存块，输入 Q=[0], K=[1,2], V=[10,20] (D=1) 已上传。点击“+ 单步”启动第 1 个核函数。',
+        '第 1 阶段（scores）：每个线程块负责 1 条查询，块内 256 线程跨步领取不同键 t，顺序做点积并乘 1/√D。当前写出 score=' + scoreTxt + ' 到 HBM 前半区' + (state.causal ? '（未来键 t=1 已被提前写为 -INFINITY）。' : '。'),
+        '第 2 阶段（safe_softmax<2>）：再次启动 BH×S 个线程块，读回刚刚写进 HBM 的 score 表，利用 2048B 共享内存完成行内归约，写出 probability=' + probTxt + ' 到 HBM 后半区。',
+        '第 3 阶段（logsum）：第 3 次启动重扫 score 表，跳过 -INFINITY 项合成全行 State，由块内 0 号线程写出标量 LSE=' + lseTxt + '。它不是多余扫描，而是反向重计算概率的唯一凭证。',
+        '第 4 阶段（apply_values）：第 4 次启动中每个线程独占输出通道 d，沿键轴 t=0..T-1 用 fmaf 累加 probability×V，最终写出 O=' + outTxt + '。4 次启动清晰透明，但整张 S×T 中间表在 HBM 来回了多趟！'
+      ];
+      document.getElementById('step-badge').textContent = '阶段 ' + state.step + ' / ' + state.maxStep;
+      document.getElementById('narration-box').textContent = narrations[state.step];
+    }
+
+    function renderAll() {
+      updateMemCalc();
+      renderPipelineSvg();
+      selectFault(state.faultIdx);
+    }
+
+    (function init() {
+      var saved = null;
+      try { saved = localStorage.getItem('cuda-lab-theme'); } catch (e) {}
+      var mode = (saved === 'light' || saved === 'dark') ? saved : 'auto';
+      setTheme(mode);
+      var mq = window.matchMedia('(prefers-color-scheme: dark)');
+      if (mq && mq.addEventListener) {
+        mq.addEventListener('change', function () { renderAll(); });
+      }
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

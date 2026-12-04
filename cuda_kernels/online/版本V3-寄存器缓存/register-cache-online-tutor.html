@@ -1,594 +1,666 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="auto">
+<html lang="zh-CN">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="color-scheme" content="light dark" />
-  <meta name="description" content="Online Softmax V3 寄存器缓存交互演示：cache[32] 跨步映射 j=t+k*256 与 8192 列上限。" />
-  <title>V3 寄存器缓存 — Online Softmax 光学亚克力实验室</title>
-  <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/regular.css" />
-  <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/medium.css" />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Online Softmax V3 寄存器缓存交互式微架构实验室：每线程 cache[32] 跨步映射 j = t + k*256 与 256×32 = 8192 拒收红线">
+  <title>Online Softmax V3 · 寄存器缓存交互实验室</title>
+  <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/regular.css">
+  <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/medium.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
   <script>
-    (function(){try{var t=localStorage.getItem('agy-tutor-theme');document.documentElement.setAttribute('data-theme',(t==='light'||t==='dark')?t:'auto');}catch(e){document.documentElement.setAttribute('data-theme','auto');}})();
+    (function () {
+      try {
+        var saved = localStorage.getItem('cuda-lab-theme');
+        if (saved === 'light' || saved === 'dark') {
+          document.documentElement.setAttribute('data-theme', saved);
+        } else {
+          document.documentElement.removeAttribute('data-theme');
+        }
+      } catch (e) {}
+    })();
   </script>
   <style>
     :root {
       color-scheme: light dark;
+      --font-sans: "Inter", "HarmonyOS Sans SC", "HarmonyOS_Regular", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-display: "Inter", "HarmonyOS Sans SC", "HarmonyOS_Medium", "HarmonyOS_Regular", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
       --bg-page: #e8eef5;
       --bg-grid-line: rgba(15, 23, 42, 0.045);
       --bg-watermark: rgba(15, 23, 42, 0.042);
-
-      --glass-surface: rgba(255, 255, 255, 0.54);
-      --glass-surface-elevated: rgba(255, 255, 255, 0.78);
-      --glass-surface-subtle: rgba(255, 255, 255, 0.36);
-      --glass-slab-heavy: rgba(248, 250, 252, 0.68);
-      --glass-recessed: rgba(216, 226, 238, 0.55);
-
+      --glass-surface: rgba(255, 255, 255, 0.56);
+      --glass-surface-elevated: rgba(255, 255, 255, 0.82);
+      --glass-surface-subtle: rgba(255, 255, 255, 0.38);
+      --glass-slab-heavy: rgba(248, 250, 252, 0.72);
+      --glass-recessed: rgba(214, 224, 237, 0.58);
       --glass-rim-top: rgba(255, 255, 255, 0.96);
       --glass-rim-left: rgba(255, 255, 255, 0.82);
       --glass-rim-right: rgba(15, 23, 42, 0.08);
       --glass-rim-bottom: rgba(15, 23, 42, 0.14);
       --glass-border-subtle: rgba(15, 23, 42, 0.08);
-
-      --glass-inner-shadow:
-        inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.92),
-        inset -1.5px -2px 3px 0 rgba(15, 23, 42, 0.06),
-        inset 0 0 28px rgba(255, 255, 255, 0.18);
-      --recess-inner-shadow:
-        inset 2px 4px 10px rgba(15, 23, 42, 0.11),
-        inset -1px -2px 4px rgba(255, 255, 255, 0.75);
-      --shadow-liquid-card:
-        0 18px 42px -16px rgba(15, 23, 42, 0.16),
-        0 4px 12px rgba(15, 23, 42, 0.06);
-
+      --glass-inner-shadow: inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.92), inset -1.5px -2px 3px 0 rgba(15, 23, 42, 0.06), inset 0 0 28px rgba(255, 255, 255, 0.18);
+      --recess-inner-shadow: inset 2px 4px 10px rgba(15, 23, 42, 0.12), inset -1px -2px 4px rgba(255, 255, 255, 0.78);
+      --shadow-liquid-card: 12px 18px 40px -14px rgba(15, 23, 42, 0.14), 2px 6px 14px -4px rgba(15, 23, 42, 0.07);
+      --shadow-liquid-float: 16px 24px 48px -16px rgba(15, 23, 42, 0.18), 4px 8px 18px -6px rgba(15, 23, 42, 0.08);
+      --orb-a: rgba(5, 150, 105, 0.20);
+      --orb-b: rgba(124, 58, 237, 0.17);
+      --orb-c: rgba(225, 29, 72, 0.14);
       --text-main: #0f172a;
       --text-sub: #334155;
-      --text-muted: #64748b;
+      --text-muted: #5b687c;
       --blue-main: #2563eb;
+      --blue-soft: rgba(37, 99, 235, 0.13);
       --emerald-main: #059669;
+      --emerald-soft: rgba(5, 150, 105, 0.13);
       --rose-main: #e11d48;
+      --rose-soft: rgba(225, 29, 72, 0.13);
       --amber-main: #d97706;
-      --svg-grid: rgba(15, 23, 42, 0.12);
-      --svg-text: #0f172a;
-      --svg-muted: #475569;
-
-      --font-sans: "Inter", "HarmonyOS Sans SC", "HarmonyOS_Regular", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-      --font-display: "Inter", "HarmonyOS Sans SC", "HarmonyOS_Medium", "HarmonyOS_Regular", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-      --font-mono: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+      --amber-soft: rgba(217, 119, 6, 0.14);
+      --violet-main: #7c3aed;
+      --violet-soft: rgba(124, 58, 237, 0.13);
       --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
     }
-
     @media (prefers-color-scheme: dark) {
       :root:not([data-theme="light"]) {
         --bg-page: #05080f;
         --bg-grid-line: rgba(148, 163, 184, 0.055);
         --bg-watermark: rgba(148, 163, 184, 0.045);
-
-        --glass-surface: rgba(15, 23, 38, 0.58);
-        --glass-surface-elevated: rgba(24, 36, 58, 0.76);
-        --glass-surface-subtle: rgba(10, 16, 28, 0.46);
-        --glass-slab-heavy: rgba(12, 19, 32, 0.74);
-        --glass-recessed: rgba(4, 7, 14, 0.65);
-
+        --glass-surface: rgba(15, 23, 38, 0.60);
+        --glass-surface-elevated: rgba(24, 36, 58, 0.80);
+        --glass-surface-subtle: rgba(10, 16, 28, 0.48);
+        --glass-slab-heavy: rgba(12, 19, 32, 0.76);
+        --glass-recessed: rgba(4, 7, 14, 0.68);
         --glass-rim-top: rgba(255, 255, 255, 0.30);
         --glass-rim-left: rgba(255, 255, 255, 0.19);
-        --glass-rim-right: rgba(0, 0, 0, 0.48);
-        --glass-rim-bottom: rgba(0, 0, 0, 0.75);
-        --glass-border-subtle: rgba(255, 255, 255, 0.08);
-
-        --glass-inner-shadow:
-          inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.22),
-          inset -1.5px -2px 3px 0 rgba(0, 0, 0, 0.60),
-          inset 0 0 28px rgba(59, 130, 246, 0.09);
-        --recess-inner-shadow:
-          inset 2px 4px 12px rgba(0, 0, 0, 0.75),
-          inset -1px -1px 2px rgba(255, 255, 255, 0.08);
-        --shadow-liquid-card:
-          0 20px 48px -14px rgba(0, 0, 0, 0.65),
-          0 4px 14px rgba(0, 0, 0, 0.35);
-
+        --glass-rim-right: rgba(0, 0, 0, 0.50);
+        --glass-rim-bottom: rgba(0, 0, 0, 0.76);
+        --glass-border-subtle: rgba(255, 255, 255, 0.09);
+        --glass-inner-shadow: inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.22), inset -1.5px -2px 3px 0 rgba(0, 0, 0, 0.60), inset 0 0 28px rgba(59, 130, 246, 0.09);
+        --recess-inner-shadow: inset 2px 4px 12px rgba(0, 0, 0, 0.76), inset -1px -1px 2px rgba(255, 255, 255, 0.08);
+        --shadow-liquid-card: 14px 20px 44px -14px rgba(0, 0, 0, 0.62), 2px 6px 16px -4px rgba(0, 0, 0, 0.40);
+        --shadow-liquid-float: 18px 26px 52px -16px rgba(0, 0, 0, 0.72), 4px 8px 20px -6px rgba(0, 0, 0, 0.48);
+        --orb-a: rgba(52, 211, 153, 0.20);
+        --orb-b: rgba(167, 139, 250, 0.17);
+        --orb-c: rgba(251, 113, 133, 0.15);
         --text-main: #f8fafc;
-        --text-sub: #94a3b8;
-        --text-muted: #64748b;
-        --blue-main: #3b82f6;
-        --emerald-main: #10b981;
-        --rose-main: #f43f5e;
-        --amber-main: #f59e0b;
-        --svg-grid: rgba(148, 163, 184, 0.16);
-        --svg-text: #f8fafc;
-        --svg-muted: #94a3b8;
+        --text-sub: #cbd5e1;
+        --text-muted: #94a3b8;
+        --blue-main: #60a5fa;
+        --blue-soft: rgba(96, 165, 250, 0.17);
+        --emerald-main: #34d399;
+        --emerald-soft: rgba(52, 211, 153, 0.16);
+        --rose-main: #fb7185;
+        --rose-soft: rgba(251, 113, 133, 0.16);
+        --amber-main: #fbbf24;
+        --amber-soft: rgba(251, 191, 36, 0.16);
+        --violet-main: #a78bfa;
+        --violet-soft: rgba(167, 139, 250, 0.17);
       }
     }
-
     [data-theme="dark"] {
       --bg-page: #05080f;
       --bg-grid-line: rgba(148, 163, 184, 0.055);
       --bg-watermark: rgba(148, 163, 184, 0.045);
-
-      --glass-surface: rgba(15, 23, 38, 0.58);
-      --glass-surface-elevated: rgba(24, 36, 58, 0.76);
-      --glass-surface-subtle: rgba(10, 16, 28, 0.46);
-      --glass-slab-heavy: rgba(12, 19, 32, 0.74);
-      --glass-recessed: rgba(4, 7, 14, 0.65);
-
+      --glass-surface: rgba(15, 23, 38, 0.60);
+      --glass-surface-elevated: rgba(24, 36, 58, 0.80);
+      --glass-surface-subtle: rgba(10, 16, 28, 0.48);
+      --glass-slab-heavy: rgba(12, 19, 32, 0.76);
+      --glass-recessed: rgba(4, 7, 14, 0.68);
       --glass-rim-top: rgba(255, 255, 255, 0.30);
       --glass-rim-left: rgba(255, 255, 255, 0.19);
-      --glass-rim-right: rgba(0, 0, 0, 0.48);
-      --glass-rim-bottom: rgba(0, 0, 0, 0.75);
-      --glass-border-subtle: rgba(255, 255, 255, 0.08);
-
-      --glass-inner-shadow:
-        inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.22),
-        inset -1.5px -2px 3px 0 rgba(0, 0, 0, 0.60),
-        inset 0 0 28px rgba(59, 130, 246, 0.09);
-      --recess-inner-shadow:
-        inset 2px 4px 12px rgba(0, 0, 0, 0.75),
-        inset -1px -1px 2px rgba(255, 255, 255, 0.08);
-      --shadow-liquid-card:
-        0 20px 48px -14px rgba(0, 0, 0, 0.65),
-        0 4px 14px rgba(0, 0, 0, 0.35);
-
+      --glass-rim-right: rgba(0, 0, 0, 0.50);
+      --glass-rim-bottom: rgba(0, 0, 0, 0.76);
+      --glass-border-subtle: rgba(255, 255, 255, 0.09);
+      --glass-inner-shadow: inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.22), inset -1.5px -2px 3px 0 rgba(0, 0, 0, 0.60), inset 0 0 28px rgba(59, 130, 246, 0.09);
+      --recess-inner-shadow: inset 2px 4px 12px rgba(0, 0, 0, 0.76), inset -1px -1px 2px rgba(255, 255, 255, 0.08);
+      --shadow-liquid-card: 14px 20px 44px -14px rgba(0, 0, 0, 0.62), 2px 6px 16px -4px rgba(0, 0, 0, 0.40);
+      --shadow-liquid-float: 18px 26px 52px -16px rgba(0, 0, 0, 0.72), 4px 8px 20px -6px rgba(0, 0, 0, 0.48);
+      --orb-a: rgba(52, 211, 153, 0.20);
+      --orb-b: rgba(167, 139, 250, 0.17);
+      --orb-c: rgba(251, 113, 133, 0.15);
       --text-main: #f8fafc;
-      --text-sub: #94a3b8;
-      --text-muted: #64748b;
-      --blue-main: #3b82f6;
-      --emerald-main: #10b981;
-      --rose-main: #f43f5e;
-      --amber-main: #f59e0b;
-      --svg-grid: rgba(148, 163, 184, 0.16);
-      --svg-text: #f8fafc;
-      --svg-muted: #94a3b8;
+      --text-sub: #cbd5e1;
+      --text-muted: #94a3b8;
+      --blue-main: #60a5fa;
+      --blue-soft: rgba(96, 165, 250, 0.17);
+      --emerald-main: #34d399;
+      --emerald-soft: rgba(52, 211, 153, 0.16);
+      --rose-main: #fb7185;
+      --rose-soft: rgba(251, 113, 133, 0.16);
+      --amber-main: #fbbf24;
+      --amber-soft: rgba(251, 191, 36, 0.16);
+      --violet-main: #a78bfa;
+      --violet-soft: rgba(167, 139, 250, 0.17);
     }
-
     * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: var(--font-sans);
-      background: var(--bg-page);
-      color: var(--text-sub);
-      line-height: 1.65;
-      font-size: 15px;
-      min-height: 100vh;
-      overflow-x: hidden;
-    }
-
-    /* Pillar 1: Depth Plane (z-index: 0) */
-    .depth-plane {
-      position: fixed;
-      inset: 0;
-      z-index: 0;
-      pointer-events: none;
-      overflow: hidden;
-      background-image:
-        linear-gradient(to right, var(--bg-grid-line) 1px, transparent 1px),
-        linear-gradient(to bottom, var(--bg-grid-line) 1px, transparent 1px);
-      background-size: 64px 64px;
-    }
-    .depth-backlight-a {
-      position: absolute;
-      width: 560px;
-      height: 560px;
-      top: -120px;
-      left: 14%;
-      border-radius: 50%;
-      background: radial-gradient(circle, rgba(37, 99, 235, 0.18), transparent 70%);
-      filter: blur(55px);
-      animation: breathe 11s ease-in-out infinite alternate;
-    }
-    .depth-backlight-b {
-      position: absolute;
-      width: 480px;
-      height: 480px;
-      bottom: -100px;
-      right: 6%;
-      border-radius: 50%;
-      background: radial-gradient(circle, rgba(5, 150, 105, 0.14), transparent 70%);
-      filter: blur(55px);
-      animation: breathe 14s ease-in-out infinite alternate-reverse;
-    }
-    .depth-watermark {
-      position: absolute;
-      right: -24px;
-      bottom: 4%;
-      font-family: var(--font-mono);
-      font-size: clamp(4.5rem, 11vw, 9.5rem);
-      font-weight: 700;
-      letter-spacing: -0.04em;
-      color: var(--bg-watermark);
-      user-select: none;
-      white-space: nowrap;
-    }
-    .frosted-grain-overlay {
-      position: fixed;
-      inset: 0;
-      z-index: 0;
-      pointer-events: none;
-      opacity: 0.032;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-    }
-    @keyframes breathe {
-      from { transform: translate(0, 0) scale(1); }
-      to { transform: translate(22px, -16px) scale(1.06); }
-    }
-
-    /* Layout Shell: Floating Quartz Dock + Main Stage */
-    .app-shell {
-      position: relative;
-      z-index: 1;
-      display: flex;
-      gap: 24px;
-      max-width: 1320px;
-      margin: 0 auto;
-      padding: 20px 22px 64px;
-    }
-    aside.floating-sidebar {
-      position: sticky;
-      top: 20px;
-      align-self: flex-start;
-      width: 232px;
-      flex-shrink: 0;
-      padding: 18px 16px;
-      border-radius: 28px;
-      background: var(--glass-slab-heavy);
-      backdrop-filter: blur(42px) saturate(190%);
-      -webkit-backdrop-filter: blur(42px) saturate(190%);
-      border-top: 1px solid var(--glass-rim-top);
-      border-left: 1px solid var(--glass-rim-left);
-      border-right: 1px solid var(--glass-rim-right);
-      border-bottom: 1px solid var(--glass-rim-bottom);
-      box-shadow: var(--glass-inner-shadow), var(--shadow-liquid-card);
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-    .dock-brand {
-      font-family: var(--font-display);
-      font-weight: 700;
-      font-size: 0.96rem;
-      color: var(--text-main);
-      padding-bottom: 10px;
-      border-bottom: 1px solid var(--glass-border-subtle);
-    }
-    .dock-group-title {
-      font-size: 0.74rem;
-      font-weight: 600;
-      color: var(--text-muted);
-      margin: 0 0 6px 6px;
-    }
-    .dock-nav { display: flex; flex-direction: column; gap: 4px; }
-    .dock-link {
-      display: block;
-      text-decoration: none;
-      color: var(--text-sub);
-      font-size: 0.86rem;
-      font-weight: 500;
-      padding: 7px 11px;
-      border-radius: 12px;
-      transition: transform 0.22s var(--ease-spring), background 0.18s;
-    }
-    .dock-link:hover {
-      background: var(--glass-surface-elevated);
-      color: var(--text-main);
-      transform: translateY(-2px) scale(1.02);
-    }
-
-    /* Milled Recessed Wells (Negative Depth) */
-    .recessed-well {
-      background: var(--glass-recessed);
-      box-shadow: var(--recess-inner-shadow);
-      border-top: 1px solid var(--glass-rim-bottom);
-      border-left: 1px solid var(--glass-rim-right);
-      border-right: 1px solid var(--glass-rim-left);
-      border-bottom: 1px solid var(--glass-rim-top);
-      border-radius: 14px;
-      padding: 4px;
-    }
-    .theme-pill-box { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
-    .theme-btn {
-      border: 0;
-      background: transparent;
-      color: var(--text-muted);
-      font-family: var(--font-sans);
-      font-size: 0.76rem;
-      font-weight: 600;
-      padding: 6px 4px;
-      border-radius: 10px;
-      cursor: pointer;
-      transition: transform 0.2s var(--ease-spring), background 0.16s, color 0.16s;
-    }
-    .theme-btn.active {
-      background: var(--glass-surface-elevated);
-      color: var(--blue-main);
-      box-shadow: var(--glass-inner-shadow);
-    }
-
-    /* Main Content Column */
-    .main-stage { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
-    .view-header-strip {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 14px;
-      padding: 18px 22px;
-      border-radius: 22px;
-      background: var(--glass-surface);
-      backdrop-filter: blur(28px) saturate(165%);
-      -webkit-backdrop-filter: blur(28px) saturate(165%);
-      border-top: 1px solid var(--glass-rim-top);
-      border-left: 1px solid var(--glass-rim-left);
-      border-right: 1px solid var(--glass-rim-right);
-      border-bottom: 1px solid var(--glass-rim-bottom);
-      box-shadow: var(--glass-inner-shadow), var(--shadow-liquid-card);
-    }
-    h1, h2 { font-family: var(--font-display); color: var(--text-main); margin: 0; letter-spacing: -0.02em; }
-    h1 { font-size: 1.4rem; }
-    h2 { font-size: 1.08rem; margin-bottom: 10px; }
-    .subtitle { margin: 4px 0 0; font-size: 0.88rem; color: var(--text-muted); max-width: 66ch; }
-
-    /* Elevated Acrylic Slab */
-    .engine-deck, .article-card {
-      padding: 20px 22px;
-      border-radius: 22px;
-      background: var(--glass-surface);
-      backdrop-filter: blur(30px) saturate(170%);
-      -webkit-backdrop-filter: blur(30px) saturate(170%);
-      border-top: 1px solid var(--glass-rim-top);
-      border-left: 1px solid var(--glass-rim-left);
-      border-right: 1px solid var(--glass-rim-right);
-      border-bottom: 1px solid var(--glass-rim-bottom);
-      box-shadow: var(--glass-inner-shadow), var(--shadow-liquid-card);
-    }
-
-    /* Spring Tactile Micro-Switches */
-    .subtab-segmented-control { display: inline-flex; flex-wrap: wrap; gap: 4px; }
-    .tactile-btn {
-      border: 1px solid transparent;
-      background: transparent;
-      color: var(--text-sub);
-      font-family: var(--font-sans);
-      font-size: 0.82rem;
-      font-weight: 600;
-      padding: 6px 12px;
-      border-radius: 10px;
-      cursor: pointer;
-      transition: transform 0.22s var(--ease-spring), background 0.16s, box-shadow 0.16s;
-    }
-    .tactile-btn:hover { transform: translateY(-2px) scale(1.03); color: var(--text-main); }
+    html, body { margin: 0; padding: 0; min-height: 100%; }
+    body { font-family: var(--font-sans); background: var(--bg-page); color: var(--text-main); line-height: 1.65; overflow-x: hidden; -webkit-font-smoothing: antialiased; }
+    .depth-plane { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; background-image: linear-gradient(to right, var(--bg-grid-line) 1px, transparent 1px), linear-gradient(to bottom, var(--bg-grid-line) 1px, transparent 1px); background-size: 64px 64px; }
+    .depth-watermark { position: fixed; right: -2vw; bottom: -4vh; font-family: var(--font-mono); font-size: clamp(68px, 13vw, 172px); font-weight: 700; letter-spacing: -0.04em; color: var(--bg-watermark); white-space: nowrap; user-select: none; }
+    .ambient-orb { position: absolute; border-radius: 50%; filter: blur(55px); animation: orbBreath 14s ease-in-out infinite alternate; }
+    .ambient-orb.a { width: 42vw; height: 42vw; left: -10vw; top: -12vh; background: radial-gradient(circle, var(--orb-a), transparent 70%); }
+    .ambient-orb.b { width: 38vw; height: 38vw; right: -8vw; top: 18vh; background: radial-gradient(circle, var(--orb-b), transparent 70%); animation-delay: -5s; }
+    .ambient-orb.c { width: 34vw; height: 34vw; left: 28vw; bottom: -14vh; background: radial-gradient(circle, var(--orb-c), transparent 70%); animation-delay: -9s; }
+    .frosted-grain-overlay { position: fixed; inset: 0; opacity: 0.035; pointer-events: none; }
+    @keyframes orbBreath { 0% { transform: translate3d(0, 0, 0) scale(1); } 100% { transform: translate3d(20px, -16px, 0) scale(1.07); } }
+    .app-shell { position: relative; z-index: 1; display: grid; grid-template-columns: 256px minmax(0, 1fr); gap: 24px; max-width: 1440px; margin: 0 auto; padding: 20px; min-height: 100vh; }
+    .acrylic-slab { background: var(--glass-surface); backdrop-filter: blur(30px) saturate(180%); -webkit-backdrop-filter: blur(30px) saturate(180%); border-radius: 24px; border-top: 1.5px solid var(--glass-rim-top); border-left: 1.5px solid var(--glass-rim-left); border-right: 1.5px solid var(--glass-rim-right); border-bottom: 1.5px solid var(--glass-rim-bottom); box-shadow: var(--glass-inner-shadow), var(--shadow-liquid-card); }
+    .floating-sidebar { position: sticky; top: 20px; height: calc(100vh - 40px); display: flex; flex-direction: column; gap: 16px; padding: 20px 16px; border-radius: 28px; background: var(--glass-slab-heavy); backdrop-filter: blur(42px) saturate(190%); -webkit-backdrop-filter: blur(42px) saturate(190%); border-top: 1.5px solid var(--glass-rim-top); border-left: 1.5px solid var(--glass-rim-left); border-right: 1.5px solid var(--glass-rim-right); border-bottom: 1.5px solid var(--glass-rim-bottom); box-shadow: var(--glass-inner-shadow), var(--shadow-liquid-float); overflow-y: auto; }
+    .brand-block { padding: 4px 6px 12px; border-bottom: 1px solid var(--glass-border-subtle); }
+    .brand-tag { display: inline-block; font-family: var(--font-mono); font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--emerald-soft); color: var(--emerald-main); }
+    .brand-title { margin: 8px 0 2px; font-family: var(--font-display); font-size: 16px; font-weight: 700; line-height: 1.3; }
+    .brand-sub { margin: 0; font-size: 12px; color: var(--text-muted); }
+    .nav-group-label { font-size: 11px; font-weight: 600; color: var(--text-muted); padding: 0 8px; margin-bottom: 6px; }
+    .dock-nav { display: flex; flex-direction: column; gap: 6px; }
+    .dock-btn { width: 100%; text-align: left; border: 1px solid transparent; background: transparent; color: var(--text-sub); font-family: var(--font-sans); font-size: 13.5px; font-weight: 500; padding: 10px 12px; border-radius: 14px; cursor: pointer; transition: transform 0.22s var(--ease-spring), background 0.18s ease, color 0.18s ease; }
+    .dock-btn:hover { background: var(--glass-surface-subtle); color: var(--text-main); transform: translateY(-1.5px); }
+    .dock-btn.active { background: var(--glass-surface-elevated); color: var(--blue-main); font-weight: 600; border-top: 1px solid var(--glass-rim-top); border-left: 1px solid var(--glass-rim-left); border-right: 1px solid var(--glass-rim-right); border-bottom: 1px solid var(--glass-rim-bottom); box-shadow: var(--glass-inner-shadow); }
+    .sidebar-kpi { padding: 12px; border-radius: 16px; background: var(--glass-recessed); box-shadow: var(--recess-inner-shadow); font-size: 12px; color: var(--text-sub); }
+    .sidebar-kpi strong { display: block; font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 15px; color: var(--emerald-main); margin-top: 2px; }
+    .sidebar-footer { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--glass-border-subtle); display: flex; flex-direction: column; gap: 10px; }
+    .recessed-well { background: var(--glass-recessed); border-top: 1px solid var(--glass-rim-bottom); border-left: 1px solid var(--glass-rim-right); border-right: 1px solid var(--glass-rim-left); border-bottom: 1px solid var(--glass-rim-top); box-shadow: var(--recess-inner-shadow); border-radius: 14px; padding: 4px; display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+    .seg-btn { border: none; background: transparent; color: var(--text-sub); font-family: var(--font-sans); font-size: 12.5px; font-weight: 500; padding: 6px 11px; border-radius: 10px; cursor: pointer; transition: transform 0.2s var(--ease-spring), background 0.18s ease, color 0.18s ease; }
+    .seg-btn.active { background: var(--glass-surface-elevated); color: var(--text-main); font-weight: 600; box-shadow: var(--glass-inner-shadow); }
+    .seg-btn:active { transform: translateY(1.5px) scale(0.97); }
+    .workspace { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+    .view-header-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 18px 22px; }
+    .view-header-strip h1 { margin: 0; font-family: var(--font-display); font-size: clamp(20px, 2.3vw, 26px); font-weight: 700; letter-spacing: -0.02em; }
+    .view-subtitle { margin: 4px 0 0; font-size: 13.5px; color: var(--text-sub); }
+    .view-panel { display: none; flex-direction: column; gap: 18px; }
+    .view-panel.active { display: flex; }
+    .article-card, .engine-deck, .gauge-card { padding: 20px 22px; }
+    .section-title { margin: 0 0 10px; font-family: var(--font-display); font-size: 17px; font-weight: 700; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .mini-card { padding: 14px 16px; border-radius: 16px; background: var(--glass-surface-elevated); border: 1px solid var(--glass-border-subtle); box-shadow: var(--glass-inner-shadow); }
+    .mini-card h3 { margin: 0 0 6px; font-size: 14px; font-weight: 700; }
+    .mini-card p { margin: 0; font-size: 13px; color: var(--text-sub); }
+    .pill { display: inline-block; font-family: var(--font-mono); font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; margin-bottom: 6px; }
+    .pill.blue { background: var(--blue-soft); color: var(--blue-main); }
+    .pill.rose { background: var(--rose-soft); color: var(--rose-main); }
+    .pill.emerald { background: var(--emerald-soft); color: var(--emerald-main); }
+    .pill.amber { background: var(--amber-soft); color: var(--amber-main); }
+    .data-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+    .data-table th, .data-table td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--glass-border-subtle); vertical-align: top; }
+    .data-table th { color: var(--text-muted); font-weight: 600; font-size: 12px; }
+    .slider-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 14px; padding: 10px 14px; border-radius: 14px; background: var(--glass-recessed); box-shadow: var(--recess-inner-shadow); font-size: 13px; }
+    .slider-row input[type="range"] { flex: 1 1 200px; accent-color: var(--emerald-main); }
+    .sim-action-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .tactile-btn { font-family: var(--font-sans); font-size: 13px; font-weight: 600; padding: 8px 14px; border-radius: 12px; cursor: pointer; color: var(--text-main); background: var(--glass-surface-elevated); border-top: 1.5px solid var(--glass-rim-top); border-left: 1.5px solid var(--glass-rim-left); border-right: 1.5px solid var(--glass-rim-right); border-bottom: 1.5px solid var(--glass-rim-bottom); box-shadow: var(--glass-inner-shadow); transition: transform 0.22s var(--ease-spring), box-shadow 0.16s ease; }
+    .tactile-btn:hover { transform: translateY(-2px) scale(1.03); }
     .tactile-btn:active { transform: translateY(1.5px) scale(0.97); box-shadow: var(--recess-inner-shadow); }
-    .tactile-btn.active {
-      background: var(--glass-surface-elevated);
-      color: var(--blue-main);
-      border-top: 1px solid var(--glass-rim-top);
-      border-left: 1px solid var(--glass-rim-left);
-      box-shadow: var(--glass-inner-shadow);
-    }
-    .action-btn {
-      border-top: 1px solid var(--glass-rim-top);
-      border-left: 1px solid var(--glass-rim-left);
-      border-right: 1px solid var(--glass-rim-right);
-      border-bottom: 1px solid var(--glass-rim-bottom);
-      background: var(--glass-surface-elevated);
-      color: var(--text-main);
-      font-family: var(--font-sans);
-      font-size: 0.83rem;
-      font-weight: 600;
-      padding: 7px 14px;
-      border-radius: 12px;
-      cursor: pointer;
-      box-shadow: var(--glass-inner-shadow);
-      transition: transform 0.22s var(--ease-spring);
-    }
-    .action-btn:hover { transform: translateY(-2px) scale(1.03); }
-    .action-btn:active { transform: translateY(1.5px) scale(0.97); box-shadow: var(--recess-inner-shadow); }
-    .action-btn.primary { background: var(--blue-main); color: #ffffff; }
-
-    .sim-action-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-    .gauge-card {
-      padding: 11px 14px;
-      border-radius: 14px;
-      background: var(--glass-surface-subtle);
-      border-top: 1px solid var(--glass-rim-top);
-      border-left: 1px solid var(--glass-rim-left);
-      border-right: 1px solid var(--glass-rim-right);
-      border-bottom: 1px solid var(--glass-rim-bottom);
-    }
-    .gauge-label { font-size: 0.76rem; color: var(--text-muted); }
-    .gauge-val {
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-      font-size: 1.06rem;
-      font-weight: 700;
-      color: var(--text-main);
-      margin-top: 2px;
-    }
-    .conveyor-box {
-      padding: 12px;
-      border-radius: 16px;
-      background: var(--glass-recessed);
-      box-shadow: var(--recess-inner-shadow);
-      border-top: 1px solid var(--glass-rim-bottom);
-      border-left: 1px solid var(--glass-rim-right);
-      border-right: 1px solid var(--glass-rim-left);
-      border-bottom: 1px solid var(--glass-rim-top);
-      overflow-x: auto;
-    }
-    .note-well {
-      margin-top: 14px;
-      padding: 12px 15px;
-      border-radius: 14px;
-      border-left: 4px solid var(--blue-main);
-      background: var(--glass-surface-subtle);
-      font-size: 0.9rem;
-      max-width: 72ch;
-    }
-    .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
-    code {
-      font-family: var(--font-mono);
-      background: var(--glass-recessed);
-      padding: 1px 6px;
-      border-radius: 6px;
-      font-size: 0.86em;
-    }
-    input[type="range"] { accent-color: var(--blue-main); }
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.86rem; }
-    th, td {
-      border: 1px solid var(--glass-border-subtle);
-      padding: 8px 10px;
-      text-align: left;
-      font-variant-numeric: tabular-nums;
-    }
-    th { background: var(--glass-surface-subtle); color: var(--text-main); font-weight: 600; }
-    details.glossary summary { cursor: pointer; font-weight: 600; color: var(--text-main); }
-    button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visible {
-      outline: 2px solid var(--blue-main);
-      outline-offset: 2px;
-    }
-
+    .tactile-btn.primary { background: var(--blue-main); color: #ffffff; border-color: transparent; }
+    .step-badge { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 12.5px; font-weight: 600; padding: 6px 12px; border-radius: 10px; background: var(--emerald-soft); color: var(--emerald-main); }
+    .tabular { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .svg-stage-wrap { padding: 14px; border-radius: 18px; background: var(--glass-recessed); box-shadow: var(--recess-inner-shadow); overflow-x: auto; }
+    .svg-stage-wrap svg { display: block; width: 100%; height: auto; }
+    .narration-box { margin-top: 14px; padding: 14px 16px; border-radius: 16px; background: var(--glass-surface-elevated); border-left: 4px solid var(--emerald-main); font-size: 14px; color: var(--text-main); }
+    .fault-btn { width: 100%; text-align: left; cursor: pointer; transition: transform 0.2s var(--ease-spring); }
+    .fault-btn:hover { transform: translateY(-2px); }
+    .fault-btn.active { border-color: var(--rose-main); box-shadow: 0 0 0 2px var(--rose-soft); }
+    details.glossary-drawer { margin-top: 12px; padding: 12px 16px; border-radius: 16px; background: var(--glass-surface-subtle); border: 1px solid var(--glass-border-subtle); }
+    details.glossary-drawer summary { cursor: pointer; font-weight: 600; font-size: 14px; }
     @media (max-width: 980px) {
-      .app-shell { flex-direction: column; padding: 14px 14px 48px; }
-      aside.floating-sidebar { position: static; width: 100%; border-radius: 20px; }
+      .app-shell { grid-template-columns: 1fr; padding: 12px; gap: 14px; }
+      .floating-sidebar { position: static; height: auto; border-radius: 20px; }
       .dock-nav { flex-direction: row; flex-wrap: wrap; }
+      .dock-btn { width: auto; flex: 1 1 140px; text-align: center; }
+      .grid-3 { grid-template-columns: 1fr; }
     }
     @media (prefers-reduced-motion: reduce) {
-      .depth-backlight-a, .depth-backlight-b { animation: none !important; }
-      * { transition: none !important; }
+      *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
     }
-</style>
+  </style>
 </head>
 <body>
   <div class="depth-plane" aria-hidden="true">
-    <div class="depth-backlight-a"></div>
-    <div class="depth-backlight-b"></div>
-    <div class="depth-watermark">REG_CACHE_V3</div>
+    <div class="ambient-orb a"></div>
+    <div class="ambient-orb b"></div>
+    <div class="ambient-orb c"></div>
+    <div class="depth-watermark">REG32·V3</div>
+    <svg class="frosted-grain-overlay" viewBox="0 0 200 200" preserveAspectRatio="none">
+      <filter id="grainFilter"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" stitchTiles="stitch"/></filter>
+      <rect width="200" height="200" filter="url(#grainFilter)"/>
+    </svg>
   </div>
-  <div class="frosted-grain-overlay" aria-hidden="true"></div>
 
   <div class="app-shell">
-    <aside class="floating-sidebar" aria-label="实验室导航">
-      <div class="dock-brand">CUDA 算子实验室</div>
+    <aside class="floating-sidebar" aria-label="单元导航">
+      <div class="brand-block">
+        <span class="brand-tag">ONLINE · V3</span>
+        <div class="brand-title">寄存器缓存</div>
+        <p class="brand-sub">每线程 32 槽 · 源码 1 遍读 X · n≤8192</p>
+      </div>
       <div>
-        <div class="dock-group-title">模块视图</div>
+        <div class="nav-group-label">学习视图</div>
         <nav class="dock-nav">
-          <a class="dock-link" href="#sim-stage">交互仿真实验室</a>
-          <a class="dock-link" href="#arch-guide">参数与硬件归属</a>
-          <a class="dock-link" href="#glossary-sec">术语对照</a>
+          <button class="dock-btn active" id="nav-concept" onclick="switchView('concept')">1. 原理与参数透视</button>
+          <button class="dock-btn" id="nav-sim" onclick="switchView('sim')">2. 交互仿真实验室</button>
+          <button class="dock-btn" id="nav-eval" onclick="switchView('eval')">3. 对比与避坑指南</button>
         </nav>
       </div>
-      <div style="margin-top:auto;">
-        <div class="dock-group-title">光学主题</div>
-        <div class="recessed-well theme-pill-box" role="group" aria-label="主题切换">
-          <button class="theme-btn" id="theme-auto" onclick="setTheme('auto')">系统</button>
-          <button class="theme-btn" id="theme-light" onclick="setTheme('light')">浅色</button>
-          <button class="theme-btn" id="theme-dark" onclick="setTheme('dark')">深色</button>
+      <div class="sidebar-kpi">
+        Online 家族最低中位数耗时
+        <strong>0.018496 ms</strong>
+        <span>51 项通过 · 3 项 n&gt;8192 拒收</span>
+      </div>
+      <div class="sidebar-footer">
+        <div class="nav-group-label">界面主题</div>
+        <div class="recessed-well" role="group" aria-label="切换明暗主题">
+          <button class="seg-btn" id="theme-light" onclick="setTheme('light')">浅色</button>
+          <button class="seg-btn active" id="theme-auto" onclick="setTheme('auto')">自动</button>
+          <button class="seg-btn" id="theme-dark" onclick="setTheme('dark')">深色</button>
         </div>
       </div>
     </aside>
 
-    <main class="main-stage">
-      <header class="view-header-strip">
+    <main class="workspace">
+      <header class="view-header-strip acrylic-slab">
         <div>
-          <h1>V3 寄存器缓存（Register Cache Online）</h1>
-          <p class="subtitle">每线程保留 32 槽 <code>float cache[32]</code> 存下缩放输入，在源码层面实现全局显存 <code>X</code> 的单遍读取（容量上限 <code>256 × 32 = 8192</code> 列）。</p>
+          <h1>Online Softmax V3：每线程 32 格随身便笺，源码只读 1 遍 X</h1>
+          <p class="view-subtitle">独立标量分支（不继承 float4）：按 j = threadIdx.x + k*256 留底缩放分数到 cache[32]，刚性上限 256×32 = 8192。</p>
+        </div>
+        <div class="recessed-well subtab-segmented-control" role="tablist">
+          <button class="seg-btn active" id="tab-concept" onclick="switchView('concept')">原理透视</button>
+          <button class="seg-btn" id="tab-sim" onclick="switchView('sim')">仿真实验室</button>
+          <button class="seg-btn" id="tab-eval" onclick="switchView('eval')">对比避坑</button>
         </div>
       </header>
 
-      <section id="sim-stage" class="engine-deck" aria-label="交互仿真实验室">
-        
-        <div class="sim-action-bar">
-          <label for="tSlider" style="font-size:0.86rem;font-weight:600;">线程号 t:</label>
-          <input type="range" id="tSlider" min="0" max="255" value="0" oninput="render()" />
-          <span class="num" id="tVal">0</span>
-          <label for="nSlider" style="font-size:0.86rem;font-weight:600;">行宽 n:</label>
-          <input type="range" id="nSlider" min="3" max="9000" value="1000" oninput="render()" />
-          <span class="num" id="nVal">1000</span>
-        </div>
-        <div class="kpi-grid">
-          <div class="gauge-card"><div class="gauge-label">启用槽数</div><div class="gauge-val" id="kpiSlots">4 / 32</div></div>
-          <div class="gauge-card"><div class="gauge-label">全局 X 读遍数</div><div class="gauge-val">1 遍</div></div>
-          <div class="gauge-card"><div class="gauge-label">列宽上限</div><div class="gauge-val">8192 列</div></div>
-          <div class="gauge-card"><div class="gauge-label">API 判定</div><div class="gauge-val" id="kpiOk">允许启动</div></div>
-        </div>
-        <div class="conveyor-box">
-          <svg id="regSvg" viewBox="0 0 880 185" width="100%" height="185" role="img" aria-label="cache[32] 映射图"></svg>
-        </div>
-        <div class="note-well" id="regNote"></div>
-        
-      </section>
+      <section class="view-panel active" id="view-concept">
+        <article class="article-card acrylic-slab">
+          <h2 class="section-title">12 岁大白话类比：256 人每人一张 32 格随身便笺</h2>
+          <p>第一趟巡库读入缩放分数时，线程 <code>t</code> 顺手把列 <code>j = t + k*256</code> 抄进自己私有便笺 <code>cache[k]</code> 并 <code>merge</code> 记账。全块合完总账后，低头看便笺直接算 <code>y[j] = expf(cache[k] - s.m) / s.d</code>，不用再回库房（HBM）读第 2 遍！</p>
+          <div class="grid-3">
+            <div class="mini-card">
+              <span class="pill emerald">唯一单遍读 X</span>
+              <h3>cache[k] 存缩放分数</h3>
+              <p>因第 1 遍还不知最终 <code>m</code>，存的是 <code>scaled(x[j], scale)</code> 而非指数（区别于 Softmax V4）。</p>
+            </div>
+            <div class="mini-card">
+              <span class="pill amber">不继承 V2 的 float4</span>
+              <h3>纯标量跨步 k = 0..31</h3>
+              <p>源码 <code>if constexpr (Version == 3)</code> 走独立 32 槽标量循环，不调用 <code>visit&lt;true&gt;</code>。</p>
+            </div>
+            <div class="mini-card">
+              <span class="pill rose">两道诚实边界</span>
+              <h3>8192 刚性槽数 + 溢出风险</h3>
+              <p>第 8193 列落在不存在的 <code>k = 32</code> 槽，由 <code>api.cu</code> 拒收；且 <code>cache[32]</code> 是否溢出到局部内存由编译器决定！</p>
+            </div>
+          </div>
+        </article>
 
-      <section id="arch-guide" class="article-card">
-        
-        <h2>参数透视与工程边界</h2>
-        <p><strong>为什么按 <code>j = t + k * 256</code> 跨步？</strong>相邻线程同时读相邻列满足合并访存（Coalesced Access）；写回阶段用同一 <code>if (j &lt; n)</code> 护栏防止读未初始化槽位。</p>
-        
-      </section>
-
-      <section id="glossary-sec" class="article-card">
-        <details class="glossary">
-          <summary>术语对照（点击展开本页专业缩写）</summary>
-          <table>
-            <thead><tr><th>缩写 / 术语</th><th>英文全称</th><th>中文译名与白话解释</th></tr></thead>
+        <article class="article-card acrylic-slab">
+          <h2 class="section-title">参数三要素透视看板</h2>
+          <table class="data-table">
+            <thead>
+              <tr><th>参数</th><th>物理含义</th><th>为何选它做教学演示</th><th>真实大模型尺度映射</th></tr>
+            </thead>
             <tbody>
-        <tr><td class="num">cache[32]</td><td>Thread-Private 32-Slot Cache</td><td>每线程 32 槽局部数组，暂存缩放后的输入。</td></tr>
-        <tr><td class="num">Register Spilling</td><td>Local Memory Spill</td><td>寄存器溢出：超出配额时编译器可能落入局部内存。</td></tr>
-        </tbody>
+              <tr>
+                <td><code class="tabular">j = threadIdx.x + k * 256</code></td>
+                <td>线程号 t 与槽号 k 对应的真实列号</td>
+                <td>拿 <code>n = 257</code> 直观纠偏：线程 0 的 <code>cache[1]</code> 存<strong>列 256</strong>，绝不是列 1</td>
+                <td>跨步映射保持每批 k 下 32 个相邻线程合并访存</td>
+              </tr>
+              <tr>
+                <td><code class="tabular">256 × 32 = 8192</code></td>
+                <td>整块所有私有缓存槽能装下的总列数上限</td>
+                <td><code>8192</code> 恰好满槽，<code>8193</code> 需要 <code>k=32</code> 当场越界，主机入口明确拒收</td>
+                <td>每线程物理寄存器上限仅 255，无法靠盲目扩大私有数组支持 32K 长序列</td>
+              </tr>
+              <tr>
+                <td><code class="tabular">float cache[32] (128 B/线程)</code></td>
+                <td>跨 block_state 存活的线程私有局部数组</td>
+                <td>揭示“源码 1 遍读 X ≠ 物理硬件零局部内存溢出”的严谨证据意识</td>
+                <td>真实工程需查 <code>cuobjdump / ptxas -v</code> 确认 <code>LOCAL</code> 溢出字节</td>
+              </tr>
+            </tbody>
           </table>
-        </details>
+        </article>
+      </section>
+
+      <section class="view-panel" id="view-sim">
+        <div class="engine-deck acrylic-slab">
+          <div class="slider-row">
+            <strong style="white-space:nowrap">行宽 n 调节：</strong>
+            <input type="range" id="n-slider" min="1" max="8193" value="257" oninput="onSliderN(this.value)">
+            <span class="step-badge" id="n-readout">n = 257</span>
+            <div class="recessed-well" role="group" aria-label="快捷行宽预设">
+              <button class="seg-btn active" id="pre-257" onclick="setPresetN(257)">257 (t0 双槽)</button>
+              <button class="seg-btn" id="pre-1024" onclick="setPresetN(1024)">1024 (4 槽)</button>
+              <button class="seg-btn" id="pre-8192" onclick="setPresetN(8192)">8192 (32 槽满)</button>
+              <button class="seg-btn" id="pre-8193" onclick="setPresetN(8193)">8193 (k=32 爆!)</button>
+            </div>
+          </div>
+
+          <div class="sim-action-bar">
+            <div class="btn-group">
+              <button class="tactile-btn primary" id="btn-play" onclick="togglePlay()">▶ 自动推演</button>
+              <button class="tactile-btn" id="btn-step" onclick="stepForward()">+ 单步</button>
+              <button class="tactile-btn" id="btn-reset" onclick="resetSim()">↺ 重置</button>
+            </div>
+            <div class="btn-group">
+              <div class="recessed-well" role="group" aria-label="推演速度">
+                <button class="seg-btn" id="spd-05" onclick="setSpeed(0.5)">0.5x</button>
+                <button class="seg-btn active" id="spd-10" onclick="setSpeed(1)">1x</button>
+                <button class="seg-btn" id="spd-20" onclick="setSpeed(2)">2x</button>
+              </div>
+              <span class="step-badge" id="step-badge">步骤 0 / 3</span>
+            </div>
+          </div>
+
+          <div class="svg-stage-wrap">
+            <svg id="sim-svg" viewBox="0 0 880 375" role="img" aria-label="Online Softmax V3 线程私有 cache[32] 跨步映射与 8192 容量红线仿真图"></svg>
+          </div>
+          <div class="narration-box" id="narration-box">点击任意线程 0 的 cache[k] 槽位或拖动行宽滑块，查看 j = threadIdx.x + k*256 精确映射与 8193 列拦截门！</div>
+        </div>
+      </section>
+
+      <section class="view-panel" id="view-eval">
+        <article class="gauge-card acrylic-slab">
+          <h2 class="section-title">历史实测表现（Online V3 · 形状 [128, 1024]）</h2>
+          <div class="grid-3">
+            <div class="mini-card">
+              <span class="pill emerald">Online 家族中位数最快</span>
+              <h3 class="tabular">0.018496 ms（高频轮 0.0088 ms）</h3>
+              <p>源码层面省去第 2 遍回 HBM 重读 X 与重复缩放乘法，中位数略胜 V1/V2/V4。</p>
+            </div>
+            <div class="mini-card">
+              <span class="pill blue">51 / 51 合法用例全过</span>
+              <h3 class="tabular">max_err 1.017e-5</h3>
+              <p>3 项 <code>n &gt; 8192</code> 用例被主机 <code>api.cu</code> 按设计拒收，不漏算尾部也不偷偷切回 V2。</p>
+            </div>
+            <div class="mini-card">
+              <span class="pill amber">诚实边界</span>
+              <h3>物理寄存器溢出需查编译证据</h3>
+              <p>局部数组名义叫“寄存器缓存”，但实际是否溢出到本地内存取决于编译器；WSL/WDDM 动态检查未完成。</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="article-card acrylic-slab">
+          <h2 class="section-title">反面推演：V3 私有缓存的 3 大陷阱</h2>
+          <div class="grid-3">
+            <button class="mini-card fault-btn active" id="fault-0" onclick="showFault(0)">
+              <span class="pill rose">灾难 1</span>
+              <h3>放宽 8192 上限却不扩数组</h3>
+              <p><code>n = 8193</code> 时列 <code>8192</code> 没人读也没人写，静默丢失整列数据。</p>
+            </button>
+            <button class="mini-card fault-btn" id="fault-1" onclick="showFault(1)">
+              <span class="pill amber">灾难 2</span>
+              <h3>写出阶段漏写 `if (j &lt; n)`</h3>
+              <p><code>n = 257</code> 时线程 1 读取未初始化的 <code>cache[1]</code> 并越界踩坏下一行 <code>y[257]</code>！</p>
+            </button>
+            <button class="mini-card fault-btn" id="fault-2" onclick="showFault(2)">
+              <span class="pill blue">灾难 3</span>
+              <h3>把 `cache[32]` 盲目改大到 `cache[128]`</h3>
+              <p>单线程私有状态暴涨触发严重寄存器溢出，反而把 SM 并发驻留度打垮。</p>
+            </button>
+          </div>
+          <div class="narration-box" id="fault-detail"></div>
+
+          <details class="glossary-drawer">
+            <summary>展开术语小词典（cache[32] / Register Spill / Local Memory）</summary>
+            <table class="data-table">
+              <thead><tr><th>术语</th><th>英文全称</th><th>中文大白话</th></tr></thead>
+              <tbody>
+                <tr><td><code>cache[32]</code></td><td>Thread-Private 32-Slot Cache</td><td>每个线程私有的 32 格便笺，存缩放分数 scaled(x[j], scale)</td></tr>
+                <tr><td><code>寄存器溢出</code></td><td>Register Spilling</td><td>私有变量多到物理寄存器装不下，编译器被迫把部分数据挪到慢速局部内存</td></tr>
+                <tr><td><code>8192 红线</code></td><td>256 Threads × 32 Slots Cap</td><td>由线程块大小乘固定槽数决定的刚性行宽上限，由 api.cu 启动前拦截</td></tr>
+              </tbody>
+            </table>
+          </details>
+        </article>
       </section>
     </main>
   </div>
 
   <script>
-    function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
-    function setTheme(mode) {
-      document.documentElement.setAttribute('data-theme', mode);
-      try { localStorage.setItem('agy-tutor-theme', mode); } catch (e) {}
-      ['auto', 'light', 'dark'].forEach(function(m) {
-        var el = document.getElementById('theme-' + m);
-        if (el) el.classList.toggle('active', m === mode);
-      });
-      if (typeof render === 'function') render();
+    const FAULTS = [
+      '【灾难 1 · 去掉 api.cu 的 require(n <= 8192) 却保持 k < 32】当 n = 8193 时，最大能访问到的列是 255 + 31*256 = 8191，列 8192 永远没人读进统计、也永远没人写进 y[8192]，静默产出残缺结果！',
+      '【灾难 2 · 写出循环漏掉 if (j < n) 守卫】以 n = 257 为例，线程 1 只初始化了 cache[0]（列 1），cache[1]（对应列 257）是未初始化垃圾值；漏写 if (j < n) 会直接把垃圾值算完越界写到下一行显存！',
+      '【灾难 3 · 以为把 cache[32] 改成 cache[128] 就一劳永逸】单个 CUDA 线程物理寄存器最多 255 个，且带运行期/循环索引的大局部数组极易被编译器溢出到设备局部内存（Local Memory，走全局显存缓存层级），反而失去免访存优势！'
+    ];
+
+    const state = {
+      view: 'concept',
+      n: 257,
+      step: 0,
+      maxStep: 3,
+      playing: false,
+      speed: 1,
+      timer: null,
+      themeMode: 'auto',
+      customNote: ''
+    };
+
+    function getTokens() {
+      const s = getComputedStyle(document.documentElement);
+      return {
+        text: s.getPropertyValue('--text-main').trim() || '#0f172a',
+        sub: s.getPropertyValue('--text-sub').trim() || '#334155',
+        muted: s.getPropertyValue('--text-muted').trim() || '#5b687c',
+        blue: s.getPropertyValue('--blue-main').trim() || '#2563eb',
+        blueSoft: s.getPropertyValue('--blue-soft').trim() || 'rgba(37,99,235,0.13)',
+        emerald: s.getPropertyValue('--emerald-main').trim() || '#059669',
+        emeraldSoft: s.getPropertyValue('--emerald-soft').trim() || 'rgba(5,150,105,0.13)',
+        rose: s.getPropertyValue('--rose-main').trim() || '#e11d48',
+        roseSoft: s.getPropertyValue('--rose-soft').trim() || 'rgba(225,29,72,0.13)',
+        amber: s.getPropertyValue('--amber-main').trim() || '#d97706',
+        amberSoft: s.getPropertyValue('--amber-soft').trim() || 'rgba(217,119,6,0.14)',
+        violet: s.getPropertyValue('--violet-main').trim() || '#7c3aed',
+        violetSoft: s.getPropertyValue('--violet-soft').trim() || 'rgba(124,58,237,0.13)',
+        border: s.getPropertyValue('--glass-border-subtle').trim() || 'rgba(15,23,42,0.12)',
+        surface: s.getPropertyValue('--glass-surface-elevated').trim() || 'rgba(255,255,255,0.82)'
+      };
     }
 
-    function render() {
-      var t=parseInt(document.getElementById('tSlider').value,10), n=parseInt(document.getElementById('nSlider').value,10);
-      document.getElementById('tVal').textContent=t; document.getElementById('nVal').textContent=n;
-      var over=n>8192, vc=0; for(var k=0;k<32;k++) if(t+k*256<n) vc++;
-      document.getElementById('kpiSlots').textContent=over?'0 / 32':(vc+' / 32');
-      document.getElementById('kpiOk').textContent=over?'拒绝 (n>8192)':'允许启动';
-      var svg=document.getElementById('regSvg'), txt=css('--svg-text'), muted=css('--svg-muted'), grid=css('--svg-grid'), ok=css('--emerald-main'), warn=css('--rose-main');
-      var out='<text x="20" y="26" fill="'+txt+'" font-size="13" font-weight="700">Thread '+t+' 的私有 cache[0..7] 槽位映射（共 32 槽）</text>';
-      for(var k2=0;k2<8;k2++){
-        var x=20+k2*106, j=t+k2*256, valid=!over&&j<n, stroke=over?warn:(valid?ok:grid);
-        out+='<rect x="'+x+'" y="48" width="96" height="72" rx="8" fill="none" stroke="'+stroke+'" stroke-width="1.6"/>';
-        out+='<text x="'+(x+48)+'" y="72" text-anchor="middle" fill="'+muted+'" font-size="11" font-family="var(--font-mono)">cache['+k2+']</text>';
-        out+='<text x="'+(x+48)+'" y="100" text-anchor="middle" fill="'+(valid?ok:muted)+'" font-size="12" font-weight="600" font-family="var(--font-mono)">'+(valid?('j='+j):'未初始化')+'</text>';
-      }
-      out+='<text x="20" y="158" fill="'+(over?warn:muted)+'" font-size="12">'+(over?'超出 8192 列上限，API 拒绝启动。':'输出阶段使用同一 if (j < n) 护栏。')+'</text>';
-      svg.innerHTML=out;
-      document.getElementById('regNote').innerHTML = over ? '触发 <code>8192</code> 硬上限，API 拒绝启动。' : 'Thread '+t+' 缓存了 '+vc+' 个有效列，写概率时不再重读全局 <code>X</code>。';
+    function explainSlot(k) {
+      const col = k * 256;
+      const valid = col < state.n;
+      state.customNote = '【线程 0 的私有槽 cache[' + k + ']】对应真实列号 j = 0 + ' + k + ' × 256 = ' + col + '。在当前行宽 n = ' + state.n + ' 下，该槽' + (valid ? '有效（j < n）：第 1 遍存入 scaled(x[' + col + '], scale)，跨过 block_state 后直接写出 y[' + col + ']！' : '无效（j >= n）：两遍循环均由 if (j < n) 跳过，不读不写！');
+      document.getElementById('narration-box').textContent = state.customNote;
     }
-        
-    (function() {
-      setTheme(document.documentElement.getAttribute('data-theme') || 'auto');
-      if (window.matchMedia) {
-        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function() {
-          if ((document.documentElement.getAttribute('data-theme') || 'auto') === 'auto' && typeof render === 'function') render();
-        });
+
+    function getStepNote() {
+      const n = state.n;
+      if (n > 8192) {
+        return '【主机 API 红线拒收！】n = 8193 超出 256 线程 × 32 槽 = 8192 的最大覆盖列数（列 8192 需要不存在的 k = 32 槽），common/api.cu 直接抛错 "online V3 requires n<=8192" 拒绝启动！';
       }
+      const t0Slots = Math.ceil(n / 256);
+      const notes = [
+        '步骤 0（主机校验通过）：n = ' + n + ' ≤ 8192，online_3 以 <<<rows, 256, 0>>> 启动。线程 0 将启用前 ' + t0Slots + ' / 32 个私有槽位（j = 0, 256, ...）。',
+        '步骤 1（第 1 遍 · 唯一一次从 HBM 读 X）：256 线程执行独立标量循环 k = 0..31（不走 float4），凡 j = t + k*256 < ' + n + '，顺手将缩放值抄入 cache[k] 并同步 merge 进局部 State！',
+        '步骤 2（全块状态合并 · cache[32] 保持存活）：调用 block_state(s, scratch) 合并并广播全行 (s.m, s.d)，此期间各线程的私有 cache[0..31] 原地存活不丢失。',
+        '步骤 3（写回 Y · 零 HBM 重读 X）：256 线程复用同一 k = 0..31 与 j < ' + n + ' 守卫，直接读取自己的 cache[k] 算出 expf(cache[k] - s.m) / s.d 写出 y[j]！'
+      ];
+      return notes[state.step];
+    }
+
+    function renderSvg() {
+      const svg = document.getElementById('sim-svg');
+      const t = getTokens();
+      const n = state.n;
+      const blocked = n > 8192;
+      const s = state.step;
+      const t0Used = Math.min(32, Math.ceil(n / 256));
+      let html = '';
+
+      // Top Gate Strip
+      html += '<rect x="16" y="14" width="848" height="50" rx="14" fill="' + t.surface + '" stroke="' + (blocked ? t.rose : t.border) + '" stroke-width="' + (blocked ? '2.2' : '1.4') + '"/>';
+      html += '<text x="34" y="44" fill="' + t.text + '" font-size="14" font-weight="700">行宽 n = ' + n + ' · 固定槽数上限 = 256 线程 × 32 槽 = 8192 列</text>';
+      html += '<rect x="614" y="24" width="234" height="30" rx="10" fill="' + (blocked ? t.roseSoft : t.emeraldSoft) + '" stroke="' + (blocked ? t.rose : t.emerald) + '" stroke-width="1.3"/>';
+      html += '<text x="731" y="44" text-anchor="middle" fill="' + (blocked ? t.rose : t.emerald) + '" font-size="12" font-weight="700">' + (blocked ? 'api.cu 拦截：需 k=32 越界!' : ('放行 · 线程 0 使用 ' + t0Used + ' / 32 槽')) + '</text>';
+
+      // Middle: Thread 0's 32 slots (2 rows of 16 clickable slots)
+      html += '<rect x="16" y="80" width="848" height="176" rx="16" fill="' + t.surface + '" stroke="' + t.border + '" stroke-width="1.4"/>';
+      html += '<text x="34" y="106" fill="' + t.text + '" font-size="13.5" font-weight="700">线程 0 私有数组 float cache[0..31] 映射透视（每槽列号 j = 0 + k × 256 · 点击任意槽位听讲解）</text>';
+
+      for (let k = 0; k < 32; k++) {
+        const row = Math.floor(k / 16);
+        const col = k % 16;
+        const sx = 34 + col * 51;
+        const sy = 120 + row * 62;
+        const j = k * 256;
+        const valid = !blocked && j < n;
+        const fill = blocked ? t.roseSoft : (valid ? (s === 3 ? t.emeraldSoft : (s >= 1 ? t.blueSoft : t.surface)) : 'transparent');
+        const stroke = blocked ? t.rose : (valid ? (s === 3 ? t.emerald : t.blue) : t.border);
+        html += '<g style="cursor:pointer" onclick="explainSlot(' + k + ')">';
+        html += '<rect x="' + sx + '" y="' + sy + '" width="45" height="50" rx="8" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + (valid ? '1.6' : '1') + '"/>';
+        html += '<text x="' + (sx + 22.5) + '" y="' + (sy + 18) + '" text-anchor="middle" fill="' + t.muted + '" font-size="9.5" font-family="JetBrains Mono,monospace">k=' + k + '</text>';
+        html += '<text x="' + (sx + 22.5) + '" y="' + (sy + 38) + '" text-anchor="middle" fill="' + (valid ? t.text : t.muted) + '" font-size="10" font-weight="700" font-family="JetBrains Mono,monospace">' + (valid ? j : '空') + '</text>';
+        html += '</g>';
+      }
+
+      // Bottom: 3-stage pipeline summary
+      const stages = [
+        { k: 1, title: '1. 唯一一遍读 X + 写 cache[k]', desc: '标量 j = t + k*256（无 float4）', color: t.blue, soft: t.blueSoft },
+        { k: 2, title: '2. block_state 合并 State', desc: 'cache[32] 跨合并期存活', color: t.violet, soft: t.violetSoft },
+        { k: 3, title: '3. 读 cache[k] 写 Y（免读 X）', desc: 'y[j] = expf(cache[k] - s.m) / s.d', color: t.emerald, soft: t.emeraldSoft }
+      ];
+      for (let i = 0; i < 3; i++) {
+        const st = stages[i];
+        const bx = 16 + i * 288;
+        const act = !blocked && s === st.k;
+        const done = !blocked && s > st.k;
+        html += '<rect x="' + bx + '" y="274" width="272" height="86" rx="14" fill="' + (blocked ? t.roseSoft : (act ? st.soft : t.surface)) + '" stroke="' + (blocked ? t.rose : (act || done ? st.color : t.border)) + '" stroke-width="' + (act ? '2.2' : '1.3') + '"/>';
+        html += '<text x="' + (bx + 14) + '" y="302" fill="' + (blocked ? t.rose : st.color) + '" font-size="13" font-weight="700">' + st.title + '</text>';
+        html += '<text x="' + (bx + 14) + '" y="328" fill="' + t.text + '" font-size="11.5" font-family="JetBrains Mono,monospace">' + (blocked ? '已由主机 api.cu 拦截' : st.desc) + '</text>';
+        html += '<text x="' + (bx + 14) + '" y="348" fill="' + t.muted + '" font-size="11">' + (blocked ? '超限不启动' : (act ? '当前活跃阶段' : (done ? '已完成' : '等待前序'))) + '</text>';
+      }
+
+      svg.innerHTML = html;
+      if (!state.customNote) {
+        document.getElementById('narration-box').textContent = getStepNote();
+      }
+    }
+
+    function updatePresets() {
+      [257, 1024, 8192, 8193].forEach(function (v) {
+        document.getElementById('pre-' + v).classList.toggle('active', state.n === v);
+      });
+    }
+
+    function onSliderN(val) {
+      state.n = parseInt(val, 10);
+      state.customNote = '';
+      document.getElementById('n-readout').textContent = 'n = ' + state.n;
+      updatePresets();
+      renderAll();
+    }
+
+    function setPresetN(val) {
+      state.n = val;
+      state.customNote = '';
+      document.getElementById('n-slider').value = String(val);
+      document.getElementById('n-readout').textContent = 'n = ' + val;
+      updatePresets();
+      renderAll();
+    }
+
+    function switchView(v) {
+      state.view = v;
+      ['concept', 'sim', 'eval'].forEach(function (k) {
+        document.getElementById('view-' + k).classList.toggle('active', k === v);
+        document.getElementById('nav-' + k).classList.toggle('active', k === v);
+        document.getElementById('tab-' + k).classList.toggle('active', k === v);
+      });
+      renderSvg();
+    }
+
+    function showFault(idx) {
+      [0, 1, 2].forEach(function (i) {
+        document.getElementById('fault-' + i).classList.toggle('active', i === idx);
+      });
+      document.getElementById('fault-detail').textContent = FAULTS[idx];
+    }
+
+    function setTheme(mode) {
+      state.themeMode = mode;
+      try {
+        if (mode === 'auto') {
+          localStorage.removeItem('cuda-lab-theme');
+          document.documentElement.removeAttribute('data-theme');
+        } else {
+          localStorage.setItem('cuda-lab-theme', mode);
+          document.documentElement.setAttribute('data-theme', mode);
+        }
+      } catch (e) {}
+      ['light', 'auto', 'dark'].forEach(function (m) {
+        document.getElementById('theme-' + m).classList.toggle('active', m === mode);
+      });
+      renderSvg();
+    }
+
+    function setSpeed(spd) {
+      state.speed = spd;
+      document.getElementById('spd-05').classList.toggle('active', spd === 0.5);
+      document.getElementById('spd-10').classList.toggle('active', spd === 1);
+      document.getElementById('spd-20').classList.toggle('active', spd === 2);
+      if (state.playing) { stopTimer(); startTimer(); }
+    }
+
+    function stopTimer() { if (state.timer !== null) { clearInterval(state.timer); state.timer = null; } }
+
+    function startTimer() {
+      stopTimer();
+      state.timer = setInterval(function () {
+        if (state.step >= state.maxStep || state.n > 8192) {
+          state.playing = false;
+          stopTimer();
+          document.getElementById('btn-play').textContent = '▶ 自动推演';
+          return;
+        }
+        stepForward();
+      }, Math.max(250, Math.round(1200 / state.speed)));
+    }
+
+    function togglePlay() {
+      state.playing = !state.playing;
+      document.getElementById('btn-play').textContent = state.playing ? '⏸ 暂停' : '▶ 自动推演';
+      if (state.playing) {
+        if (state.step >= state.maxStep) state.step = 0;
+        state.customNote = '';
+        renderAll();
+        startTimer();
+      } else {
+        stopTimer();
+      }
+    }
+
+    function stepForward() {
+      state.customNote = '';
+      state.step = Math.min(state.maxStep, state.step + 1);
+      renderAll();
+    }
+
+    function resetSim() {
+      state.playing = false;
+      stopTimer();
+      document.getElementById('btn-play').textContent = '▶ 自动推演';
+      state.step = 0;
+      state.customNote = '';
+      renderAll();
+    }
+
+    function renderAll() {
+      document.getElementById('step-badge').textContent = '步骤 ' + state.step + ' / ' + state.maxStep;
+      renderSvg();
+    }
+
+    (function init() {
+      var saved = null;
+      try { saved = localStorage.getItem('cuda-lab-theme'); } catch (e) {}
+      setTheme((saved === 'light' || saved === 'dark') ? saved : 'auto');
+      var mq = window.matchMedia('(prefers-color-scheme: dark)');
+      if (mq && mq.addEventListener) {
+        mq.addEventListener('change', function () { renderSvg(); });
+      }
+      showFault(0);
+      renderAll();
     })();
   </script>
 </body>

@@ -1,61 +1,66 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="auto">
+<html lang="zh-CN">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="color-scheme" content="light dark" />
-  <meta name="description" content="Fusion V3 偏置高斯激活融合交互演示：bias_activation(kind=1) 同核直算精确 GELU。" />
-  <title>V3 偏置高斯激活融合 — Fusion 光学亚克力实验室</title>
-  <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/regular.css" />
-  <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/medium.css" />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="CUDA 算子融合 V3 偏置高斯激活融合：单核直算精确 erff GELU 与计算-访存比变化实验室">
+  <title>V3 偏置高斯激活融合 · 光学亚克力交互实验室</title>
+  <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/regular.css">
+  <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/medium.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
   <script>
-    (function(){try{var t=localStorage.getItem('agy-tutor-theme');document.documentElement.setAttribute('data-theme',(t==='light'||t==='dark')?t:'auto');}catch(e){document.documentElement.setAttribute('data-theme','auto');}})();
+    (function () {
+      try {
+        var saved = localStorage.getItem('cuda-lab-theme');
+        if (saved === 'light' || saved === 'dark') {
+          document.documentElement.setAttribute('data-theme', saved);
+        } else {
+          document.documentElement.removeAttribute('data-theme');
+        }
+      } catch (e) {}
+    })();
   </script>
   <style>
     :root {
       color-scheme: light dark;
+      --font-sans: "Inter", "HarmonyOS Sans SC", "HarmonyOS_Regular", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-display: "Inter", "HarmonyOS Sans SC", "HarmonyOS_Medium", "HarmonyOS_Regular", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+
       --bg-page: #e8eef5;
       --bg-grid-line: rgba(15, 23, 42, 0.045);
       --bg-watermark: rgba(15, 23, 42, 0.042);
-
-      --glass-surface: rgba(255, 255, 255, 0.54);
-      --glass-surface-elevated: rgba(255, 255, 255, 0.78);
-      --glass-surface-subtle: rgba(255, 255, 255, 0.36);
-      --glass-slab-heavy: rgba(248, 250, 252, 0.68);
-      --glass-recessed: rgba(216, 226, 238, 0.55);
-
+      --glass-surface: rgba(255, 255, 255, 0.56);
+      --glass-surface-elevated: rgba(255, 255, 255, 0.80);
+      --glass-surface-subtle: rgba(255, 255, 255, 0.38);
+      --glass-slab-heavy: rgba(248, 250, 252, 0.72);
+      --glass-recessed: rgba(214, 224, 237, 0.58);
       --glass-rim-top: rgba(255, 255, 255, 0.96);
       --glass-rim-left: rgba(255, 255, 255, 0.82);
       --glass-rim-right: rgba(15, 23, 42, 0.08);
       --glass-rim-bottom: rgba(15, 23, 42, 0.14);
       --glass-border-subtle: rgba(15, 23, 42, 0.08);
-
-      --glass-inner-shadow:
-        inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.92),
-        inset -1.5px -2px 3px 0 rgba(15, 23, 42, 0.06),
-        inset 0 0 28px rgba(255, 255, 255, 0.18);
-      --recess-inner-shadow:
-        inset 2px 4px 10px rgba(15, 23, 42, 0.11),
-        inset -1px -2px 4px rgba(255, 255, 255, 0.75);
-      --shadow-liquid-card:
-        0 18px 42px -16px rgba(15, 23, 42, 0.16),
-        0 4px 12px rgba(15, 23, 42, 0.06);
-
+      --glass-inner-shadow: inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.92), inset -1.5px -2px 3px 0 rgba(15, 23, 42, 0.06), inset 0 0 28px rgba(255, 255, 255, 0.18);
+      --recess-inner-shadow: inset 2px 4px 10px rgba(15, 23, 42, 0.12), inset -1px -2px 4px rgba(255, 255, 255, 0.78);
+      --shadow-liquid-card: 12px 18px 40px -14px rgba(15, 23, 42, 0.14), 2px 6px 14px -4px rgba(15, 23, 42, 0.07);
+      --shadow-liquid-float: 16px 24px 48px -16px rgba(15, 23, 42, 0.18), 4px 8px 18px -6px rgba(15, 23, 42, 0.08);
+      --orb-a: rgba(124, 58, 237, 0.19);
+      --orb-b: rgba(5, 150, 105, 0.18);
+      --orb-c: rgba(37, 99, 235, 0.15);
       --text-main: #0f172a;
       --text-sub: #334155;
-      --text-muted: #64748b;
+      --text-muted: #5b687c;
       --blue-main: #2563eb;
+      --blue-soft: rgba(37, 99, 235, 0.13);
       --emerald-main: #059669;
+      --emerald-soft: rgba(5, 150, 105, 0.13);
       --rose-main: #e11d48;
+      --rose-soft: rgba(225, 29, 72, 0.13);
       --amber-main: #d97706;
-      --svg-grid: rgba(15, 23, 42, 0.12);
-      --svg-text: #0f172a;
-      --svg-muted: #475569;
-
-      --font-sans: "Inter", "HarmonyOS Sans SC", "HarmonyOS_Regular", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-      --font-display: "Inter", "HarmonyOS Sans SC", "HarmonyOS_Medium", "HarmonyOS_Regular", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-      --font-mono: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+      --amber-soft: rgba(217, 119, 6, 0.14);
+      --violet-main: #7c3aed;
+      --violet-soft: rgba(124, 58, 237, 0.13);
       --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
     }
 
@@ -64,40 +69,36 @@
         --bg-page: #05080f;
         --bg-grid-line: rgba(148, 163, 184, 0.055);
         --bg-watermark: rgba(148, 163, 184, 0.045);
-
-        --glass-surface: rgba(15, 23, 38, 0.58);
-        --glass-surface-elevated: rgba(24, 36, 58, 0.76);
-        --glass-surface-subtle: rgba(10, 16, 28, 0.46);
-        --glass-slab-heavy: rgba(12, 19, 32, 0.74);
-        --glass-recessed: rgba(4, 7, 14, 0.65);
-
+        --glass-surface: rgba(15, 23, 38, 0.60);
+        --glass-surface-elevated: rgba(24, 36, 58, 0.78);
+        --glass-surface-subtle: rgba(10, 16, 28, 0.48);
+        --glass-slab-heavy: rgba(12, 19, 32, 0.76);
+        --glass-recessed: rgba(4, 7, 14, 0.68);
         --glass-rim-top: rgba(255, 255, 255, 0.30);
         --glass-rim-left: rgba(255, 255, 255, 0.19);
-        --glass-rim-right: rgba(0, 0, 0, 0.48);
-        --glass-rim-bottom: rgba(0, 0, 0, 0.75);
-        --glass-border-subtle: rgba(255, 255, 255, 0.08);
-
-        --glass-inner-shadow:
-          inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.22),
-          inset -1.5px -2px 3px 0 rgba(0, 0, 0, 0.60),
-          inset 0 0 28px rgba(59, 130, 246, 0.09);
-        --recess-inner-shadow:
-          inset 2px 4px 12px rgba(0, 0, 0, 0.75),
-          inset -1px -1px 2px rgba(255, 255, 255, 0.08);
-        --shadow-liquid-card:
-          0 20px 48px -14px rgba(0, 0, 0, 0.65),
-          0 4px 14px rgba(0, 0, 0, 0.35);
-
+        --glass-rim-right: rgba(0, 0, 0, 0.50);
+        --glass-rim-bottom: rgba(0, 0, 0, 0.76);
+        --glass-border-subtle: rgba(255, 255, 255, 0.09);
+        --glass-inner-shadow: inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.22), inset -1.5px -2px 3px 0 rgba(0, 0, 0, 0.60), inset 0 0 28px rgba(124, 58, 237, 0.09);
+        --recess-inner-shadow: inset 2px 4px 12px rgba(0, 0, 0, 0.76), inset -1px -1px 2px rgba(255, 255, 255, 0.08);
+        --shadow-liquid-card: 14px 20px 44px -14px rgba(0, 0, 0, 0.62), 2px 6px 16px -4px rgba(0, 0, 0, 0.40);
+        --shadow-liquid-float: 18px 26px 52px -16px rgba(0, 0, 0, 0.72), 4px 8px 20px -6px rgba(0, 0, 0, 0.48);
+        --orb-a: rgba(139, 92, 246, 0.20);
+        --orb-b: rgba(16, 185, 129, 0.18);
+        --orb-c: rgba(59, 130, 246, 0.18);
         --text-main: #f8fafc;
-        --text-sub: #94a3b8;
-        --text-muted: #64748b;
-        --blue-main: #3b82f6;
-        --emerald-main: #10b981;
-        --rose-main: #f43f5e;
-        --amber-main: #f59e0b;
-        --svg-grid: rgba(148, 163, 184, 0.16);
-        --svg-text: #f8fafc;
-        --svg-muted: #94a3b8;
+        --text-sub: #cbd5e1;
+        --text-muted: #94a3b8;
+        --blue-main: #60a5fa;
+        --blue-soft: rgba(96, 165, 250, 0.17);
+        --emerald-main: #34d399;
+        --emerald-soft: rgba(52, 211, 153, 0.16);
+        --rose-main: #fb7185;
+        --rose-soft: rgba(251, 113, 133, 0.16);
+        --amber-main: #fbbf24;
+        --amber-soft: rgba(251, 191, 36, 0.16);
+        --violet-main: #a78bfa;
+        --violet-soft: rgba(167, 139, 250, 0.17);
       }
     }
 
@@ -105,431 +106,288 @@
       --bg-page: #05080f;
       --bg-grid-line: rgba(148, 163, 184, 0.055);
       --bg-watermark: rgba(148, 163, 184, 0.045);
-
-      --glass-surface: rgba(15, 23, 38, 0.58);
-      --glass-surface-elevated: rgba(24, 36, 58, 0.76);
-      --glass-surface-subtle: rgba(10, 16, 28, 0.46);
-      --glass-slab-heavy: rgba(12, 19, 32, 0.74);
-      --glass-recessed: rgba(4, 7, 14, 0.65);
-
+      --glass-surface: rgba(15, 23, 38, 0.60);
+      --glass-surface-elevated: rgba(24, 36, 58, 0.78);
+      --glass-surface-subtle: rgba(10, 16, 28, 0.48);
+      --glass-slab-heavy: rgba(12, 19, 32, 0.76);
+      --glass-recessed: rgba(4, 7, 14, 0.68);
       --glass-rim-top: rgba(255, 255, 255, 0.30);
       --glass-rim-left: rgba(255, 255, 255, 0.19);
-      --glass-rim-right: rgba(0, 0, 0, 0.48);
-      --glass-rim-bottom: rgba(0, 0, 0, 0.75);
-      --glass-border-subtle: rgba(255, 255, 255, 0.08);
-
-      --glass-inner-shadow:
-        inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.22),
-        inset -1.5px -2px 3px 0 rgba(0, 0, 0, 0.60),
-        inset 0 0 28px rgba(59, 130, 246, 0.09);
-      --recess-inner-shadow:
-        inset 2px 4px 12px rgba(0, 0, 0, 0.75),
-        inset -1px -1px 2px rgba(255, 255, 255, 0.08);
-      --shadow-liquid-card:
-        0 20px 48px -14px rgba(0, 0, 0, 0.65),
-        0 4px 14px rgba(0, 0, 0, 0.35);
-
+      --glass-rim-right: rgba(0, 0, 0, 0.50);
+      --glass-rim-bottom: rgba(0, 0, 0, 0.76);
+      --glass-border-subtle: rgba(255, 255, 255, 0.09);
+      --glass-inner-shadow: inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.22), inset -1.5px -2px 3px 0 rgba(0, 0, 0, 0.60), inset 0 0 28px rgba(124, 58, 237, 0.09);
+      --recess-inner-shadow: inset 2px 4px 12px rgba(0, 0, 0, 0.76), inset -1px -1px 2px rgba(255, 255, 255, 0.08);
+      --shadow-liquid-card: 14px 20px 44px -14px rgba(0, 0, 0, 0.62), 2px 6px 16px -4px rgba(0, 0, 0, 0.40);
+      --shadow-liquid-float: 18px 26px 52px -16px rgba(0, 0, 0, 0.72), 4px 8px 20px -6px rgba(0, 0, 0, 0.48);
+      --orb-a: rgba(139, 92, 246, 0.20);
+      --orb-b: rgba(16, 185, 129, 0.18);
+      --orb-c: rgba(59, 130, 246, 0.18);
       --text-main: #f8fafc;
-      --text-sub: #94a3b8;
-      --text-muted: #64748b;
-      --blue-main: #3b82f6;
-      --emerald-main: #10b981;
-      --rose-main: #f43f5e;
-      --amber-main: #f59e0b;
-      --svg-grid: rgba(148, 163, 184, 0.16);
-      --svg-text: #f8fafc;
-      --svg-muted: #94a3b8;
+      --text-sub: #cbd5e1;
+      --text-muted: #94a3b8;
+      --blue-main: #60a5fa;
+      --blue-soft: rgba(96, 165, 250, 0.17);
+      --emerald-main: #34d399;
+      --emerald-soft: rgba(52, 211, 153, 0.16);
+      --rose-main: #fb7185;
+      --rose-soft: rgba(251, 113, 133, 0.16);
+      --amber-main: #fbbf24;
+      --amber-soft: rgba(251, 191, 36, 0.16);
+      --violet-main: #a78bfa;
+      --violet-soft: rgba(167, 139, 250, 0.17);
     }
 
     * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: var(--font-sans);
-      background: var(--bg-page);
-      color: var(--text-sub);
-      line-height: 1.65;
-      font-size: 15px;
-      min-height: 100vh;
-      overflow-x: hidden;
-    }
+    html, body { margin: 0; padding: 0; min-height: 100%; }
+    body { font-family: var(--font-sans); background: var(--bg-page); color: var(--text-main); line-height: 1.65; overflow-x: hidden; -webkit-font-smoothing: antialiased; }
+    .depth-plane { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; background-image: linear-gradient(to right, var(--bg-grid-line) 1px, transparent 1px), linear-gradient(to bottom, var(--bg-grid-line) 1px, transparent 1px); background-size: 64px 64px; }
+    .depth-watermark { position: fixed; right: -2vw; bottom: -4vh; font-family: var(--font-mono); font-size: clamp(68px, 13vw, 172px); font-weight: 700; letter-spacing: -0.04em; color: var(--bg-watermark); white-space: nowrap; user-select: none; }
+    .ambient-orb { position: absolute; border-radius: 50%; filter: blur(55px); animation: orbBreath 14s ease-in-out infinite alternate; }
+    .ambient-orb.a { width: 42vw; height: 42vw; left: -10vw; top: -12vh; background: radial-gradient(circle, var(--orb-a), transparent 70%); }
+    .ambient-orb.b { width: 38vw; height: 38vw; right: -8vw; top: 18vh; background: radial-gradient(circle, var(--orb-b), transparent 70%); animation-delay: -5s; }
+    .ambient-orb.c { width: 34vw; height: 34vw; left: 28vw; bottom: -14vh; background: radial-gradient(circle, var(--orb-c), transparent 70%); animation-delay: -9s; }
+    .frosted-grain-overlay { position: fixed; inset: 0; opacity: 0.035; pointer-events: none; }
+    @keyframes orbBreath { 0% { transform: translate3d(0,0,0) scale(1); } 100% { transform: translate3d(20px,-16px,0) scale(1.07); } }
 
-    /* Pillar 1: Depth Plane (z-index: 0) */
-    .depth-plane {
-      position: fixed;
-      inset: 0;
-      z-index: 0;
-      pointer-events: none;
-      overflow: hidden;
-      background-image:
-        linear-gradient(to right, var(--bg-grid-line) 1px, transparent 1px),
-        linear-gradient(to bottom, var(--bg-grid-line) 1px, transparent 1px);
-      background-size: 64px 64px;
-    }
-    .depth-backlight-a {
-      position: absolute;
-      width: 560px;
-      height: 560px;
-      top: -120px;
-      left: 14%;
-      border-radius: 50%;
-      background: radial-gradient(circle, rgba(37, 99, 235, 0.18), transparent 70%);
-      filter: blur(55px);
-      animation: breathe 11s ease-in-out infinite alternate;
-    }
-    .depth-backlight-b {
-      position: absolute;
-      width: 480px;
-      height: 480px;
-      bottom: -100px;
-      right: 6%;
-      border-radius: 50%;
-      background: radial-gradient(circle, rgba(5, 150, 105, 0.14), transparent 70%);
-      filter: blur(55px);
-      animation: breathe 14s ease-in-out infinite alternate-reverse;
-    }
-    .depth-watermark {
-      position: absolute;
-      right: -24px;
-      bottom: 4%;
-      font-family: var(--font-mono);
-      font-size: clamp(4.5rem, 11vw, 9.5rem);
-      font-weight: 700;
-      letter-spacing: -0.04em;
-      color: var(--bg-watermark);
-      user-select: none;
-      white-space: nowrap;
-    }
-    .frosted-grain-overlay {
-      position: fixed;
-      inset: 0;
-      z-index: 0;
-      pointer-events: none;
-      opacity: 0.032;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-    }
-    @keyframes breathe {
-      from { transform: translate(0, 0) scale(1); }
-      to { transform: translate(22px, -16px) scale(1.06); }
-    }
+    .app-shell { position: relative; z-index: 1; display: grid; grid-template-columns: 256px minmax(0, 1fr); gap: 24px; max-width: 1440px; margin: 0 auto; padding: 20px; min-height: 100vh; }
+    .acrylic-slab { background: var(--glass-surface); backdrop-filter: blur(30px) saturate(180%); -webkit-backdrop-filter: blur(30px) saturate(180%); border-radius: 24px; border-top: 1.5px solid var(--glass-rim-top); border-left: 1.5px solid var(--glass-rim-left); border-right: 1.5px solid var(--glass-rim-right); border-bottom: 1.5px solid var(--glass-rim-bottom); box-shadow: var(--glass-inner-shadow), var(--shadow-liquid-card); }
+    .floating-sidebar { position: sticky; top: 20px; height: calc(100vh - 40px); display: flex; flex-direction: column; gap: 16px; padding: 20px 16px; border-radius: 28px; background: var(--glass-slab-heavy); backdrop-filter: blur(42px) saturate(190%); -webkit-backdrop-filter: blur(42px) saturate(190%); border-top: 1.5px solid var(--glass-rim-top); border-left: 1.5px solid var(--glass-rim-left); border-right: 1.5px solid var(--glass-rim-right); border-bottom: 1.5px solid var(--glass-rim-bottom); box-shadow: var(--glass-inner-shadow), var(--shadow-liquid-float); overflow-y: auto; }
+    .brand-block { padding: 4px 6px 12px; border-bottom: 1px solid var(--glass-border-subtle); }
+    .brand-tag { display: inline-block; font-family: var(--font-mono); font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--emerald-soft); color: var(--emerald-main); }
+    .brand-title { margin: 8px 0 2px; font-family: var(--font-display); font-size: 16px; font-weight: 700; line-height: 1.3; }
+    .brand-sub { margin: 0; font-size: 12px; color: var(--text-muted); }
+    .nav-group-label { font-size: 11px; font-weight: 600; color: var(--text-muted); padding: 0 8px; margin-bottom: 6px; }
+    .dock-nav { display: flex; flex-direction: column; gap: 6px; }
+    .dock-btn { width: 100%; text-align: left; border: 1px solid transparent; background: transparent; color: var(--text-sub); font-family: var(--font-sans); font-size: 13.5px; font-weight: 500; padding: 10px 12px; border-radius: 14px; cursor: pointer; transition: transform 0.22s var(--ease-spring), background 0.18s ease, color 0.18s ease; }
+    .dock-btn:hover { background: var(--glass-surface-subtle); color: var(--text-main); transform: translateY(-1.5px); }
+    .dock-btn.active { background: var(--glass-surface-elevated); color: var(--emerald-main); font-weight: 600; border-top: 1px solid var(--glass-rim-top); border-left: 1px solid var(--glass-rim-left); border-right: 1px solid var(--glass-rim-right); border-bottom: 1px solid var(--glass-rim-bottom); box-shadow: var(--glass-inner-shadow); }
+    .mini-spec { padding: 12px; border-radius: 16px; background: var(--glass-recessed); box-shadow: var(--recess-inner-shadow); font-size: 12px; color: var(--text-sub); }
+    .mini-spec-row { display: flex; justify-content: space-between; margin: 4px 0; gap: 8px; }
+    .mini-spec-row span:last-child { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-main); font-weight: 600; }
+    .sidebar-footer { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--glass-border-subtle); display: flex; flex-direction: column; gap: 10px; }
 
-    /* Layout Shell: Floating Quartz Dock + Main Stage */
-    .app-shell {
-      position: relative;
-      z-index: 1;
-      display: flex;
-      gap: 24px;
-      max-width: 1320px;
-      margin: 0 auto;
-      padding: 20px 22px 64px;
-    }
-    aside.floating-sidebar {
-      position: sticky;
-      top: 20px;
-      align-self: flex-start;
-      width: 232px;
-      flex-shrink: 0;
-      padding: 18px 16px;
-      border-radius: 28px;
-      background: var(--glass-slab-heavy);
-      backdrop-filter: blur(42px) saturate(190%);
-      -webkit-backdrop-filter: blur(42px) saturate(190%);
-      border-top: 1px solid var(--glass-rim-top);
-      border-left: 1px solid var(--glass-rim-left);
-      border-right: 1px solid var(--glass-rim-right);
-      border-bottom: 1px solid var(--glass-rim-bottom);
-      box-shadow: var(--glass-inner-shadow), var(--shadow-liquid-card);
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-    .dock-brand {
-      font-family: var(--font-display);
-      font-weight: 700;
-      font-size: 0.96rem;
-      color: var(--text-main);
-      padding-bottom: 10px;
-      border-bottom: 1px solid var(--glass-border-subtle);
-    }
-    .dock-group-title {
-      font-size: 0.74rem;
-      font-weight: 600;
-      color: var(--text-muted);
-      margin: 0 0 6px 6px;
-    }
-    .dock-nav { display: flex; flex-direction: column; gap: 4px; }
-    .dock-link {
-      display: block;
-      text-decoration: none;
-      color: var(--text-sub);
-      font-size: 0.86rem;
-      font-weight: 500;
-      padding: 7px 11px;
-      border-radius: 12px;
-      transition: transform 0.22s var(--ease-spring), background 0.18s;
-    }
-    .dock-link:hover {
-      background: var(--glass-surface-elevated);
-      color: var(--text-main);
-      transform: translateY(-2px) scale(1.02);
-    }
+    .recessed-well { background: var(--glass-recessed); border-top: 1px solid var(--glass-rim-bottom); border-left: 1px solid var(--glass-rim-right); border-right: 1px solid var(--glass-rim-left); border-bottom: 1px solid var(--glass-rim-top); box-shadow: var(--recess-inner-shadow); border-radius: 14px; padding: 4px; display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+    .seg-btn { border: none; background: transparent; color: var(--text-sub); font-family: var(--font-sans); font-size: 12.5px; font-weight: 500; padding: 6px 12px; border-radius: 10px; cursor: pointer; transition: transform 0.2s var(--ease-spring), background 0.18s ease, color 0.18s ease; }
+    .seg-btn.active { background: var(--glass-surface-elevated); color: var(--text-main); font-weight: 600; box-shadow: var(--glass-inner-shadow); }
+    .seg-btn:active { transform: translateY(1.5px) scale(0.97); }
 
-    /* Milled Recessed Wells (Negative Depth) */
-    .recessed-well {
-      background: var(--glass-recessed);
-      box-shadow: var(--recess-inner-shadow);
-      border-top: 1px solid var(--glass-rim-bottom);
-      border-left: 1px solid var(--glass-rim-right);
-      border-right: 1px solid var(--glass-rim-left);
-      border-bottom: 1px solid var(--glass-rim-top);
-      border-radius: 14px;
-      padding: 4px;
-    }
-    .theme-pill-box { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
-    .theme-btn {
-      border: 0;
-      background: transparent;
-      color: var(--text-muted);
-      font-family: var(--font-sans);
-      font-size: 0.76rem;
-      font-weight: 600;
-      padding: 6px 4px;
-      border-radius: 10px;
-      cursor: pointer;
-      transition: transform 0.2s var(--ease-spring), background 0.16s, color 0.16s;
-    }
-    .theme-btn.active {
-      background: var(--glass-surface-elevated);
-      color: var(--blue-main);
-      box-shadow: var(--glass-inner-shadow);
-    }
+    .workspace { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+    .view-header-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 18px 22px; }
+    .view-header-strip h1 { margin: 0; font-family: var(--font-display); font-size: clamp(20px, 2.3vw, 26px); font-weight: 700; letter-spacing: -0.02em; }
+    .view-subtitle { margin: 4px 0 0; font-size: 13.5px; color: var(--text-sub); }
+    .view-panel { display: none; flex-direction: column; gap: 18px; }
+    .view-panel.active { display: flex; }
+    .article-card, .engine-deck, .gauge-card { padding: 20px 22px; }
+    .section-title { margin: 0 0 10px; font-family: var(--font-display); font-size: 17px; font-weight: 700; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .info-tile { padding: 14px 16px; border-radius: 16px; background: var(--glass-surface-elevated); border: 1px solid var(--glass-border-subtle); }
+    .info-tile h3 { margin: 0 0 6px; font-size: 14px; font-weight: 700; color: var(--emerald-main); }
+    .info-tile p { margin: 0; font-size: 13px; color: var(--text-sub); }
+    .callout { padding: 12px 16px; border-radius: 14px; background: var(--emerald-soft); border-left: 4px solid var(--emerald-main); font-size: 13.5px; color: var(--text-main); margin-top: 12px; }
+    table.data-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+    table.data-table th, table.data-table td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--glass-border-subtle); }
+    table.data-table th { color: var(--text-muted); font-weight: 600; font-size: 12px; }
+    code { font-family: var(--font-mono); font-size: 0.9em; padding: 1px 5px; border-radius: 6px; background: var(--glass-recessed); }
 
-    /* Main Content Column */
-    .main-stage { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
-    .view-header-strip {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 14px;
-      padding: 18px 22px;
-      border-radius: 22px;
-      background: var(--glass-surface);
-      backdrop-filter: blur(28px) saturate(165%);
-      -webkit-backdrop-filter: blur(28px) saturate(165%);
-      border-top: 1px solid var(--glass-rim-top);
-      border-left: 1px solid var(--glass-rim-left);
-      border-right: 1px solid var(--glass-rim-right);
-      border-bottom: 1px solid var(--glass-rim-bottom);
-      box-shadow: var(--glass-inner-shadow), var(--shadow-liquid-card);
-    }
-    h1, h2 { font-family: var(--font-display); color: var(--text-main); margin: 0; letter-spacing: -0.02em; }
-    h1 { font-size: 1.4rem; }
-    h2 { font-size: 1.08rem; margin-bottom: 10px; }
-    .subtitle { margin: 4px 0 0; font-size: 0.88rem; color: var(--text-muted); max-width: 66ch; }
-
-    /* Elevated Acrylic Slab */
-    .engine-deck, .article-card {
-      padding: 20px 22px;
-      border-radius: 22px;
-      background: var(--glass-surface);
-      backdrop-filter: blur(30px) saturate(170%);
-      -webkit-backdrop-filter: blur(30px) saturate(170%);
-      border-top: 1px solid var(--glass-rim-top);
-      border-left: 1px solid var(--glass-rim-left);
-      border-right: 1px solid var(--glass-rim-right);
-      border-bottom: 1px solid var(--glass-rim-bottom);
-      box-shadow: var(--glass-inner-shadow), var(--shadow-liquid-card);
-    }
-
-    /* Spring Tactile Micro-Switches */
-    .subtab-segmented-control { display: inline-flex; flex-wrap: wrap; gap: 4px; }
-    .tactile-btn {
-      border: 1px solid transparent;
-      background: transparent;
-      color: var(--text-sub);
-      font-family: var(--font-sans);
-      font-size: 0.82rem;
-      font-weight: 600;
-      padding: 6px 12px;
-      border-radius: 10px;
-      cursor: pointer;
-      transition: transform 0.22s var(--ease-spring), background 0.16s, box-shadow 0.16s;
-    }
-    .tactile-btn:hover { transform: translateY(-2px) scale(1.03); color: var(--text-main); }
+    .sim-action-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .tactile-btn { font-family: var(--font-sans); font-size: 13px; font-weight: 600; padding: 8px 14px; border-radius: 12px; cursor: pointer; color: var(--text-main); background: var(--glass-surface-elevated); border-top: 1.5px solid var(--glass-rim-top); border-left: 1.5px solid var(--glass-rim-left); border-right: 1.5px solid var(--glass-rim-right); border-bottom: 1.5px solid var(--glass-rim-bottom); box-shadow: var(--glass-inner-shadow); transition: transform 0.22s var(--ease-spring); }
+    .tactile-btn:hover { transform: translateY(-2px) scale(1.03); }
     .tactile-btn:active { transform: translateY(1.5px) scale(0.97); box-shadow: var(--recess-inner-shadow); }
-    .tactile-btn.active {
-      background: var(--glass-surface-elevated);
-      color: var(--blue-main);
-      border-top: 1px solid var(--glass-rim-top);
-      border-left: 1px solid var(--glass-rim-left);
-      box-shadow: var(--glass-inner-shadow);
-    }
-    .action-btn {
-      border-top: 1px solid var(--glass-rim-top);
-      border-left: 1px solid var(--glass-rim-left);
-      border-right: 1px solid var(--glass-rim-right);
-      border-bottom: 1px solid var(--glass-rim-bottom);
-      background: var(--glass-surface-elevated);
-      color: var(--text-main);
-      font-family: var(--font-sans);
-      font-size: 0.83rem;
-      font-weight: 600;
-      padding: 7px 14px;
-      border-radius: 12px;
-      cursor: pointer;
-      box-shadow: var(--glass-inner-shadow);
-      transition: transform 0.22s var(--ease-spring);
-    }
-    .action-btn:hover { transform: translateY(-2px) scale(1.03); }
-    .action-btn:active { transform: translateY(1.5px) scale(0.97); box-shadow: var(--recess-inner-shadow); }
-    .action-btn.primary { background: var(--blue-main); color: #ffffff; }
-
-    .sim-action-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-    .gauge-card {
-      padding: 11px 14px;
-      border-radius: 14px;
-      background: var(--glass-surface-subtle);
-      border-top: 1px solid var(--glass-rim-top);
-      border-left: 1px solid var(--glass-rim-left);
-      border-right: 1px solid var(--glass-rim-right);
-      border-bottom: 1px solid var(--glass-rim-bottom);
-    }
-    .gauge-label { font-size: 0.76rem; color: var(--text-muted); }
-    .gauge-val {
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-      font-size: 1.06rem;
-      font-weight: 700;
-      color: var(--text-main);
-      margin-top: 2px;
-    }
-    .conveyor-box {
-      padding: 12px;
-      border-radius: 16px;
-      background: var(--glass-recessed);
-      box-shadow: var(--recess-inner-shadow);
-      border-top: 1px solid var(--glass-rim-bottom);
-      border-left: 1px solid var(--glass-rim-right);
-      border-right: 1px solid var(--glass-rim-left);
-      border-bottom: 1px solid var(--glass-rim-top);
-      overflow-x: auto;
-    }
-    .note-well {
-      margin-top: 14px;
-      padding: 12px 15px;
-      border-radius: 14px;
-      border-left: 4px solid var(--blue-main);
-      background: var(--glass-surface-subtle);
-      font-size: 0.9rem;
-      max-width: 72ch;
-    }
-    .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
-    code {
-      font-family: var(--font-mono);
-      background: var(--glass-recessed);
-      padding: 1px 6px;
-      border-radius: 6px;
-      font-size: 0.86em;
-    }
-    input[type="range"] { accent-color: var(--blue-main); }
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.86rem; }
-    th, td {
-      border: 1px solid var(--glass-border-subtle);
-      padding: 8px 10px;
-      text-align: left;
-      font-variant-numeric: tabular-nums;
-    }
-    th { background: var(--glass-surface-subtle); color: var(--text-main); font-weight: 600; }
-    details.glossary summary { cursor: pointer; font-weight: 600; color: var(--text-main); }
-    button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visible {
-      outline: 2px solid var(--blue-main);
-      outline-offset: 2px;
-    }
+    .tactile-btn.primary { background: var(--emerald-main); color: #ffffff; border-color: transparent; }
+    .step-badge { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 12.5px; font-weight: 600; padding: 6px 12px; border-radius: 10px; background: var(--emerald-soft); color: var(--emerald-main); }
+    .tabular { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .metric-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .metric-box { padding: 12px 14px; border-radius: 14px; background: var(--glass-surface-elevated); border: 1px solid var(--glass-border-subtle); }
+    .metric-label { font-size: 11.5px; color: var(--text-muted); }
+    .metric-val { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 17px; font-weight: 700; margin-top: 2px; }
+    .svg-stage-wrap { padding: 14px; border-radius: 18px; background: var(--glass-recessed); box-shadow: var(--recess-inner-shadow); overflow-x: auto; }
+    .svg-stage-wrap svg { display: block; width: 100%; height: auto; }
+    .narration-box { margin-top: 14px; padding: 14px 16px; border-radius: 16px; background: var(--glass-surface-elevated); border-left: 4px solid var(--emerald-main); font-size: 14px; color: var(--text-main); }
+    .fault-box { margin-top: 12px; padding: 14px 16px; border-radius: 16px; background: var(--glass-recessed); box-shadow: var(--recess-inner-shadow); font-size: 13.5px; }
+    details.glossary-drawer { margin-top: 12px; padding: 12px 16px; border-radius: 16px; background: var(--glass-surface-elevated); border: 1px solid var(--glass-border-subtle); }
+    details.glossary-drawer summary { cursor: pointer; font-weight: 600; font-size: 14px; }
 
     @media (max-width: 980px) {
-      .app-shell { flex-direction: column; padding: 14px 14px 48px; }
-      aside.floating-sidebar { position: static; width: 100%; border-radius: 20px; }
+      .app-shell { grid-template-columns: 1fr; padding: 12px; gap: 14px; }
+      .floating-sidebar { position: static; height: auto; border-radius: 20px; }
       .dock-nav { flex-direction: row; flex-wrap: wrap; }
+      .dock-btn { width: auto; flex: 1 1 140px; text-align: center; }
+      .grid-2, .metric-strip { grid-template-columns: 1fr; }
     }
     @media (prefers-reduced-motion: reduce) {
-      .depth-backlight-a, .depth-backlight-b { animation: none !important; }
-      * { transition: none !important; }
+      *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
     }
-</style>
+  </style>
 </head>
 <body>
   <div class="depth-plane" aria-hidden="true">
-    <div class="depth-backlight-a"></div>
-    <div class="depth-backlight-b"></div>
-    <div class="depth-watermark">FUSED_GELU_V3</div>
+    <div class="ambient-orb a"></div>
+    <div class="ambient-orb b"></div>
+    <div class="ambient-orb c"></div>
+    <div class="depth-watermark">V3·F·GELU</div>
+    <svg class="frosted-grain-overlay" viewBox="0 0 200 200" preserveAspectRatio="none">
+      <filter id="grainFilter"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" stitchTiles="stitch"/></filter>
+      <rect width="200" height="200" filter="url(#grainFilter)"/>
+    </svg>
   </div>
-  <div class="frosted-grain-overlay" aria-hidden="true"></div>
 
   <div class="app-shell">
-    <aside class="floating-sidebar" aria-label="实验室导航">
-      <div class="dock-brand">CUDA 算子实验室</div>
+    <aside class="floating-sidebar" aria-label="单元导航">
+      <div class="brand-block">
+        <span class="brand-tag">FUSION · V3 融合实验</span>
+        <div class="brand-title">偏置 + 精确 GELU 融合</div>
+        <p class="brand-sub">同核直算 erff · 计算访存比演进</p>
+      </div>
       <div>
-        <div class="dock-group-title">模块视图</div>
+        <div class="nav-group-label">学习视图</div>
         <nav class="dock-nav">
-          <a class="dock-link" href="#sim-stage">交互仿真实验室</a>
-          <a class="dock-link" href="#arch-guide">参数与硬件归属</a>
-          <a class="dock-link" href="#glossary-sec">术语对照</a>
+          <button class="dock-btn active" id="nav-concept" onclick="switchView('concept')">1. 原理与参数透视</button>
+          <button class="dock-btn" id="nav-sim" onclick="switchView('sim')">2. 交互仿真实验室</button>
+          <button class="dock-btn" id="nav-eval" onclick="switchView('eval')">3. 对比与避坑指南</button>
         </nav>
       </div>
-      <div style="margin-top:auto;">
-        <div class="dock-group-title">光学主题</div>
-        <div class="recessed-well theme-pill-box" role="group" aria-label="主题切换">
-          <button class="theme-btn" id="theme-auto" onclick="setTheme('auto')">系统</button>
-          <button class="theme-btn" id="theme-light" onclick="setTheme('light')">浅色</button>
-          <button class="theme-btn" id="theme-dark" onclick="setTheme('dark')">深色</button>
+      <div class="mini-spec">
+        <div class="nav-group-label" style="padding:0;">V3 对比 V2 实测</div>
+        <div class="mini-spec-row"><span>启动次数</span><span>2 → 1 次</span></div>
+        <div class="mini-spec-row"><span>work 访存</span><span>1.0 → 0.0 MB</span></div>
+        <div class="mini-spec-row"><span>误差变化</span><span>4.073e-7(同)</span></div>
+        <div class="mini-spec-row"><span>中位耗时</span><span>0.00856→0.00440</span></div>
+        <div class="mini-spec-row"><span>API 分配 work</span><span>仍分配(边界)</span></div>
+      </div>
+      <div class="sidebar-footer">
+        <div class="nav-group-label">界面主题</div>
+        <div class="recessed-well" role="group" aria-label="切换明暗主题">
+          <button class="seg-btn" id="theme-light" onclick="setTheme('light')">浅色</button>
+          <button class="seg-btn active" id="theme-auto" onclick="setTheme('auto')">自动</button>
+          <button class="seg-btn" id="theme-dark" onclick="setTheme('dark')">深色</button>
         </div>
       </div>
     </aside>
 
-    <main class="main-stage">
-      <header class="view-header-strip">
+    <main class="workspace">
+      <header class="view-header-strip acrylic-slab">
         <div>
-          <h1>V3 偏置高斯激活融合（Fused Bias + GELU）</h1>
-          <p class="subtitle">调用 <code>bias_activation(kind=1)</code> 在单次启动中算完精确 <code>erff</code> 版 GELU，省去 <code>work</code> 落地并保持与 V2 数学等价。</p>
+          <h1>V3 偏置高斯激活融合：算术变重之后，融合还值不值？</h1>
+          <p class="view-subtitle">单核直算精确 <code>erff</code>，对比 ReLU 融合（V1）与 GELU 融合（V3）的计算-访存占比变化。</p>
+        </div>
+        <div class="recessed-well subtab-segmented-control" role="tablist">
+          <button class="seg-btn active" id="tab-concept" onclick="switchView('concept')">原理透视</button>
+          <button class="seg-btn" id="tab-sim" onclick="switchView('sim')">仿真实验室</button>
+          <button class="seg-btn" id="tab-eval" onclick="switchView('eval')">对比避坑</button>
         </div>
       </header>
 
-      <section id="sim-stage" class="engine-deck" aria-label="交互仿真实验室">
-        
-        <div class="conveyor-box">
-          <table><thead><tr><th>列 j</th><th>X[j]</th><th>b[j]</th><th>v=X+b</th><th>V2 分离输出</th><th>V3 融合输出</th><th>work 访问</th></tr></thead><tbody id="v3Body"></tbody></table>
-        </div>
-        <div class="note-well">GELU 计算强度高于 ReLU，因此省掉同样 <code>8L</code> 字节搬运在总耗时中的占比会与 V0/V1 不同。</div>
-        
-      </section>
+      <section class="view-panel active" id="view-concept">
+        <article class="article-card acrylic-slab">
+          <h2 class="section-title">12 岁大白话类比：省掉装盘，但烤箱温度曲线一分不变</h2>
+          <p>V3 = V1 的“一口锅融合骨架” + V2 的“精确 <code>erff</code> 法式配方”。单个 CUDA 线程把 <code>X[i] + b[i % n]</code> 留在私有寄存器里，直接调用 <code>activate(..., 1)</code> 完成精确高斯误差激活，写出 <code>Y[i]</code>。烤箱里的烘焙计算一步没少，少掉的仍是 V2 那趟整块 1.0 MB 的 <code>work</code> 往返搬运与一次启动！</p>
+          <div class="callout">
+            <strong>为什么计算变重后融合依然快了约一半？</strong> 现代 RTX 5080 Laptop 显卡的浮点吞吐极高，即便做 <code>erff</code>，逐元素只读一次、写一次的算子仍然受限于 HBM 带宽和核函数启动延迟；砍掉 50% 主流量（<code>2.0 MB → 1.0 MB</code>）直接把中位耗时从 <code>0.008560 ms</code> 压到了 <code>0.004400 ms</code>。
+          </div>
+        </article>
 
-      <section id="arch-guide" class="article-card">
-        
-        <h2>成对对照要点</h2>
-        <p>保持与 V2 完全一致的 <code>erff</code> 定义，绝不偷换成 <code>tanh</code> 近似。</p>
-        
-      </section>
-
-      <section id="glossary-sec" class="article-card">
-        <details class="glossary">
-          <summary>术语对照（点击展开本页专业缩写）</summary>
-          <table>
-            <thead><tr><th>缩写 / 术语</th><th>英文全称</th><th>中文译名与白话解释</th></tr></thead>
+        <article class="article-card acrylic-slab">
+          <h2 class="section-title">参数三要素与四版本纵向透视</h2>
+          <table class="data-table">
+            <thead>
+              <tr><th>版本</th><th>激活配方</th><th>核函数启动</th><th><code>work</code> 访问 ([128,1024])</th><th>实测中位耗时</th></tr>
+            </thead>
             <tbody>
-        <tr><td class="num">Exact GELU</td><td>Exact Gaussian Error Linear Unit</td><td>精确高斯激活，不混用 tanh 近似。</td></tr>
-        </tbody>
+              <tr><td>V0 分离</td><td>ReLU (<code>kind=0</code>)</td><td>2 次</td><td><code>1.0 MB</code></td><td><code>0.030720 ms</code> (含冷启)</td></tr>
+              <tr><td>V1 融合</td><td>ReLU (<code>kind=0</code>)</td><td>1 次</td><td><code>0.0 MB</code></td><td><code>0.005072 ms</code></td></tr>
+              <tr><td>V2 分离</td><td>精确 <code>erff</code> (<code>kind=1</code>)</td><td>2 次</td><td><code>1.0 MB</code></td><td><code>0.008560 ms</code></td></tr>
+              <tr><td><strong>V3 融合（本版）</strong></td><td><strong>精确 <code>erff</code> (<code>kind=1</code>)</strong></td><td><strong>1 次</strong></td><td><strong><code>0.0 MB</code></strong></td><td><strong><code>0.004400 ms</code></strong></td></tr>
+            </tbody>
+          </table>
+        </article>
+      </section>
+
+      <section class="view-panel" id="view-sim">
+        <div class="engine-deck acrylic-slab">
+          <div class="sim-action-bar">
+            <div class="btn-group">
+              <button class="tactile-btn primary" id="btn-play" onclick="togglePlay()">▶ 自动推演</button>
+              <button class="tactile-btn" id="btn-step" onclick="stepForward()">+ 单步</button>
+              <button class="tactile-btn" id="btn-reset" onclick="resetSim()">↺ 重置</button>
+            </div>
+            <div class="btn-group">
+              <div class="recessed-well" role="group" aria-label="视图切换">
+                <button class="seg-btn active" id="mode-pipe" onclick="setMode('pipe')">V3 单核寄存器流水</button>
+                <button class="seg-btn" id="mode-ratio" onclick="setMode('ratio')">ReLU vs GELU 计算访存比</button>
+              </div>
+              <div class="recessed-well" role="group" aria-label="推演速度">
+                <button class="seg-btn" id="spd-05" onclick="setSpeed(0.5)">0.5x</button>
+                <button class="seg-btn active" id="spd-10" onclick="setSpeed(1)">1x</button>
+                <button class="seg-btn" id="spd-20" onclick="setSpeed(2)">2x</button>
+              </div>
+              <span class="step-badge" id="step-badge">步骤 0 / 4</span>
+            </div>
+          </div>
+
+          <div class="metric-strip">
+            <div class="metric-box">
+              <div class="metric-label">当前聚焦线程</div>
+              <div class="metric-val" id="m-thread">Thread i=0</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">寄存器暂存 z</div>
+              <div class="metric-val" id="m-z">-1.000</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">精确 erff 输出 Y[i]</div>
+              <div class="metric-val" id="m-y" style="color:var(--emerald-main);">-0.158655</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">省去 work 流量 ([128,1024])</div>
+              <div class="metric-val" id="m-saved" style="color:var(--blue-main);">0.00 MB</div>
+            </div>
+          </div>
+
+          <div class="svg-stage-wrap">
+            <svg id="sim-svg" viewBox="0 0 880 350" role="img" aria-label="V3 偏置高斯激活融合寄存器流水与算存比图"></svg>
+          </div>
+          <div class="narration-box" id="narration-box">点击“+ 单步”或点击不同线程槽位，看单线程如何在寄存器内把加法结果直接喂给精确 <code>erff</code>，再切换“ReLU vs GELU 计算访存比”对比算术强度变化！</div>
+        </div>
+      </section>
+
+      <section class="view-panel" id="view-eval">
+        <article class="gauge-card acrylic-slab">
+          <h2 class="section-title">真实历史实测对照：V2 分离 vs V3 融合（[128, 1024]）</h2>
+          <div class="grid-2">
+            <div class="info-tile">
+              <h3>误差逐位一致（5 项案例）</h3>
+              <p>V2 最大误差：<strong class="tabular">4.0731895e-07</strong><br>V3 最大误差：<strong class="tabular">4.0731895e-07</strong></p>
+              <p style="margin-top:6px;">逐位吻合，证明 V3 严格保持精确 <code>erff</code> 配方，未混入任何近似误差。</p>
+            </div>
+            <div class="info-tile">
+              <h3>耗时腰斩与首轮抖动记录</h3>
+              <p>V2 中位：<strong class="tabular">0.008560 ms</strong> → V3 中位：<strong class="tabular">0.004400 ms</strong>（-48.6%）</p>
+              <p class="tabular" style="margin-top:6px;">V3 五轮: 0.0240 / 0.0041 / 0.0046 / 0.0040 / 0.0044 ms</p>
+              <p style="margin-top:6px;">诚实边界：首轮 0.0240 ms 仍见笔记本频点切换；主机 <code>api.cu</code> 仍分配 <code>work</code>；WSL/WDDM 动态安全检查未完成。</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="gauge-card acrylic-slab">
+          <h2 class="section-title">避坑交互检验：为什么实验控制不能“偷加料”？</h2>
+          <div class="recessed-well" role="group" aria-label="避坑测试">
+            <button class="seg-btn active" id="flt-ok" onclick="setFault('ok')">✅ 严格 V3（仅融合，保留精确 erff）</button>
+            <button class="seg-btn" id="flt-p" onclick="setFault('p')">❌ 误以为参数 p 调节激活曲线</button>
+            <button class="seg-btn" id="flt-mean" onclick="setFault('mean')">❌ 只查数组平均值不查逐元素</button>
+          </div>
+          <div class="fault-box" id="fault-box"></div>
+        </article>
+
+        <details class="glossary-drawer">
+          <summary>展开本页专业术语白话词典</summary>
+          <table class="data-table">
+            <thead><tr><th>术语</th><th>英文全称</th><th>大白话含义</th></tr></thead>
+            <tbody>
+              <tr><td><code>算术强度</code></td><td>Arithmetic Intensity</td><td>每搬运 1 字节显存数据所做的浮点运算次数，决定算子受限于带宽还是算力</td></tr>
+              <tr><td><code>Inline</code></td><td>Device Function Inlining</td><td>编译器把 <code>activate</code> 代码直接嵌进核函数循环，无额外函数调用栈开销</td></tr>
+            </tbody>
           </table>
         </details>
       </section>
@@ -537,31 +395,195 @@
   </div>
 
   <script>
-    function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
-    function setTheme(mode) {
-      document.documentElement.setAttribute('data-theme', mode);
-      try { localStorage.setItem('agy-tutor-theme', mode); } catch (e) {}
-      ['auto', 'light', 'dark'].forEach(function(m) {
-        var el = document.getElementById('theme-' + m);
-        if (el) el.classList.toggle('active', m === mode);
-      });
-      if (typeof render === 'function') render();
+    const DATA = { x: [-2, 1, 3], b: [1, -3, 0], z: [-1, -2, 3], phi: [0.158655, 0.022750, 0.998650], y: [-0.158655, -0.045500, 2.995950] };
+    const state = { view: 'concept', mode: 'pipe', step: 0, maxStep: 4, sel: 0, fault: 'ok', playing: false, speed: 1, timer: null, themeMode: 'auto' };
+
+    function getTokens() {
+      const s = getComputedStyle(document.documentElement);
+      return {
+        text: s.getPropertyValue('--text-main').trim() || '#0f172a',
+        sub: s.getPropertyValue('--text-sub').trim() || '#334155',
+        muted: s.getPropertyValue('--text-muted').trim() || '#5b687c',
+        blue: s.getPropertyValue('--blue-main').trim() || '#2563eb',
+        blueSoft: s.getPropertyValue('--blue-soft').trim() || 'rgba(37,99,235,0.13)',
+        emerald: s.getPropertyValue('--emerald-main').trim() || '#059669',
+        emeraldSoft: s.getPropertyValue('--emerald-soft').trim() || 'rgba(5,150,105,0.13)',
+        rose: s.getPropertyValue('--rose-main').trim() || '#e11d48',
+        roseSoft: s.getPropertyValue('--rose-soft').trim() || 'rgba(225,29,72,0.13)',
+        amber: s.getPropertyValue('--amber-main').trim() || '#d97706',
+        amberSoft: s.getPropertyValue('--amber-soft').trim() || 'rgba(217,119,6,0.14)',
+        violet: s.getPropertyValue('--violet-main').trim() || '#7c3aed',
+        violetSoft: s.getPropertyValue('--violet-soft').trim() || 'rgba(124,58,237,0.13)',
+        border: s.getPropertyValue('--glass-border-subtle').trim() || 'rgba(15,23,42,0.12)',
+        surface: s.getPropertyValue('--glass-surface-elevated').trim() || 'rgba(255,255,255,0.8)'
+      };
     }
 
-    function erf(x){var s=x>=0?1:-1;x=Math.abs(x);var t=1/(1+0.3275911*x);return s*(1-(((((1.061405429*t-1.453152027)*t+1.421413741)*t-0.284496736)*t+0.254829592)*t*Math.exp(-x*x)));}
-    function render() {
-      var X=[-2,1,3], b=[1,-3,0], h='';
-      for(var j=0;j<3;j++){var v=X[j]+b[j], g=0.5*v*(1+erf(v*0.7071067811865475)); h+='<tr><td class="num">'+j+'</td><td class="num">'+X[j]+'</td><td class="num">'+b[j]+'</td><td class="num">'+v+'</td><td class="num">'+g.toFixed(6)+'</td><td class="num">'+g.toFixed(6)+'</td><td class="num">0 次</td></tr>';}
-      document.getElementById('v3Body').innerHTML=h;
+    function switchView(v) {
+      state.view = v;
+      ['concept', 'sim', 'eval'].forEach(function (k) {
+        document.getElementById('view-' + k).classList.toggle('active', k === v);
+        document.getElementById('nav-' + k).classList.toggle('active', k === v);
+        document.getElementById('tab-' + k).classList.toggle('active', k === v);
+      });
+      renderAll();
     }
-        
-    (function() {
-      setTheme(document.documentElement.getAttribute('data-theme') || 'auto');
-      if (window.matchMedia) {
-        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function() {
-          if ((document.documentElement.getAttribute('data-theme') || 'auto') === 'auto' && typeof render === 'function') render();
-        });
+    function setTheme(mode) {
+      state.themeMode = mode;
+      try {
+        if (mode === 'auto') { localStorage.removeItem('cuda-lab-theme'); document.documentElement.removeAttribute('data-theme'); }
+        else { localStorage.setItem('cuda-lab-theme', mode); document.documentElement.setAttribute('data-theme', mode); }
+      } catch (e) {}
+      ['light', 'auto', 'dark'].forEach(function (m) { document.getElementById('theme-' + m).classList.toggle('active', m === mode); });
+      renderSvg();
+    }
+    function setMode(m) {
+      state.mode = m;
+      document.getElementById('mode-pipe').classList.toggle('active', m === 'pipe');
+      document.getElementById('mode-ratio').classList.toggle('active', m === 'ratio');
+      renderAll();
+    }
+    function selectThread(i) { state.sel = i; renderAll(); }
+    function setSpeed(spd) {
+      state.speed = spd;
+      document.getElementById('spd-05').classList.toggle('active', spd === 0.5);
+      document.getElementById('spd-10').classList.toggle('active', spd === 1);
+      document.getElementById('spd-20').classList.toggle('active', spd === 2);
+      if (state.playing) { stopTimer(); startTimer(); }
+    }
+    function stopTimer() { if (state.timer !== null) { clearInterval(state.timer); state.timer = null; } }
+    function startTimer() {
+      stopTimer();
+      state.timer = setInterval(function () {
+        if (state.step >= state.maxStep) { state.playing = false; stopTimer(); document.getElementById('btn-play').textContent = '▶ 自动推演'; return; }
+        stepForward();
+      }, Math.max(350, Math.round(1350 / state.speed)));
+    }
+    function togglePlay() {
+      state.playing = !state.playing;
+      document.getElementById('btn-play').textContent = state.playing ? '⏸ 暂停' : '▶ 自动推演';
+      if (state.playing) { if (state.step >= state.maxStep) state.step = 0; renderAll(); startTimer(); } else { stopTimer(); }
+    }
+    function stepForward() { state.step = Math.min(state.maxStep, state.step + 1); renderAll(); }
+    function resetSim() { state.playing = false; stopTimer(); document.getElementById('btn-play').textContent = '▶ 自动推演'; state.step = 0; renderAll(); }
+
+    function setFault(f) {
+      state.fault = f;
+      ['ok', 'p', 'mean'].forEach(function (k) { document.getElementById('flt-' + k).classList.toggle('active', k === f); });
+      renderFault();
+    }
+    function renderFault() {
+      const box = document.getElementById('fault-box');
+      if (state.fault === 'ok') {
+        box.innerHTML = '<strong>严格单变量融合（V3）：</strong>输出 <code>[-0.158655, -0.045500, 2.995950]</code> 与 V2 逐位一致；省掉 1.0 MB <code>work</code> 往返与一次启动。';
+      } else if (state.fault === 'p') {
+        box.innerHTML = '<strong style="color:var(--amber-main);">误读统一签名参数：</strong><code>p</code> 在 V0–V3 里完全不参与计算！直到 V4/V5 才作丢弃概率，V6/V7 才作缩放系数。';
+      } else {
+        box.innerHTML = '<strong style="color:var(--rose-main);">只查均值掩盖错位：</strong>如果把列偏置 <code>b[i%n]</code> 错位循环平移，整行平均值可能巧合相近，但逐元素比较立刻抓出错误。';
       }
+    }
+
+    function renderSvg() {
+      const svg = document.getElementById('sim-svg');
+      const t = getTokens();
+      let out = '';
+
+      if (state.mode === 'ratio') {
+        out += '<text x="24" y="28" fill="' + t.text + '" font-size="14" font-weight="700">算术强度变化对比：V1 (ReLU 融合) vs V3 (精确 erff GELU 融合)</text>';
+
+        // V1 bar
+        out += '<rect x="24" y="54" width="832" height="106" rx="16" fill="' + t.surface + '" stroke="' + t.border + '" stroke-width="1.3"/>';
+        out += '<text x="44" y="82" fill="' + t.blue + '" font-size="13.5" font-weight="700">V1 (Bias + ReLU 融合) · 极低算术强度 · 纯带宽与启动受限</text>';
+        out += '<rect x="44" y="96" width="600" height="32" rx="8" fill="' + t.blueSoft + '" stroke="' + t.blue + '" stroke-width="1.3"/>';
+        out += '<text x="344" y="117" text-anchor="middle" fill="' + t.blue + '" font-size="12" font-weight="700">HBM 访存主导：读 X (512 KB) + 写 Y (512 KB) = 1.0 MB</text>';
+        out += '<rect x="652" y="96" width="184" height="32" rx="8" fill="' + t.emeraldSoft + '" stroke="' + t.emerald + '" stroke-width="1.3"/>';
+        out += '<text x="744" y="117" text-anchor="middle" fill="' + t.emerald + '" font-size="11.5" font-weight="700">算术：1加+1比 (极轻)</text>';
+        out += '<text x="44" y="146" fill="' + t.muted + '" font-size="11.5" font-family="var(--font-mono)">实测中位耗时：0.005072 ms（稳定轮 0.00416~0.00507 ms）</text>';
+
+        // V3 bar
+        out += '<rect x="24" y="178" width="832" height="106" rx="16" fill="' + t.surface + '" stroke="' + t.violet + '" stroke-width="1.6"/>';
+        out += '<text x="44" y="206" fill="' + t.violet + '" font-size="13.5" font-weight="700">V3 (Bias + 精确 erff GELU 融合) · 算术占比升高，但仍被 HBM 带宽主导</text>';
+        out += '<rect x="44" y="220" width="460" height="32" rx="8" fill="' + t.blueSoft + '" stroke="' + t.blue + '" stroke-width="1.3"/>';
+        out += '<text x="274" y="241" text-anchor="middle" fill="' + t.blue + '" font-size="12" font-weight="700">HBM 访存：同样 1.0 MB (省去 1.0 MB work)</text>';
+        out += '<rect x="512" y="220" width="324" height="32" rx="8" fill="' + t.violetSoft + '" stroke="' + t.violet + '" stroke-width="1.5"/>';
+        out += '<text x="674" y="241" text-anchor="middle" fill="' + t.violet + '" font-size="11.5" font-weight="700">算术：加 + 乘1/√2 + erff + 乘0.5z (计算占比提高)</text>';
+        out += '<text x="44" y="270" fill="' + t.muted + '" font-size="11.5" font-family="var(--font-mono)">实测中位耗时：V2 0.008560 ms → V3 0.004400 ms（说明 RTX 5080 上 erff 仍被内存延迟掩盖！）</text>';
+
+        out += '<text x="24" y="320" fill="' + t.sub + '" font-size="12.5">核心洞察：融合没有消除 erff 数学计算，而是把 1.0 MB 无效 work 搬运砍掉，让高算力 SM 不必空等显存！</text>';
+        svg.innerHTML = out;
+        return;
+      }
+
+      // Single-kernel register pipeline
+      out += '<text x="24" y="26" fill="' + t.text + '" font-size="13.5" font-weight="700">单核 lab::bias_activation(..., kind=1) 寄存器直通流（点击任意线程切换聚焦）</text>';
+      for (let i = 0; i < 3; i++) {
+        const bx = 24 + i * 204;
+        const isSel = (i === state.sel);
+        out += '<g onclick="selectThread(' + i + ')" style="cursor:pointer;">';
+        out += '<rect x="' + bx + '" y="46" width="188" height="282" rx="16" fill="' + (isSel ? t.violetSoft : t.surface) + '" stroke="' + (isSel ? t.violet : t.border) + '" stroke-width="' + (isSel ? 2.2 : 1.2) + '"/>';
+        out += '<text x="' + (bx + 94) + '" y="68" text-anchor="middle" fill="' + t.blue + '" font-size="12.5" font-weight="700" font-family="var(--font-mono)">Thread i=' + i + '</text>';
+
+        const s1 = state.step >= 1, s2 = state.step >= 2, s3 = state.step >= 3, s4 = state.step >= 4;
+        out += '<rect x="' + (bx + 12) + '" y="80" width="164" height="44" rx="10" fill="' + (s1 ? t.blueSoft : t.surface) + '" stroke="' + (s1 ? t.blue : t.border) + '" stroke-width="1.2"/>';
+        out += '<text x="' + (bx + 94) + '" y="98" text-anchor="middle" fill="' + t.muted + '" font-size="10.5">1. 读 HBM</text>';
+        out += '<text x="' + (bx + 94) + '" y="116" text-anchor="middle" fill="' + t.text + '" font-size="11.5" font-weight="700" font-family="var(--font-mono)">X=' + DATA.x[i] + ', b=' + DATA.b[i] + '</text>';
+
+        out += '<rect x="' + (bx + 12) + '" y="134" width="164" height="42" rx="10" fill="' + (s2 ? t.amberSoft : t.surface) + '" stroke="' + (s2 ? t.amber : t.border) + '" stroke-width="1.2"/>';
+        out += '<text x="' + (bx + 94) + '" y="151" text-anchor="middle" fill="' + t.muted + '" font-size="10.5">2. 寄存器偏置和 (不落 work)</text>';
+        out += '<text x="' + (bx + 94) + '" y="168" text-anchor="middle" fill="' + t.text + '" font-size="12" font-weight="700" font-family="var(--font-mono)">z = ' + (s2 ? DATA.z[i] : '?') + '</text>';
+
+        out += '<rect x="' + (bx + 12) + '" y="186" width="164" height="62" rx="10" fill="' + (s3 ? t.violetSoft : t.surface) + '" stroke="' + (s3 ? t.violet : t.border) + '" stroke-width="1.4"/>';
+        out += '<text x="' + (bx + 94) + '" y="203" text-anchor="middle" fill="' + t.violet + '" font-size="10.5" font-weight="700">3. 寄存器精确 erff</text>';
+        out += '<text x="' + (bx + 94) + '" y="221" text-anchor="middle" fill="' + t.sub + '" font-size="11" font-family="var(--font-mono)">Φ=' + (s3 ? DATA.phi[i].toFixed(4) : '?') + '</text>';
+        out += '<text x="' + (bx + 94) + '" y="239" text-anchor="middle" fill="' + t.violet + '" font-size="11.5" font-weight="700" font-family="var(--font-mono)">g=' + (s3 ? DATA.y[i].toFixed(4) : '?') + '</text>';
+
+        out += '<rect x="' + (bx + 12) + '" y="258" width="164" height="54" rx="10" fill="' + (s4 ? t.emeraldSoft : t.surface) + '" stroke="' + (s4 ? t.emerald : t.border) + '" stroke-width="1.4"/>';
+        out += '<text x="' + (bx + 94) + '" y="278" text-anchor="middle" fill="' + t.muted + '" font-size="10.5">4. 直写 HBM 输出</text>';
+        out += '<text x="' + (bx + 94) + '" y="298" text-anchor="middle" fill="' + t.emerald + '" font-size="12.5" font-weight="700" font-family="var(--font-mono)">Y[' + i + ']=' + (s4 ? DATA.y[i].toFixed(4) : '—') + '</text>';
+        out += '</g>';
+      }
+
+      // Bypassed work box
+      out += '<rect x="642" y="46" width="218" height="282" rx="16" fill="' + t.surface + '" stroke="' + t.muted + '" stroke-width="1.5" stroke-dasharray="6,5"/>';
+      out += '<text x="751" y="82" text-anchor="middle" fill="' + t.muted + '" font-size="13" font-weight="700">work[] 中间区</text>';
+      out += '<text x="751" y="108" text-anchor="middle" fill="' + t.emerald + '" font-size="12.5" font-weight="700">全程 0 B 访存</text>';
+      out += '<rect x="658" y="130" width="186" height="84" rx="12" fill="' + t.amberSoft + '" stroke="' + t.amber + '" stroke-width="1.2"/>';
+      out += '<text x="751" y="156" text-anchor="middle" fill="' + t.amber + '" font-size="12" font-weight="700">关键守恒定律</text>';
+      out += '<text x="751" y="178" text-anchor="middle" fill="' + t.sub + '" font-size="11">erff 计算一步不少</text>';
+      out += '<text x="751" y="198" text-anchor="middle" fill="' + t.sub + '" font-size="11">work 显存由 api.cu 仍分配</text>';
+      out += '<text x="751" y="256" text-anchor="middle" fill="' + t.text + '" font-size="12" font-weight="600">误差与 V2 完全一致</text>';
+      out += '<text x="751" y="280" text-anchor="middle" fill="' + t.violet + '" font-size="12.5" font-family="var(--font-mono)">4.0731895e-07</text>';
+
+      svg.innerHTML = out;
+    }
+
+    function renderAll() {
+      const i = state.sel;
+      document.getElementById('step-badge').textContent = '步骤 ' + state.step + ' / ' + state.maxStep;
+      document.getElementById('m-thread').textContent = 'Thread i=' + i;
+      document.getElementById('m-z').textContent = DATA.z[i].toFixed(3);
+      document.getElementById('m-y').textContent = DATA.y[i].toFixed(6);
+      document.getElementById('m-saved').textContent = (state.step >= 2 ? 1.00 : 0.00).toFixed(2) + ' MB';
+
+      const narrs = [
+        '就绪状态：仅提交 1 次核函数 lab::bias_activation<<<blocks, 256>>>(x, b, y, size, n, 1)，与 V1 共享完全相同的融合壳，仅把 kind 切换为 1。',
+        '步骤 1（读入寄存器）：线程 i=' + i + '（Warp 0 / Lane ' + i + '）从 HBM 读入 X[' + i + ']=' + DATA.x[i] + ' 与列偏置 b[' + i + ']=' + DATA.b[i] + '。',
+        '步骤 2（寄存器加偏置）：线程 i=' + i + ' 算出临时值 z=' + DATA.z[i] + '，直接留在私有寄存器中，跳过 work 写读（在 [128,1024] 下立省 1.00 MB）。',
+        '步骤 3（同线程算精确 erff）：线程 i=' + i + ' 立即对寄存器里的 z=' + DATA.z[i] + ' 计算 0.5 * z * (1 + erff(z * 0.70710678f)) ≈ ' + DATA.y[i].toFixed(6) + '，不额外存 Φ 数组。',
+        '步骤 4（直写 Y）：线程 i=' + i + ' 将 ' + DATA.y[i].toFixed(6) + ' 写入 Y[' + i + ']。单核完结，实测中位耗时从 V2 的 0.008560 ms 降至 0.004400 ms！'
+      ];
+      document.getElementById('narration-box').textContent = narrs[state.step];
+      renderSvg();
+      renderFault();
+    }
+
+    (function init() {
+      var saved = null;
+      try { saved = localStorage.getItem('cuda-lab-theme'); } catch (e) {}
+      setTheme((saved === 'light' || saved === 'dark') ? saved : 'auto');
+      var mq = window.matchMedia('(prefers-color-scheme: dark)');
+      if (mq && mq.addEventListener) { mq.addEventListener('change', function () { renderSvg(); }); }
+      renderAll();
     })();
   </script>
 </body>

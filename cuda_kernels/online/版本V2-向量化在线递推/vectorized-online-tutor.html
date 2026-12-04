@@ -1,589 +1,664 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="auto">
+<html lang="zh-CN">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="color-scheme" content="light dark" />
-  <meta name="description" content="Online Softmax V2 向量化在线递推交互演示：float4 一次搬 4 列与线程内 4 步串行 merge 依赖。" />
-  <title>V2 向量化在线递推 — Online Softmax 光学亚克力实验室</title>
-  <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/regular.css" />
-  <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/medium.css" />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Online Softmax V2 向量化在线递推交互式微架构实验室：float4 一次搬 4 列与线程内 4 步顺序 merge 递推依赖">
+  <title>Online Softmax V2 · 向量化在线递推交互实验室</title>
+  <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/regular.css">
+  <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/medium.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
   <script>
-    (function(){try{var t=localStorage.getItem('agy-tutor-theme');document.documentElement.setAttribute('data-theme',(t==='light'||t==='dark')?t:'auto');}catch(e){document.documentElement.setAttribute('data-theme','auto');}})();
+    (function () {
+      try {
+        var saved = localStorage.getItem('cuda-lab-theme');
+        if (saved === 'light' || saved === 'dark') {
+          document.documentElement.setAttribute('data-theme', saved);
+        } else {
+          document.documentElement.removeAttribute('data-theme');
+        }
+      } catch (e) {}
+    })();
   </script>
   <style>
     :root {
       color-scheme: light dark;
+      --font-sans: "Inter", "HarmonyOS Sans SC", "HarmonyOS_Regular", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-display: "Inter", "HarmonyOS Sans SC", "HarmonyOS_Medium", "HarmonyOS_Regular", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
       --bg-page: #e8eef5;
       --bg-grid-line: rgba(15, 23, 42, 0.045);
       --bg-watermark: rgba(15, 23, 42, 0.042);
-
-      --glass-surface: rgba(255, 255, 255, 0.54);
-      --glass-surface-elevated: rgba(255, 255, 255, 0.78);
-      --glass-surface-subtle: rgba(255, 255, 255, 0.36);
-      --glass-slab-heavy: rgba(248, 250, 252, 0.68);
-      --glass-recessed: rgba(216, 226, 238, 0.55);
-
+      --glass-surface: rgba(255, 255, 255, 0.56);
+      --glass-surface-elevated: rgba(255, 255, 255, 0.82);
+      --glass-surface-subtle: rgba(255, 255, 255, 0.38);
+      --glass-slab-heavy: rgba(248, 250, 252, 0.72);
+      --glass-recessed: rgba(214, 224, 237, 0.58);
       --glass-rim-top: rgba(255, 255, 255, 0.96);
       --glass-rim-left: rgba(255, 255, 255, 0.82);
       --glass-rim-right: rgba(15, 23, 42, 0.08);
       --glass-rim-bottom: rgba(15, 23, 42, 0.14);
       --glass-border-subtle: rgba(15, 23, 42, 0.08);
-
-      --glass-inner-shadow:
-        inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.92),
-        inset -1.5px -2px 3px 0 rgba(15, 23, 42, 0.06),
-        inset 0 0 28px rgba(255, 255, 255, 0.18);
-      --recess-inner-shadow:
-        inset 2px 4px 10px rgba(15, 23, 42, 0.11),
-        inset -1px -2px 4px rgba(255, 255, 255, 0.75);
-      --shadow-liquid-card:
-        0 18px 42px -16px rgba(15, 23, 42, 0.16),
-        0 4px 12px rgba(15, 23, 42, 0.06);
-
+      --glass-inner-shadow: inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.92), inset -1.5px -2px 3px 0 rgba(15, 23, 42, 0.06), inset 0 0 28px rgba(255, 255, 255, 0.18);
+      --recess-inner-shadow: inset 2px 4px 10px rgba(15, 23, 42, 0.12), inset -1px -2px 4px rgba(255, 255, 255, 0.78);
+      --shadow-liquid-card: 12px 18px 40px -14px rgba(15, 23, 42, 0.14), 2px 6px 14px -4px rgba(15, 23, 42, 0.07);
+      --shadow-liquid-float: 16px 24px 48px -16px rgba(15, 23, 42, 0.18), 4px 8px 18px -6px rgba(15, 23, 42, 0.08);
+      --orb-a: rgba(14, 165, 233, 0.21);
+      --orb-b: rgba(37, 99, 235, 0.17);
+      --orb-c: rgba(217, 119, 6, 0.14);
       --text-main: #0f172a;
       --text-sub: #334155;
-      --text-muted: #64748b;
+      --text-muted: #5b687c;
       --blue-main: #2563eb;
+      --blue-soft: rgba(37, 99, 235, 0.13);
       --emerald-main: #059669;
+      --emerald-soft: rgba(5, 150, 105, 0.13);
       --rose-main: #e11d48;
+      --rose-soft: rgba(225, 29, 72, 0.13);
       --amber-main: #d97706;
-      --svg-grid: rgba(15, 23, 42, 0.12);
-      --svg-text: #0f172a;
-      --svg-muted: #475569;
-
-      --font-sans: "Inter", "HarmonyOS Sans SC", "HarmonyOS_Regular", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-      --font-display: "Inter", "HarmonyOS Sans SC", "HarmonyOS_Medium", "HarmonyOS_Regular", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-      --font-mono: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+      --amber-soft: rgba(217, 119, 6, 0.14);
+      --violet-main: #7c3aed;
+      --violet-soft: rgba(124, 58, 237, 0.13);
       --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
     }
-
     @media (prefers-color-scheme: dark) {
       :root:not([data-theme="light"]) {
         --bg-page: #05080f;
         --bg-grid-line: rgba(148, 163, 184, 0.055);
         --bg-watermark: rgba(148, 163, 184, 0.045);
-
-        --glass-surface: rgba(15, 23, 38, 0.58);
-        --glass-surface-elevated: rgba(24, 36, 58, 0.76);
-        --glass-surface-subtle: rgba(10, 16, 28, 0.46);
-        --glass-slab-heavy: rgba(12, 19, 32, 0.74);
-        --glass-recessed: rgba(4, 7, 14, 0.65);
-
+        --glass-surface: rgba(15, 23, 38, 0.60);
+        --glass-surface-elevated: rgba(24, 36, 58, 0.80);
+        --glass-surface-subtle: rgba(10, 16, 28, 0.48);
+        --glass-slab-heavy: rgba(12, 19, 32, 0.76);
+        --glass-recessed: rgba(4, 7, 14, 0.68);
         --glass-rim-top: rgba(255, 255, 255, 0.30);
         --glass-rim-left: rgba(255, 255, 255, 0.19);
-        --glass-rim-right: rgba(0, 0, 0, 0.48);
-        --glass-rim-bottom: rgba(0, 0, 0, 0.75);
-        --glass-border-subtle: rgba(255, 255, 255, 0.08);
-
-        --glass-inner-shadow:
-          inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.22),
-          inset -1.5px -2px 3px 0 rgba(0, 0, 0, 0.60),
-          inset 0 0 28px rgba(59, 130, 246, 0.09);
-        --recess-inner-shadow:
-          inset 2px 4px 12px rgba(0, 0, 0, 0.75),
-          inset -1px -1px 2px rgba(255, 255, 255, 0.08);
-        --shadow-liquid-card:
-          0 20px 48px -14px rgba(0, 0, 0, 0.65),
-          0 4px 14px rgba(0, 0, 0, 0.35);
-
+        --glass-rim-right: rgba(0, 0, 0, 0.50);
+        --glass-rim-bottom: rgba(0, 0, 0, 0.76);
+        --glass-border-subtle: rgba(255, 255, 255, 0.09);
+        --glass-inner-shadow: inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.22), inset -1.5px -2px 3px 0 rgba(0, 0, 0, 0.60), inset 0 0 28px rgba(59, 130, 246, 0.09);
+        --recess-inner-shadow: inset 2px 4px 12px rgba(0, 0, 0, 0.76), inset -1px -1px 2px rgba(255, 255, 255, 0.08);
+        --shadow-liquid-card: 14px 20px 44px -14px rgba(0, 0, 0, 0.62), 2px 6px 16px -4px rgba(0, 0, 0, 0.40);
+        --shadow-liquid-float: 18px 26px 52px -16px rgba(0, 0, 0, 0.72), 4px 8px 20px -6px rgba(0, 0, 0, 0.48);
+        --orb-a: rgba(14, 165, 233, 0.22);
+        --orb-b: rgba(59, 130, 246, 0.18);
+        --orb-c: rgba(251, 191, 36, 0.14);
         --text-main: #f8fafc;
-        --text-sub: #94a3b8;
-        --text-muted: #64748b;
-        --blue-main: #3b82f6;
-        --emerald-main: #10b981;
-        --rose-main: #f43f5e;
-        --amber-main: #f59e0b;
-        --svg-grid: rgba(148, 163, 184, 0.16);
-        --svg-text: #f8fafc;
-        --svg-muted: #94a3b8;
+        --text-sub: #cbd5e1;
+        --text-muted: #94a3b8;
+        --blue-main: #60a5fa;
+        --blue-soft: rgba(96, 165, 250, 0.17);
+        --emerald-main: #34d399;
+        --emerald-soft: rgba(52, 211, 153, 0.16);
+        --rose-main: #fb7185;
+        --rose-soft: rgba(251, 113, 133, 0.16);
+        --amber-main: #fbbf24;
+        --amber-soft: rgba(251, 191, 36, 0.16);
+        --violet-main: #a78bfa;
+        --violet-soft: rgba(167, 139, 250, 0.17);
       }
     }
-
     [data-theme="dark"] {
       --bg-page: #05080f;
       --bg-grid-line: rgba(148, 163, 184, 0.055);
       --bg-watermark: rgba(148, 163, 184, 0.045);
-
-      --glass-surface: rgba(15, 23, 38, 0.58);
-      --glass-surface-elevated: rgba(24, 36, 58, 0.76);
-      --glass-surface-subtle: rgba(10, 16, 28, 0.46);
-      --glass-slab-heavy: rgba(12, 19, 32, 0.74);
-      --glass-recessed: rgba(4, 7, 14, 0.65);
-
+      --glass-surface: rgba(15, 23, 38, 0.60);
+      --glass-surface-elevated: rgba(24, 36, 58, 0.80);
+      --glass-surface-subtle: rgba(10, 16, 28, 0.48);
+      --glass-slab-heavy: rgba(12, 19, 32, 0.76);
+      --glass-recessed: rgba(4, 7, 14, 0.68);
       --glass-rim-top: rgba(255, 255, 255, 0.30);
       --glass-rim-left: rgba(255, 255, 255, 0.19);
-      --glass-rim-right: rgba(0, 0, 0, 0.48);
-      --glass-rim-bottom: rgba(0, 0, 0, 0.75);
-      --glass-border-subtle: rgba(255, 255, 255, 0.08);
-
-      --glass-inner-shadow:
-        inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.22),
-        inset -1.5px -2px 3px 0 rgba(0, 0, 0, 0.60),
-        inset 0 0 28px rgba(59, 130, 246, 0.09);
-      --recess-inner-shadow:
-        inset 2px 4px 12px rgba(0, 0, 0, 0.75),
-        inset -1px -1px 2px rgba(255, 255, 255, 0.08);
-      --shadow-liquid-card:
-        0 20px 48px -14px rgba(0, 0, 0, 0.65),
-        0 4px 14px rgba(0, 0, 0, 0.35);
-
+      --glass-rim-right: rgba(0, 0, 0, 0.50);
+      --glass-rim-bottom: rgba(0, 0, 0, 0.76);
+      --glass-border-subtle: rgba(255, 255, 255, 0.09);
+      --glass-inner-shadow: inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.22), inset -1.5px -2px 3px 0 rgba(0, 0, 0, 0.60), inset 0 0 28px rgba(59, 130, 246, 0.09);
+      --recess-inner-shadow: inset 2px 4px 12px rgba(0, 0, 0, 0.76), inset -1px -1px 2px rgba(255, 255, 255, 0.08);
+      --shadow-liquid-card: 14px 20px 44px -14px rgba(0, 0, 0, 0.62), 2px 6px 16px -4px rgba(0, 0, 0, 0.40);
+      --shadow-liquid-float: 18px 26px 52px -16px rgba(0, 0, 0, 0.72), 4px 8px 20px -6px rgba(0, 0, 0, 0.48);
+      --orb-a: rgba(14, 165, 233, 0.22);
+      --orb-b: rgba(59, 130, 246, 0.18);
+      --orb-c: rgba(251, 191, 36, 0.14);
       --text-main: #f8fafc;
-      --text-sub: #94a3b8;
-      --text-muted: #64748b;
-      --blue-main: #3b82f6;
-      --emerald-main: #10b981;
-      --rose-main: #f43f5e;
-      --amber-main: #f59e0b;
-      --svg-grid: rgba(148, 163, 184, 0.16);
-      --svg-text: #f8fafc;
-      --svg-muted: #94a3b8;
+      --text-sub: #cbd5e1;
+      --text-muted: #94a3b8;
+      --blue-main: #60a5fa;
+      --blue-soft: rgba(96, 165, 250, 0.17);
+      --emerald-main: #34d399;
+      --emerald-soft: rgba(52, 211, 153, 0.16);
+      --rose-main: #fb7185;
+      --rose-soft: rgba(251, 113, 133, 0.16);
+      --amber-main: #fbbf24;
+      --amber-soft: rgba(251, 191, 36, 0.16);
+      --violet-main: #a78bfa;
+      --violet-soft: rgba(167, 139, 250, 0.17);
     }
-
     * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: var(--font-sans);
-      background: var(--bg-page);
-      color: var(--text-sub);
-      line-height: 1.65;
-      font-size: 15px;
-      min-height: 100vh;
-      overflow-x: hidden;
-    }
-
-    /* Pillar 1: Depth Plane (z-index: 0) */
-    .depth-plane {
-      position: fixed;
-      inset: 0;
-      z-index: 0;
-      pointer-events: none;
-      overflow: hidden;
-      background-image:
-        linear-gradient(to right, var(--bg-grid-line) 1px, transparent 1px),
-        linear-gradient(to bottom, var(--bg-grid-line) 1px, transparent 1px);
-      background-size: 64px 64px;
-    }
-    .depth-backlight-a {
-      position: absolute;
-      width: 560px;
-      height: 560px;
-      top: -120px;
-      left: 14%;
-      border-radius: 50%;
-      background: radial-gradient(circle, rgba(37, 99, 235, 0.18), transparent 70%);
-      filter: blur(55px);
-      animation: breathe 11s ease-in-out infinite alternate;
-    }
-    .depth-backlight-b {
-      position: absolute;
-      width: 480px;
-      height: 480px;
-      bottom: -100px;
-      right: 6%;
-      border-radius: 50%;
-      background: radial-gradient(circle, rgba(5, 150, 105, 0.14), transparent 70%);
-      filter: blur(55px);
-      animation: breathe 14s ease-in-out infinite alternate-reverse;
-    }
-    .depth-watermark {
-      position: absolute;
-      right: -24px;
-      bottom: 4%;
-      font-family: var(--font-mono);
-      font-size: clamp(4.5rem, 11vw, 9.5rem);
-      font-weight: 700;
-      letter-spacing: -0.04em;
-      color: var(--bg-watermark);
-      user-select: none;
-      white-space: nowrap;
-    }
-    .frosted-grain-overlay {
-      position: fixed;
-      inset: 0;
-      z-index: 0;
-      pointer-events: none;
-      opacity: 0.032;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-    }
-    @keyframes breathe {
-      from { transform: translate(0, 0) scale(1); }
-      to { transform: translate(22px, -16px) scale(1.06); }
-    }
-
-    /* Layout Shell: Floating Quartz Dock + Main Stage */
-    .app-shell {
-      position: relative;
-      z-index: 1;
-      display: flex;
-      gap: 24px;
-      max-width: 1320px;
-      margin: 0 auto;
-      padding: 20px 22px 64px;
-    }
-    aside.floating-sidebar {
-      position: sticky;
-      top: 20px;
-      align-self: flex-start;
-      width: 232px;
-      flex-shrink: 0;
-      padding: 18px 16px;
-      border-radius: 28px;
-      background: var(--glass-slab-heavy);
-      backdrop-filter: blur(42px) saturate(190%);
-      -webkit-backdrop-filter: blur(42px) saturate(190%);
-      border-top: 1px solid var(--glass-rim-top);
-      border-left: 1px solid var(--glass-rim-left);
-      border-right: 1px solid var(--glass-rim-right);
-      border-bottom: 1px solid var(--glass-rim-bottom);
-      box-shadow: var(--glass-inner-shadow), var(--shadow-liquid-card);
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-    .dock-brand {
-      font-family: var(--font-display);
-      font-weight: 700;
-      font-size: 0.96rem;
-      color: var(--text-main);
-      padding-bottom: 10px;
-      border-bottom: 1px solid var(--glass-border-subtle);
-    }
-    .dock-group-title {
-      font-size: 0.74rem;
-      font-weight: 600;
-      color: var(--text-muted);
-      margin: 0 0 6px 6px;
-    }
-    .dock-nav { display: flex; flex-direction: column; gap: 4px; }
-    .dock-link {
-      display: block;
-      text-decoration: none;
-      color: var(--text-sub);
-      font-size: 0.86rem;
-      font-weight: 500;
-      padding: 7px 11px;
-      border-radius: 12px;
-      transition: transform 0.22s var(--ease-spring), background 0.18s;
-    }
-    .dock-link:hover {
-      background: var(--glass-surface-elevated);
-      color: var(--text-main);
-      transform: translateY(-2px) scale(1.02);
-    }
-
-    /* Milled Recessed Wells (Negative Depth) */
-    .recessed-well {
-      background: var(--glass-recessed);
-      box-shadow: var(--recess-inner-shadow);
-      border-top: 1px solid var(--glass-rim-bottom);
-      border-left: 1px solid var(--glass-rim-right);
-      border-right: 1px solid var(--glass-rim-left);
-      border-bottom: 1px solid var(--glass-rim-top);
-      border-radius: 14px;
-      padding: 4px;
-    }
-    .theme-pill-box { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
-    .theme-btn {
-      border: 0;
-      background: transparent;
-      color: var(--text-muted);
-      font-family: var(--font-sans);
-      font-size: 0.76rem;
-      font-weight: 600;
-      padding: 6px 4px;
-      border-radius: 10px;
-      cursor: pointer;
-      transition: transform 0.2s var(--ease-spring), background 0.16s, color 0.16s;
-    }
-    .theme-btn.active {
-      background: var(--glass-surface-elevated);
-      color: var(--blue-main);
-      box-shadow: var(--glass-inner-shadow);
-    }
-
-    /* Main Content Column */
-    .main-stage { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
-    .view-header-strip {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 14px;
-      padding: 18px 22px;
-      border-radius: 22px;
-      background: var(--glass-surface);
-      backdrop-filter: blur(28px) saturate(165%);
-      -webkit-backdrop-filter: blur(28px) saturate(165%);
-      border-top: 1px solid var(--glass-rim-top);
-      border-left: 1px solid var(--glass-rim-left);
-      border-right: 1px solid var(--glass-rim-right);
-      border-bottom: 1px solid var(--glass-rim-bottom);
-      box-shadow: var(--glass-inner-shadow), var(--shadow-liquid-card);
-    }
-    h1, h2 { font-family: var(--font-display); color: var(--text-main); margin: 0; letter-spacing: -0.02em; }
-    h1 { font-size: 1.4rem; }
-    h2 { font-size: 1.08rem; margin-bottom: 10px; }
-    .subtitle { margin: 4px 0 0; font-size: 0.88rem; color: var(--text-muted); max-width: 66ch; }
-
-    /* Elevated Acrylic Slab */
-    .engine-deck, .article-card {
-      padding: 20px 22px;
-      border-radius: 22px;
-      background: var(--glass-surface);
-      backdrop-filter: blur(30px) saturate(170%);
-      -webkit-backdrop-filter: blur(30px) saturate(170%);
-      border-top: 1px solid var(--glass-rim-top);
-      border-left: 1px solid var(--glass-rim-left);
-      border-right: 1px solid var(--glass-rim-right);
-      border-bottom: 1px solid var(--glass-rim-bottom);
-      box-shadow: var(--glass-inner-shadow), var(--shadow-liquid-card);
-    }
-
-    /* Spring Tactile Micro-Switches */
-    .subtab-segmented-control { display: inline-flex; flex-wrap: wrap; gap: 4px; }
-    .tactile-btn {
-      border: 1px solid transparent;
-      background: transparent;
-      color: var(--text-sub);
-      font-family: var(--font-sans);
-      font-size: 0.82rem;
-      font-weight: 600;
-      padding: 6px 12px;
-      border-radius: 10px;
-      cursor: pointer;
-      transition: transform 0.22s var(--ease-spring), background 0.16s, box-shadow 0.16s;
-    }
-    .tactile-btn:hover { transform: translateY(-2px) scale(1.03); color: var(--text-main); }
+    html, body { margin: 0; padding: 0; min-height: 100%; }
+    body { font-family: var(--font-sans); background: var(--bg-page); color: var(--text-main); line-height: 1.65; overflow-x: hidden; -webkit-font-smoothing: antialiased; }
+    .depth-plane { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; background-image: linear-gradient(to right, var(--bg-grid-line) 1px, transparent 1px), linear-gradient(to bottom, var(--bg-grid-line) 1px, transparent 1px); background-size: 64px 64px; }
+    .depth-watermark { position: fixed; right: -2vw; bottom: -4vh; font-family: var(--font-mono); font-size: clamp(68px, 13vw, 172px); font-weight: 700; letter-spacing: -0.04em; color: var(--bg-watermark); white-space: nowrap; user-select: none; }
+    .ambient-orb { position: absolute; border-radius: 50%; filter: blur(55px); animation: orbBreath 14s ease-in-out infinite alternate; }
+    .ambient-orb.a { width: 42vw; height: 42vw; left: -10vw; top: -12vh; background: radial-gradient(circle, var(--orb-a), transparent 70%); }
+    .ambient-orb.b { width: 38vw; height: 38vw; right: -8vw; top: 18vh; background: radial-gradient(circle, var(--orb-b), transparent 70%); animation-delay: -5s; }
+    .ambient-orb.c { width: 34vw; height: 34vw; left: 28vw; bottom: -14vh; background: radial-gradient(circle, var(--orb-c), transparent 70%); animation-delay: -9s; }
+    .frosted-grain-overlay { position: fixed; inset: 0; opacity: 0.035; pointer-events: none; }
+    @keyframes orbBreath { 0% { transform: translate3d(0, 0, 0) scale(1); } 100% { transform: translate3d(20px, -16px, 0) scale(1.07); } }
+    .app-shell { position: relative; z-index: 1; display: grid; grid-template-columns: 256px minmax(0, 1fr); gap: 24px; max-width: 1440px; margin: 0 auto; padding: 20px; min-height: 100vh; }
+    .acrylic-slab { background: var(--glass-surface); backdrop-filter: blur(30px) saturate(180%); -webkit-backdrop-filter: blur(30px) saturate(180%); border-radius: 24px; border-top: 1.5px solid var(--glass-rim-top); border-left: 1.5px solid var(--glass-rim-left); border-right: 1.5px solid var(--glass-rim-right); border-bottom: 1.5px solid var(--glass-rim-bottom); box-shadow: var(--glass-inner-shadow), var(--shadow-liquid-card); }
+    .floating-sidebar { position: sticky; top: 20px; height: calc(100vh - 40px); display: flex; flex-direction: column; gap: 16px; padding: 20px 16px; border-radius: 28px; background: var(--glass-slab-heavy); backdrop-filter: blur(42px) saturate(190%); -webkit-backdrop-filter: blur(42px) saturate(190%); border-top: 1.5px solid var(--glass-rim-top); border-left: 1.5px solid var(--glass-rim-left); border-right: 1.5px solid var(--glass-rim-right); border-bottom: 1.5px solid var(--glass-rim-bottom); box-shadow: var(--glass-inner-shadow), var(--shadow-liquid-float); overflow-y: auto; }
+    .brand-block { padding: 4px 6px 12px; border-bottom: 1px solid var(--glass-border-subtle); }
+    .brand-tag { display: inline-block; font-family: var(--font-mono); font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--blue-soft); color: var(--blue-main); }
+    .brand-title { margin: 8px 0 2px; font-family: var(--font-display); font-size: 16px; font-weight: 700; line-height: 1.3; }
+    .brand-sub { margin: 0; font-size: 12px; color: var(--text-muted); }
+    .nav-group-label { font-size: 11px; font-weight: 600; color: var(--text-muted); padding: 0 8px; margin-bottom: 6px; }
+    .dock-nav { display: flex; flex-direction: column; gap: 6px; }
+    .dock-btn { width: 100%; text-align: left; border: 1px solid transparent; background: transparent; color: var(--text-sub); font-family: var(--font-sans); font-size: 13.5px; font-weight: 500; padding: 10px 12px; border-radius: 14px; cursor: pointer; transition: transform 0.22s var(--ease-spring), background 0.18s ease, color 0.18s ease; }
+    .dock-btn:hover { background: var(--glass-surface-subtle); color: var(--text-main); transform: translateY(-1.5px); }
+    .dock-btn.active { background: var(--glass-surface-elevated); color: var(--blue-main); font-weight: 600; border-top: 1px solid var(--glass-rim-top); border-left: 1px solid var(--glass-rim-left); border-right: 1px solid var(--glass-rim-right); border-bottom: 1px solid var(--glass-rim-bottom); box-shadow: var(--glass-inner-shadow); }
+    .sidebar-kpi { padding: 12px; border-radius: 16px; background: var(--glass-recessed); box-shadow: var(--recess-inner-shadow); font-size: 12px; color: var(--text-sub); }
+    .sidebar-kpi strong { display: block; font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 15px; color: var(--blue-main); margin-top: 2px; }
+    .sidebar-footer { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--glass-border-subtle); display: flex; flex-direction: column; gap: 10px; }
+    .recessed-well { background: var(--glass-recessed); border-top: 1px solid var(--glass-rim-bottom); border-left: 1px solid var(--glass-rim-right); border-right: 1px solid var(--glass-rim-left); border-bottom: 1px solid var(--glass-rim-top); box-shadow: var(--recess-inner-shadow); border-radius: 14px; padding: 4px; display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+    .seg-btn { border: none; background: transparent; color: var(--text-sub); font-family: var(--font-sans); font-size: 12.5px; font-weight: 500; padding: 6px 11px; border-radius: 10px; cursor: pointer; transition: transform 0.2s var(--ease-spring), background 0.18s ease, color 0.18s ease; }
+    .seg-btn.active { background: var(--glass-surface-elevated); color: var(--text-main); font-weight: 600; box-shadow: var(--glass-inner-shadow); }
+    .seg-btn:active { transform: translateY(1.5px) scale(0.97); }
+    .workspace { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+    .view-header-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 18px 22px; }
+    .view-header-strip h1 { margin: 0; font-family: var(--font-display); font-size: clamp(20px, 2.3vw, 26px); font-weight: 700; letter-spacing: -0.02em; }
+    .view-subtitle { margin: 4px 0 0; font-size: 13.5px; color: var(--text-sub); }
+    .view-panel { display: none; flex-direction: column; gap: 18px; }
+    .view-panel.active { display: flex; }
+    .article-card, .engine-deck, .gauge-card { padding: 20px 22px; }
+    .section-title { margin: 0 0 10px; font-family: var(--font-display); font-size: 17px; font-weight: 700; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .mini-card { padding: 14px 16px; border-radius: 16px; background: var(--glass-surface-elevated); border: 1px solid var(--glass-border-subtle); box-shadow: var(--glass-inner-shadow); }
+    .mini-card h3 { margin: 0 0 6px; font-size: 14px; font-weight: 700; }
+    .mini-card p { margin: 0; font-size: 13px; color: var(--text-sub); }
+    .pill { display: inline-block; font-family: var(--font-mono); font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; margin-bottom: 6px; }
+    .pill.blue { background: var(--blue-soft); color: var(--blue-main); }
+    .pill.rose { background: var(--rose-soft); color: var(--rose-main); }
+    .pill.emerald { background: var(--emerald-soft); color: var(--emerald-main); }
+    .pill.amber { background: var(--amber-soft); color: var(--amber-main); }
+    .data-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+    .data-table th, .data-table td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--glass-border-subtle); vertical-align: top; }
+    .data-table th { color: var(--text-muted); font-weight: 600; font-size: 12px; }
+    .sim-action-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .tactile-btn { font-family: var(--font-sans); font-size: 13px; font-weight: 600; padding: 8px 14px; border-radius: 12px; cursor: pointer; color: var(--text-main); background: var(--glass-surface-elevated); border-top: 1.5px solid var(--glass-rim-top); border-left: 1.5px solid var(--glass-rim-left); border-right: 1.5px solid var(--glass-rim-right); border-bottom: 1.5px solid var(--glass-rim-bottom); box-shadow: var(--glass-inner-shadow); transition: transform 0.22s var(--ease-spring), box-shadow 0.16s ease; }
+    .tactile-btn:hover { transform: translateY(-2px) scale(1.03); }
     .tactile-btn:active { transform: translateY(1.5px) scale(0.97); box-shadow: var(--recess-inner-shadow); }
-    .tactile-btn.active {
-      background: var(--glass-surface-elevated);
-      color: var(--blue-main);
-      border-top: 1px solid var(--glass-rim-top);
-      border-left: 1px solid var(--glass-rim-left);
-      box-shadow: var(--glass-inner-shadow);
-    }
-    .action-btn {
-      border-top: 1px solid var(--glass-rim-top);
-      border-left: 1px solid var(--glass-rim-left);
-      border-right: 1px solid var(--glass-rim-right);
-      border-bottom: 1px solid var(--glass-rim-bottom);
-      background: var(--glass-surface-elevated);
-      color: var(--text-main);
-      font-family: var(--font-sans);
-      font-size: 0.83rem;
-      font-weight: 600;
-      padding: 7px 14px;
-      border-radius: 12px;
-      cursor: pointer;
-      box-shadow: var(--glass-inner-shadow);
-      transition: transform 0.22s var(--ease-spring);
-    }
-    .action-btn:hover { transform: translateY(-2px) scale(1.03); }
-    .action-btn:active { transform: translateY(1.5px) scale(0.97); box-shadow: var(--recess-inner-shadow); }
-    .action-btn.primary { background: var(--blue-main); color: #ffffff; }
-
-    .sim-action-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-    .gauge-card {
-      padding: 11px 14px;
-      border-radius: 14px;
-      background: var(--glass-surface-subtle);
-      border-top: 1px solid var(--glass-rim-top);
-      border-left: 1px solid var(--glass-rim-left);
-      border-right: 1px solid var(--glass-rim-right);
-      border-bottom: 1px solid var(--glass-rim-bottom);
-    }
-    .gauge-label { font-size: 0.76rem; color: var(--text-muted); }
-    .gauge-val {
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-      font-size: 1.06rem;
-      font-weight: 700;
-      color: var(--text-main);
-      margin-top: 2px;
-    }
-    .conveyor-box {
-      padding: 12px;
-      border-radius: 16px;
-      background: var(--glass-recessed);
-      box-shadow: var(--recess-inner-shadow);
-      border-top: 1px solid var(--glass-rim-bottom);
-      border-left: 1px solid var(--glass-rim-right);
-      border-right: 1px solid var(--glass-rim-left);
-      border-bottom: 1px solid var(--glass-rim-top);
-      overflow-x: auto;
-    }
-    .note-well {
-      margin-top: 14px;
-      padding: 12px 15px;
-      border-radius: 14px;
-      border-left: 4px solid var(--blue-main);
-      background: var(--glass-surface-subtle);
-      font-size: 0.9rem;
-      max-width: 72ch;
-    }
-    .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
-    code {
-      font-family: var(--font-mono);
-      background: var(--glass-recessed);
-      padding: 1px 6px;
-      border-radius: 6px;
-      font-size: 0.86em;
-    }
-    input[type="range"] { accent-color: var(--blue-main); }
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.86rem; }
-    th, td {
-      border: 1px solid var(--glass-border-subtle);
-      padding: 8px 10px;
-      text-align: left;
-      font-variant-numeric: tabular-nums;
-    }
-    th { background: var(--glass-surface-subtle); color: var(--text-main); font-weight: 600; }
-    details.glossary summary { cursor: pointer; font-weight: 600; color: var(--text-main); }
-    button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visible {
-      outline: 2px solid var(--blue-main);
-      outline-offset: 2px;
-    }
-
+    .tactile-btn.primary { background: var(--blue-main); color: #ffffff; border-color: transparent; }
+    .step-badge { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 12.5px; font-weight: 600; padding: 6px 12px; border-radius: 10px; background: var(--blue-soft); color: var(--blue-main); }
+    .tabular { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .svg-stage-wrap { padding: 14px; border-radius: 18px; background: var(--glass-recessed); box-shadow: var(--recess-inner-shadow); overflow-x: auto; }
+    .svg-stage-wrap svg { display: block; width: 100%; height: auto; }
+    .narration-box { margin-top: 14px; padding: 14px 16px; border-radius: 16px; background: var(--glass-surface-elevated); border-left: 4px solid var(--blue-main); font-size: 14px; color: var(--text-main); }
+    .fault-btn { width: 100%; text-align: left; cursor: pointer; transition: transform 0.2s var(--ease-spring); }
+    .fault-btn:hover { transform: translateY(-2px); }
+    .fault-btn.active { border-color: var(--rose-main); box-shadow: 0 0 0 2px var(--rose-soft); }
+    details.glossary-drawer { margin-top: 12px; padding: 12px 16px; border-radius: 16px; background: var(--glass-surface-subtle); border: 1px solid var(--glass-border-subtle); }
+    details.glossary-drawer summary { cursor: pointer; font-weight: 600; font-size: 14px; }
     @media (max-width: 980px) {
-      .app-shell { flex-direction: column; padding: 14px 14px 48px; }
-      aside.floating-sidebar { position: static; width: 100%; border-radius: 20px; }
+      .app-shell { grid-template-columns: 1fr; padding: 12px; gap: 14px; }
+      .floating-sidebar { position: static; height: auto; border-radius: 20px; }
       .dock-nav { flex-direction: row; flex-wrap: wrap; }
+      .dock-btn { width: auto; flex: 1 1 140px; text-align: center; }
+      .grid-3 { grid-template-columns: 1fr; }
     }
     @media (prefers-reduced-motion: reduce) {
-      .depth-backlight-a, .depth-backlight-b { animation: none !important; }
-      * { transition: none !important; }
+      *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
     }
-</style>
+  </style>
 </head>
 <body>
   <div class="depth-plane" aria-hidden="true">
-    <div class="depth-backlight-a"></div>
-    <div class="depth-backlight-b"></div>
-    <div class="depth-watermark">VEC_ONLINE_V2</div>
+    <div class="ambient-orb a"></div>
+    <div class="ambient-orb b"></div>
+    <div class="ambient-orb c"></div>
+    <div class="depth-watermark">VEC·ON·V2</div>
+    <svg class="frosted-grain-overlay" viewBox="0 0 200 200" preserveAspectRatio="none">
+      <filter id="grainFilter"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" stitchTiles="stitch"/></filter>
+      <rect width="200" height="200" filter="url(#grainFilter)"/>
+    </svg>
   </div>
-  <div class="frosted-grain-overlay" aria-hidden="true"></div>
 
   <div class="app-shell">
-    <aside class="floating-sidebar" aria-label="实验室导航">
-      <div class="dock-brand">CUDA 算子实验室</div>
+    <aside class="floating-sidebar" aria-label="单元导航">
+      <div class="brand-block">
+        <span class="brand-tag">ONLINE · V2</span>
+        <div class="brand-title">向量化在线递推</div>
+        <p class="brand-sub">整箱 float4 搬运 · 4 步串行过账</p>
+      </div>
       <div>
-        <div class="dock-group-title">模块视图</div>
+        <div class="nav-group-label">学习视图</div>
         <nav class="dock-nav">
-          <a class="dock-link" href="#sim-stage">交互仿真实验室</a>
-          <a class="dock-link" href="#arch-guide">参数与硬件归属</a>
-          <a class="dock-link" href="#glossary-sec">术语对照</a>
+          <button class="dock-btn active" id="nav-concept" onclick="switchView('concept')">1. 原理与参数透视</button>
+          <button class="dock-btn" id="nav-sim" onclick="switchView('sim')">2. 交互仿真实验室</button>
+          <button class="dock-btn" id="nav-eval" onclick="switchView('eval')">3. 对比与避坑指南</button>
         </nav>
       </div>
-      <div style="margin-top:auto;">
-        <div class="dock-group-title">光学主题</div>
-        <div class="recessed-well theme-pill-box" role="group" aria-label="主题切换">
-          <button class="theme-btn" id="theme-auto" onclick="setTheme('auto')">系统</button>
-          <button class="theme-btn" id="theme-light" onclick="setTheme('light')">浅色</button>
-          <button class="theme-btn" id="theme-dark" onclick="setTheme('dark')">深色</button>
+      <div class="sidebar-kpi">
+        实测 `[128, 1024]` 中位数耗时
+        <strong>0.019488 ms</strong>
+        <span>与 V1 接近 · 宽加载≠4x提速</span>
+      </div>
+      <div class="sidebar-footer">
+        <div class="nav-group-label">界面主题</div>
+        <div class="recessed-well" role="group" aria-label="切换明暗主题">
+          <button class="seg-btn" id="theme-light" onclick="setTheme('light')">浅色</button>
+          <button class="seg-btn active" id="theme-auto" onclick="setTheme('auto')">自动</button>
+          <button class="seg-btn" id="theme-dark" onclick="setTheme('dark')">深色</button>
         </div>
       </div>
     </aside>
 
-    <main class="main-stage">
-      <header class="view-header-strip">
+    <main class="workspace">
+      <header class="view-header-strip acrylic-slab">
         <div>
-          <h1>V2 向量化在线递推（Vectorized Online）</h1>
-          <p class="subtitle">用 1 条 <code>float4</code> 一次搬进 4 列，但在线程内部仍必须逐项调用 4 次 <code>merge(s, State{q.*, 1})</code>。</p>
+          <h1>Online Softmax V2：快递整箱搬运，记账仍须一张张过</h1>
+          <p class="view-subtitle">1 条 128 位 float4 指令一次载入 4 列，但在线程寄存器里依然必须按 q.x → q.y → q.z → q.w 顺序执行 4 步依赖递推。</p>
+        </div>
+        <div class="recessed-well subtab-segmented-control" role="tablist">
+          <button class="seg-btn active" id="tab-concept" onclick="switchView('concept')">原理透视</button>
+          <button class="seg-btn" id="tab-sim" onclick="switchView('sim')">仿真实验室</button>
+          <button class="seg-btn" id="tab-eval" onclick="switchView('eval')">对比避坑</button>
         </div>
       </header>
 
-      <section id="sim-stage" class="engine-deck" aria-label="交互仿真实验室">
-        
-        <div class="sim-action-bar">
-          <div class="recessed-well subtab-segmented-control">
-            <button class="tactile-btn" id="sb-0" onclick="setStep(0)">0. LDG.128</button>
-            <button class="tactile-btn" id="sb-1" onclick="setStep(1)">1. q.x (10)</button>
-            <button class="tactile-btn" id="sb-2" onclick="setStep(2)">2. q.y (12)</button>
-            <button class="tactile-btn" id="sb-3" onclick="setStep(3)">3. q.z (11)</button>
-            <button class="tactile-btn active" id="sb-4" onclick="setStep(4)">4. q.w (14)</button>
+      <section class="view-panel active" id="view-concept">
+        <article class="article-card acrylic-slab">
+          <h2 class="section-title">12 岁大白话类比：省了跑腿次数，省不了过账顺序</h2>
+          <p>以前跑一趟仓库只拿 1 张票；现在用快递箱（<code>float4</code>）一趟抱回 4 张票 <code>[1, 2, 3, 4]</code>。可打开箱子后，会计绝不能把 4 张面额加起来折一次汇率——第 2 张要看第 1 张后的新基准，第 3 张要看第 2 张后的新基准，<strong>4 步 <code>merge()</code> 首尾相接、一步不能并排跳！</strong></p>
+          <div class="grid-3">
+            <div class="mini-card">
+              <span class="pill blue">读宽 × 4</span>
+              <h3>128 位向量装载</h3>
+              <p>对齐行每线程用 1 条指令读 4 个 float，尾部余数由 <code>(n/4)*4</code> 标量循环兜底。</p>
+            </div>
+            <div class="mini-card">
+              <span class="pill amber">串行算术链</span>
+              <h3>4 步顺序 merge() 依赖</h3>
+              <p>向量加载只削减前端加载指令条数，不消除线程内 4 次 <code>merge</code> 的数据依赖。</p>
+            </div>
+            <div class="mini-card">
+              <span class="pill emerald">非累加设计提示</span>
+              <h3>下一版 V3 不继承 float4</h3>
+              <p>V3 走独立 32 槽标量缓存分支，直到 V4 跨行循环才重新启用 <code>visit&lt;true&gt;</code>。</p>
+            </div>
           </div>
-        </div>
-        <div class="conveyor-box">
-          <svg id="vecOnlineSvg" viewBox="0 0 880 190" width="100%" height="190" role="img" aria-label="float4 串行递推图"></svg>
-        </div>
-        <div class="note-well" id="vecOnlineNote"></div>
-        
-      </section>
+        </article>
 
-      <section id="arch-guide" class="article-card">
-        
-        <h2>参数透视与工程边界</h2>
-        <p><strong>一次搬 4 项不消除递推依赖：</strong><code>float4</code> 减少加载指令条数，但 4 个分量仍依次更新同一个 <code>State s</code>；且 V2 仍需第 2 遍重读 <code>X</code> 写回 <code>Y</code>。</p>
-        
-      </section>
-
-      <section id="glossary-sec" class="article-card">
-        <details class="glossary">
-          <summary>术语对照（点击展开本页专业缩写）</summary>
-          <table>
-            <thead><tr><th>缩写 / 术语</th><th>英文全称</th><th>中文译名与白话解释</th></tr></thead>
+        <article class="article-card acrylic-slab">
+          <h2 class="section-title">参数三要素透视看板</h2>
+          <table class="data-table">
+            <thead>
+              <tr><th>参数</th><th>物理含义</th><th>为何选它做教学演示</th><th>真实大模型尺度映射</th></tr>
+            </thead>
             <tbody>
-        <tr><td class="num">float4</td><td>16-Byte Vector Type</td><td>四元素浮点向量。</td></tr>
-        <tr><td class="num">Sequential Dependency</td><td>Sequential Recurrence</td><td>顺序递推依赖：4 项依次更新同一个 State。</td></tr>
-        </tbody>
+              <tr>
+                <td><code class="tabular">[1, 2, 3, 4, 5]（n = 5）</code></td>
+                <td>1 个完整 float4 包 + 1 个标量尾列</td>
+                <td>递增序列迫使箱内 4 项连升 4 次基准，一眼看清“1 次载入 → 4 步串行递推”</td>
+                <td>任意非 4 倍数行宽均为“整箱主循环 + 1..3 项标量尾”</td>
+              </tr>
+              <tr>
+                <td><code class="tabular">n = 1024（基准宽度）</code></td>
+                <td>256 线程每人恰好 1 个 float4 包</td>
+                <td>尾列为 0，256 份 4 项 State 经 block_state 一次合并</td>
+                <td>更宽序列每线程按向量步长 <code>j += 256</code> 连续领包</td>
+              </tr>
+              <tr>
+                <td><code class="tabular">两遍共用 visit&lt;true&gt;</code></td>
+                <td>统计与写输出复用同一对齐判定器</td>
+                <td>保证 <code>n = 7</code> 错位行两遍访问完全一致的列集合，但输出写 <code>y[j]</code> 仍是标量</td>
+                <td>工业两遍算子均须严格保证两遍列映射对称</td>
+              </tr>
+            </tbody>
           </table>
-        </details>
+        </article>
+      </section>
+
+      <section class="view-panel" id="view-sim">
+        <div class="engine-deck acrylic-slab">
+          <div class="sim-action-bar">
+            <div class="btn-group">
+              <div class="recessed-well" role="group" aria-label="选择箱内数值趋势">
+                <button class="seg-btn active" id="sc-inc" onclick="setScenario('inc')">递增 [1, 2, 3, 4 | 尾 5]（步步重缩放）</button>
+                <button class="seg-btn" id="sc-dec" onclick="setScenario('dec')">递减 [10, 8, 6, 4 | 尾 2]（基准不动）</button>
+              </div>
+            </div>
+            <div class="btn-group">
+              <button class="tactile-btn primary" id="btn-play" onclick="togglePlay()">▶ 自动推演</button>
+              <button class="tactile-btn" id="btn-step" onclick="stepForward()">+ 单步</button>
+              <button class="tactile-btn" id="btn-reset" onclick="resetSim()">↺ 重置</button>
+              <div class="recessed-well" role="group" aria-label="推演速度">
+                <button class="seg-btn" id="spd-05" onclick="setSpeed(0.5)">0.5x</button>
+                <button class="seg-btn active" id="spd-10" onclick="setSpeed(1)">1x</button>
+                <button class="seg-btn" id="spd-20" onclick="setSpeed(2)">2x</button>
+              </div>
+              <span class="step-badge" id="step-badge">步骤 0 / 6</span>
+            </div>
+          </div>
+
+          <div class="svg-stage-wrap">
+            <svg id="sim-svg" viewBox="0 0 880 375" role="img" aria-label="Online Softmax V2 float4 一次装载与 4 步串行递推依赖链仿真图"></svg>
+          </div>
+          <div class="narration-box" id="narration-box">点击“单步”观察：步骤 1 用 1 条 float4 指令把 4 列搬进寄存器，步骤 2～5 仍必须按顺序逐项串行 merge，步骤 6 再由标量尾部接手第 5 列！</div>
+        </div>
+      </section>
+
+      <section class="view-panel" id="view-eval">
+        <article class="gauge-card acrylic-slab">
+          <h2 class="section-title">历史实测对比（Online V1 vs V2 · 形状 [128, 1024]）</h2>
+          <div class="grid-3">
+            <div class="mini-card">
+              <span class="pill blue">中位数基本持平</span>
+              <h3 class="tabular">V1: 0.019792 vs V2: 0.019488 ms</h3>
+              <p>直接印证“4 倍加载宽度 ≠ 4 倍加速”：串行 4 步 <code>merge()</code> 与 L2 缓存命中吞掉了大头收益。</p>
+            </div>
+            <div class="mini-card">
+              <span class="pill emerald">正确性全过</span>
+              <h3 class="tabular">54 / 54 · max_err 1.017e-5</h3>
+              <p>所有非 4 倍数尾列与错位行均精确通过，与 V0/V1 误差完全一致。</p>
+            </div>
+            <div class="mini-card">
+              <span class="pill amber">诚实边界</span>
+              <h3>仍需第 2 遍读 X</h3>
+              <p>第 2 遍写 <code>y[j]</code> 仍是标量写出；WSL/WDDM 动态内存与竞争调试检查未完成。</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="article-card acrylic-slab">
+          <h2 class="section-title">反面推演：理解 V2 的 3 个常见误区</h2>
+          <div class="grid-3">
+            <button class="mini-card fault-btn active" id="fault-0" onclick="showFault(0)">
+              <span class="pill rose">误区 1</span>
+              <h3>把 4 项先求和再只 merge 一次</h3>
+              <p>违背指数加法规则，Softmax 数学定义彻底崩坏。</p>
+            </button>
+            <button class="mini-card fault-btn" id="fault-1" onclick="showFault(1)">
+              <span class="pill amber">误区 2</span>
+              <h3>忽略 `(n/4)*4` 标量尾部</h3>
+              <p>对 <code>n = 5</code> 直接丢失第 5 列，分母少算、输出第 5 列未写入。</p>
+            </button>
+            <button class="mini-card fault-btn" id="fault-2" onclick="showFault(2)">
+              <span class="pill blue">误区 3</span>
+              <h3>误以为读宽 ×4 就必然快 4 倍</h3>
+              <p>4 步顺序 <code>merge</code> 的 <code>expf</code> 依赖链是串行的，不能按装载宽度线性外推速度。</p>
+            </button>
+          </div>
+          <div class="narration-box" id="fault-detail"></div>
+
+          <details class="glossary-drawer">
+            <summary>展开术语小词典（float4 / Sequential Dependency / Scalar Tail）</summary>
+            <table class="data-table">
+              <thead><tr><th>术语</th><th>英文全称</th><th>中文大白话</th></tr></thead>
+              <tbody>
+                <tr><td><code>float4</code></td><td>16-Byte 4-Float Vector Type</td><td>一次搬运 4 个连续 FP32 的 128 位向量结构（x, y, z, w）</td></tr>
+                <tr><td><code>顺序递推依赖</code></td><td>Sequential Recurrence Dependency</td><td>第 k+1 步必须等第 k 步算出新 m 后才能执行，无法在单线程内并行化</td></tr>
+                <tr><td><code>标量尾部</code></td><td>Scalar Remainder Loop</td><td>接在完整 float4 包之后处理最后 1～3 列的逐项循环</td></tr>
+              </tbody>
+            </table>
+          </details>
+        </article>
       </section>
     </main>
   </div>
 
   <script>
-    function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
-    function setTheme(mode) {
-      document.documentElement.setAttribute('data-theme', mode);
-      try { localStorage.setItem('agy-tutor-theme', mode); } catch (e) {}
-      ['auto', 'light', 'dark'].forEach(function(m) {
-        var el = document.getElementById('theme-' + m);
-        if (el) el.classList.toggle('active', m === mode);
-      });
-      if (typeof render === 'function') render();
+    const SCENARIOS = {
+      inc: { vals: [1, 2, 3, 4, 5], label: '递增 [1, 2, 3, 4 | 尾 5]' },
+      dec: { vals: [10, 8, 6, 4, 2], label: '递减 [10, 8, 6, 4 | 尾 2]' }
+    };
+
+    const FAULTS = [
+      '【误区 1 · 把箱内 4 个数先求和再 merge】exp(a + b) ≠ exp(a) + exp(b)！向量里的 4 个成员是 4 个独立候选词的分数，必须拆开按 4*j .. 4*j+3 各自送入一次 merge() 回调。',
+      '【误区 2 · 漏掉标量尾部循环】当 n = 5 时 n / 4 = 1，向量主循环只处理了前 4 列，第 5 列必须由 (n/4)*4 + t 标量尾部接手，否则整行最大值和分母全都错！',
+      '【误区 3 · 指望 float4 直接带来 4 倍提速】float4 仅把 4 条全局加载指令合并为 1 条，但线程内部依然要顺序执行 4 次带 expf 的 merge() 链式依赖；实测 [128, 1024] 中位数 0.019488 ms 与 V1 的 0.019792 ms 几乎打平。'
+    ];
+
+    const state = {
+      view: 'concept',
+      scenario: 'inc',
+      step: 0,
+      maxStep: 6,
+      playing: false,
+      speed: 1,
+      timer: null,
+      themeMode: 'auto',
+      customNote: ''
+    };
+
+    function getTokens() {
+      const s = getComputedStyle(document.documentElement);
+      return {
+        text: s.getPropertyValue('--text-main').trim() || '#0f172a',
+        sub: s.getPropertyValue('--text-sub').trim() || '#334155',
+        muted: s.getPropertyValue('--text-muted').trim() || '#5b687c',
+        blue: s.getPropertyValue('--blue-main').trim() || '#2563eb',
+        blueSoft: s.getPropertyValue('--blue-soft').trim() || 'rgba(37,99,235,0.13)',
+        emerald: s.getPropertyValue('--emerald-main').trim() || '#059669',
+        emeraldSoft: s.getPropertyValue('--emerald-soft').trim() || 'rgba(5,150,105,0.13)',
+        rose: s.getPropertyValue('--rose-main').trim() || '#e11d48',
+        roseSoft: s.getPropertyValue('--rose-soft').trim() || 'rgba(225,29,72,0.13)',
+        amber: s.getPropertyValue('--amber-main').trim() || '#d97706',
+        amberSoft: s.getPropertyValue('--amber-soft').trim() || 'rgba(217,119,6,0.14)',
+        border: s.getPropertyValue('--glass-border-subtle').trim() || 'rgba(15,23,42,0.12)',
+        surface: s.getPropertyValue('--glass-surface-elevated').trim() || 'rgba(255,255,255,0.82)'
+      };
     }
 
-    const VALS=[10,12,11,14], NAMES=['q.x','q.y','q.z','q.w'], state={step:4};
-    function setStep(s) { state.step=s; [0,1,2,3,4].forEach(function(k){document.getElementById('sb-'+k).classList.toggle('active',k===s);}); render(); }
-    function render() {
-      var m=-Infinity, d=0;
-      for (var i=0; i<state.step; i++){ var x=VALS[i], mn=Math.max(m,x); d=d===0?1:(d*Math.exp(m-mn)+Math.exp(x-mn)); m=mn; }
-      var svg=document.getElementById('vecOnlineSvg'), txt=css('--svg-text'), muted=css('--svg-muted'), grid=css('--svg-grid'), blue=css('--blue-main'), ok=css('--emerald-main'), amber=css('--amber-main');
-      var out='<text x="20" y="26" fill="'+txt+'" font-size="13" font-weight="700">Thread 0 一次 float4 加载 [10, 12, 11, 14]，随后串行调用 4 次 merge()</text>';
-      for (var j=0; j<4; j++){
-        var xPos=20+j*138, done=j<state.step, cur=j===state.step-1, stroke=cur?ok:(done?blue:grid);
-        out+='<rect x="'+xPos+'" y="48" width="118" height="66" rx="8" fill="none" stroke="'+stroke+'" stroke-width="'+(cur?2.2:1.4)+'"/>';
-        out+='<text x="'+(xPos+59)+'" y="72" text-anchor="middle" fill="'+txt+'" font-size="12" font-family="var(--font-mono)">'+NAMES[j]+'='+VALS[j]+'</text>';
-        out+='<text x="'+(xPos+59)+'" y="98" text-anchor="middle" fill="'+stroke+'" font-size="11">'+(done?'已 merge':'待处理')+'</text>';
+    function computeChain() {
+      const vals = SCENARIOS[state.scenario].vals;
+      const chain = [];
+      let m = -Infinity;
+      let d = 0;
+      for (let i = 0; i < 5; i++) {
+        const x = vals[i];
+        let raised = false;
+        if (d === 0) {
+          m = x;
+          d = 1;
+        } else {
+          const mNew = Math.max(m, x);
+          raised = mNew > m;
+          d = d * Math.exp(m - mNew) + Math.exp(x - mNew);
+          m = mNew;
+        }
+        chain.push({ idx: i, x: x, m: m, d: d, raised: raised });
       }
-      out+='<rect x="600" y="42" width="250" height="78" rx="10" fill="none" stroke="'+amber+'" stroke-width="1.8"/><text x="725" y="70" text-anchor="middle" fill="'+txt+'" font-size="13" font-weight="700">私有 State s</text><text x="725" y="98" text-anchor="middle" fill="'+amber+'" font-size="13" font-family="var(--font-mono)">m='+(m===-Infinity?'-Inf':m)+', d='+d.toFixed(4)+'</text>';
-      out+='<text x="20" y="162" fill="'+muted+'" font-size="12">注意：V2 仍要求行首 16 字节对齐，且写回概率时需再次扫描 X。</text>';
-      svg.innerHTML=out;
-      document.getElementById('vecOnlineNote').innerHTML = state.step===0 ? '4 个数已进寄存器，<code>s</code> 尚为空。' : '已合并 <code>'+NAMES[state.step-1]+'='+VALS[state.step-1]+'</code>，当前 <code>m='+m+'</code>，<code>d='+d.toFixed(6)+'</code>。';
+      return chain;
     }
-        
-    (function() {
-      setTheme(document.documentElement.getAttribute('data-theme') || 'auto');
-      if (window.matchMedia) {
-        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function() {
-          if ((document.documentElement.getAttribute('data-theme') || 'auto') === 'auto' && typeof render === 'function') render();
-        });
+
+    function explainChain(idx) {
+      const ch = computeChain()[idx];
+      const names = ['q.x（列 0）', 'q.y（列 1）', 'q.z（列 2）', 'q.w（列 3）', '标量尾 row[4]（列 4）'];
+      state.customNote = '【第 ' + (idx + 1) + ' 步递推 · ' + names[idx] + ' = ' + ch.x + '】线程 0 必须等上一步状态算完才可执行本步 merge：更新后 m = ' + ch.m + '，d = ' + ch.d.toFixed(4) + (ch.raised ? '（基准抬升，旧 d 乘 exp 折算！）' : '（基准未变，仅加 exp(x - m)）。');
+      document.getElementById('narration-box').textContent = state.customNote;
+    }
+
+    function getStepNote(chain) {
+      const s = state.step;
+      if (s === 0) return '步骤 0：第 0 行首地址偏移 0 B（% 16 == 0），线程 0 准备发 1 条 128 位 float4 指令一次抱回前 4 列！';
+      if (s === 1) return '步骤 1（1 次宽加载完成！）：线程 0 用 1 条 float4 指令把 [' + chain.slice(0, 4).map(function (c) { return c.x; }).join(', ') + '] 整箱载入寄存器 q，接下来看箱内如何被迫串行 4 步递推！';
+      if (s >= 2 && s <= 5) {
+        const c = chain[s - 2];
+        const comp = ['q.x', 'q.y', 'q.z', 'q.w'][s - 2];
+        return '步骤 ' + s + '（箱内串行第 ' + (s - 1) + '/4 步 · ' + comp + ' = ' + c.x + '）：等待前步完成后执行 merge()，得出 s = (m=' + c.m + ', d=' + c.d.toFixed(4) + ')' + (c.raised ? '（触发旧账重缩放！）' : '（基准不变，直接吸收相对指数）。');
       }
+      const last = chain[4];
+      return '步骤 6（标量尾部兜底 · row[4] = ' + last.x + '）：完整包处理完毕，线程 0 进入尾部循环标量读列 4 并做最后一次 merge，最终局部状态 (m=' + last.m + ', d=' + last.d.toFixed(4) + ')，再交 block_state 合并！';
+    }
+
+    function renderSvg() {
+      const svg = document.getElementById('sim-svg');
+      const t = getTokens();
+      const chain = computeChain();
+      const s = state.step;
+      let html = '';
+
+      // Top bar
+      html += '<rect x="16" y="14" width="848" height="44" rx="14" fill="' + t.surface + '" stroke="' + t.border + '" stroke-width="1.5"/>';
+      html += '<text x="34" y="41" fill="' + t.text + '" font-size="14" font-weight="700">硬件对比：访存侧 1 条 float4 并行载 4 列 vs 算术侧 4 步串行 merge 依赖链</text>';
+
+      // Top zone: 128-bit float4 crate + scalar tail
+      html += '<rect x="16" y="74" width="668" height="84" rx="16" fill="' + (s >= 1 ? t.blueSoft : t.surface) + '" stroke="' + (s >= 1 ? t.blue : t.border) + '" stroke-width="' + (s === 1 ? '2.4' : '1.5') + '"/>';
+      html += '<text x="34" y="98" fill="' + t.blue + '" font-size="12.5" font-weight="700">1 条 128-bit float4 加载指令（16 字节一次装入寄存器 q）</text>';
+      for (let i = 0; i < 4; i++) {
+        const bx = 34 + i * 160;
+        const active = s === i + 2;
+        html += '<rect x="' + bx + '" y="108" width="146" height="38" rx="10" fill="' + (active ? t.blue : t.surface) + '" stroke="' + (active ? t.blue : t.border) + '" stroke-width="1.4"/>';
+        html += '<text x="' + (bx + 73) + '" y="132" text-anchor="middle" fill="' + (active ? '#ffffff' : t.text) + '" font-size="13.5" font-weight="700" font-family="JetBrains Mono,monospace">q.' + ['x','y','z','w'][i] + ' = ' + chain[i].x + '</text>';
+      }
+
+      // Scalar tail box
+      html += '<rect x="700" y="74" width="164" height="84" rx="16" fill="' + (s === 6 ? t.emeraldSoft : t.surface) + '" stroke="' + (s === 6 ? t.emerald : t.border) + '" stroke-width="' + (s === 6 ? '2.4' : '1.4') + '"/>';
+      html += '<text x="716" y="98" fill="' + t.emerald + '" font-size="12" font-weight="700">标量尾部（4 B）</text>';
+      html += '<rect x="716" y="108" width="132" height="38" rx="10" fill="' + (s === 6 ? t.emerald : 'transparent') + '" stroke="' + (s === 6 ? t.emerald : t.border) + '" stroke-width="1.3"/>';
+      html += '<text x="782" y="132" text-anchor="middle" fill="' + (s === 6 ? '#ffffff' : t.text) + '" font-size="13.5" font-weight="700" font-family="JetBrains Mono,monospace">row[4] = ' + chain[4].x + '</text>';
+
+      // Lower zone: 5-step serial recurrence chain
+      html += '<text x="20" y="186" fill="' + t.sub + '" font-size="12.5" font-weight="700">线程 0 内部串行依赖链（每一步必须等上一步算出新 m 后才能执行 · 点击任意节点听讲解）</text>';
+      for (let i = 0; i < 5; i++) {
+        const cx = 16 + i * 172;
+        const done = s >= i + 2;
+        const cur = s === i + 2;
+        const c = chain[i];
+        const stroke = cur ? (c.raised ? t.amber : t.emerald) : (done ? t.blue : t.border);
+        const fill = cur ? (c.raised ? t.amberSoft : t.emeraldSoft) : (done ? t.surface : 'transparent');
+        html += '<g style="cursor:pointer" onclick="explainChain(' + i + ')">';
+        html += '<rect x="' + cx + '" y="200" width="156" height="106" rx="14" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + (cur ? '2.4' : '1.4') + '"/>';
+        html += '<text x="' + (cx + 12) + '" y="222" fill="' + stroke + '" font-size="11.5" font-weight="700">Step ' + (i + 1) + ' · 吸收 ' + c.x + '</text>';
+        html += '<text x="' + (cx + 12) + '" y="248" fill="' + t.text + '" font-size="13" font-weight="700" font-family="JetBrains Mono,monospace">m = ' + (done ? c.m : '--') + '</text>';
+        html += '<text x="' + (cx + 12) + '" y="272" fill="' + t.text + '" font-size="13" font-weight="700" font-family="JetBrains Mono,monospace">d = ' + (done ? c.d.toFixed(3) : '--') + '</text>';
+        html += '<text x="' + (cx + 12) + '" y="295" fill="' + (c.raised ? t.amber : t.muted) + '" font-size="10.5">' + (done ? (c.raised ? '↑ 触发重缩放' : '→ 基准不变') : '等待前一步') + '</text>';
+        html += '</g>';
+        if (i < 4) {
+          html += '<text x="' + (cx + 164) + '" y="258" text-anchor="middle" fill="' + (s > i + 2 ? t.blue : t.muted) + '" font-size="16" font-weight="700">→</text>';
+        }
+      }
+
+      // Bottom summary
+      html += '<rect x="16" y="324" width="848" height="40" rx="12" fill="' + t.surface + '" stroke="' + t.border + '" stroke-width="1.2"/>';
+      html += '<text x="440" y="349" text-anchor="middle" fill="' + t.sub + '" font-size="12.5">核心洞见：1 条 float4 减少的是前端取数指令数；4 个箭头 → 代表无法在单线程内消除的顺序 merge 算术依赖！</text>';
+
+      svg.innerHTML = html;
+      if (!state.customNote) {
+        document.getElementById('narration-box').textContent = getStepNote(chain);
+      }
+    }
+
+    function switchView(v) {
+      state.view = v;
+      ['concept', 'sim', 'eval'].forEach(function (k) {
+        document.getElementById('view-' + k).classList.toggle('active', k === v);
+        document.getElementById('nav-' + k).classList.toggle('active', k === v);
+        document.getElementById('tab-' + k).classList.toggle('active', k === v);
+      });
+      renderSvg();
+    }
+
+    function setScenario(sc) {
+      state.scenario = sc;
+      state.customNote = '';
+      document.getElementById('sc-inc').classList.toggle('active', sc === 'inc');
+      document.getElementById('sc-dec').classList.toggle('active', sc === 'dec');
+      resetSim();
+    }
+
+    function showFault(idx) {
+      [0, 1, 2].forEach(function (i) {
+        document.getElementById('fault-' + i).classList.toggle('active', i === idx);
+      });
+      document.getElementById('fault-detail').textContent = FAULTS[idx];
+    }
+
+    function setTheme(mode) {
+      state.themeMode = mode;
+      try {
+        if (mode === 'auto') {
+          localStorage.removeItem('cuda-lab-theme');
+          document.documentElement.removeAttribute('data-theme');
+        } else {
+          localStorage.setItem('cuda-lab-theme', mode);
+          document.documentElement.setAttribute('data-theme', mode);
+        }
+      } catch (e) {}
+      ['light', 'auto', 'dark'].forEach(function (m) {
+        document.getElementById('theme-' + m).classList.toggle('active', m === mode);
+      });
+      renderSvg();
+    }
+
+    function setSpeed(spd) {
+      state.speed = spd;
+      document.getElementById('spd-05').classList.toggle('active', spd === 0.5);
+      document.getElementById('spd-10').classList.toggle('active', spd === 1);
+      document.getElementById('spd-20').classList.toggle('active', spd === 2);
+      if (state.playing) { stopTimer(); startTimer(); }
+    }
+
+    function stopTimer() { if (state.timer !== null) { clearInterval(state.timer); state.timer = null; } }
+
+    function startTimer() {
+      stopTimer();
+      state.timer = setInterval(function () {
+        if (state.step >= state.maxStep) {
+          state.playing = false;
+          stopTimer();
+          document.getElementById('btn-play').textContent = '▶ 自动推演';
+          return;
+        }
+        stepForward();
+      }, Math.max(250, Math.round(1150 / state.speed)));
+    }
+
+    function togglePlay() {
+      state.playing = !state.playing;
+      document.getElementById('btn-play').textContent = state.playing ? '⏸ 暂停' : '▶ 自动推演';
+      if (state.playing) {
+        if (state.step >= state.maxStep) state.step = 0;
+        state.customNote = '';
+        renderAll();
+        startTimer();
+      } else {
+        stopTimer();
+      }
+    }
+
+    function stepForward() {
+      state.customNote = '';
+      state.step = Math.min(state.maxStep, state.step + 1);
+      renderAll();
+    }
+
+    function resetSim() {
+      state.playing = false;
+      stopTimer();
+      document.getElementById('btn-play').textContent = '▶ 自动推演';
+      state.step = 0;
+      state.customNote = '';
+      renderAll();
+    }
+
+    function renderAll() {
+      document.getElementById('step-badge').textContent = '步骤 ' + state.step + ' / ' + state.maxStep;
+      renderSvg();
+    }
+
+    (function init() {
+      var saved = null;
+      try { saved = localStorage.getItem('cuda-lab-theme'); } catch (e) {}
+      setTheme((saved === 'light' || saved === 'dark') ? saved : 'auto');
+      var mq = window.matchMedia('(prefers-color-scheme: dark)');
+      if (mq && mq.addEventListener) {
+        mq.addEventListener('change', function () { renderSvg(); });
+      }
+      showFault(0);
+      renderAll();
     })();
   </script>
 </body>

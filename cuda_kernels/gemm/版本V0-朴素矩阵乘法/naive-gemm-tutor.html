@@ -1,1191 +1,713 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="light">
+<html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="V0 朴素矩阵乘法（Naive GEMM）交互式教学演示：观察 2D 线程网格坐标映射、单线程点积累加步进与全局显存重复读取灾难。">
-  <title>V0 朴素矩阵乘法 (Naive GEMM)：GPU 算子架构实验室</title>
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="GEMM V0 朴素矩阵乘法光学亚克力交互微架构实验室：2D 线程网格映射、私有寄存器点积、全局显存重复读取与越界早退保护。">
+  <title>GEMM V0 朴素矩阵乘法 · 光学亚克力交互实验室</title>
   <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/regular.css">
   <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/medium.css">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('cuda-lab-theme');
+        if (saved === 'light' || saved === 'dark') {
+          document.documentElement.setAttribute('data-theme', saved);
+        } else {
+          document.documentElement.removeAttribute('data-theme');
+        }
+      } catch (e) {}
+    })();
+  </script>
   <style>
-    /* Gemini Liquid Glass · Comfortable Reading System */
     :root {
-      /* Gemini Light Palette */
-      --color-paper: #f6f8fd;
-      --color-paper-2: rgba(255, 255, 255, 0.66);
-      --color-paper-3: rgba(255, 255, 255, 0.84);
-      --glass-well: rgba(255, 255, 255, 0.52);
-      --glass-header: rgba(246, 248, 253, 0.72);
-      --glass-border: rgba(255, 255, 255, 0.82);
-      --glass-sheen: rgba(255, 255, 255, 0.92);
-
-      --color-ink: #1b2232;
-      --color-ink-2: #3b4559;
-      --color-muted: #5d687e;
-      --color-rule: rgba(66, 133, 244, 0.16);
-      --color-rule-2: rgba(66, 133, 244, 0.28);
-
-      /* Gemini Brand Accents */
-      --gemini-blue: #2563eb;
-      --gemini-iris: #7c5dfa;
-      --gemini-rose: #d96570;
-      --gemini-grad: linear-gradient(135deg, #2b70f5 0%, #7c5dfa 58%, #c9628b 100%);
-      --gemini-grad-hover: linear-gradient(135deg, #1d5fe6 0%, #6d4cf2 58%, #bc527d 100%);
-
-      --color-accent: #1a66e8;
-      --color-accent-hi: #1455c8;
-      --color-accent-ink: #ffffff;
-      --color-accent-bg: rgba(37, 99, 235, 0.11);
-      --color-focus: #2563eb;
-
-      /* Semantic Visualization Signals */
-      --sig-a: #1a66e8;
-      --sig-a-bg: rgba(37, 99, 235, 0.12);
-      --sig-b: #b45309;
-      --sig-b-ink: #ffffff;
-      --sig-b-bg: rgba(217, 119, 6, 0.13);
-      --sig-c: #0d8a6a;
-      --sig-c-bg: rgba(13, 138, 106, 0.13);
-      --sig-reg: #6d4cf2;
-      --sig-reg-bg: rgba(124, 93, 250, 0.13);
-      --sig-warn: #c83e54;
-      --sig-warn-ink: #ffffff;
-      --sig-warn-bg: rgba(217, 101, 112, 0.14);
-
-      --color-code-bg: rgba(235, 241, 252, 0.72);
-      --color-backdrop: rgba(15, 23, 42, 0.42);
-      --color-disabled-bg: rgba(226, 232, 240, 0.65);
-      --color-disabled-ink: #64748b;
-      --color-disabled-rule: rgba(148, 163, 184, 0.35);
-
-      /* Comfortable Chinese + Latin Typography */
+      color-scheme: light dark;
       --font-sans: "Inter", "HarmonyOS Sans SC", "HarmonyOS_Regular", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
       --font-display: "Inter", "HarmonyOS Sans SC", "HarmonyOS_Medium", "HarmonyOS_Regular", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
       --font-mono: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
 
-      --radius-card: 20px;
-      --radius-input: 12px;
-      --radius-pill: 999px;
-      --rule-hair: 1px;
-      --glass-blur: blur(22px) saturate(180%);
-      --shadow-glass: 0 12px 36px -12px rgba(37, 99, 235, 0.14), 0 2px 10px rgba(15, 23, 42, 0.05), inset 0 1px 0 var(--glass-sheen);
-      --shadow-btn: 0 2px 8px rgba(37, 99, 235, 0.08), inset 0 1px 0 var(--glass-sheen);
-      --shadow-btn-primary: 0 6px 18px -4px rgba(66, 133, 244, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.38);
-      --tracking-display: -0.02em;
-      --dur-short: 0.18s;
-      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+      --bg-page: #e8eef5;
+      --bg-grid-line: rgba(15, 23, 42, 0.045);
+      --bg-watermark: rgba(15, 23, 42, 0.042);
 
-      /* Ambient Gemini Mesh Light */
-      --bg-mesh:
-        radial-gradient(60% 45% at 12% 8%, rgba(66, 133, 244, 0.16) 0%, transparent 70%),
-        radial-gradient(50% 45% at 88% 12%, rgba(155, 114, 203, 0.15) 0%, transparent 70%),
-        radial-gradient(55% 45% at 72% 88%, rgba(217, 101, 112, 0.10) 0%, transparent 72%),
-        radial-gradient(45% 40% at 18% 82%, rgba(56, 189, 248, 0.11) 0%, transparent 70%);
+      --glass-surface: rgba(255, 255, 255, 0.56);
+      --glass-surface-elevated: rgba(255, 255, 255, 0.82);
+      --glass-surface-subtle: rgba(255, 255, 255, 0.38);
+      --glass-slab-heavy: rgba(248, 250, 252, 0.72);
+      --glass-recessed: rgba(214, 224, 237, 0.58);
 
-      scrollbar-color: var(--color-rule-2) var(--color-paper);
-      caret-color: var(--color-accent);
+      --glass-rim-top: rgba(255, 255, 255, 0.96);
+      --glass-rim-left: rgba(255, 255, 255, 0.82);
+      --glass-rim-right: rgba(15, 23, 42, 0.08);
+      --glass-rim-bottom: rgba(15, 23, 42, 0.14);
+      --glass-border-subtle: rgba(15, 23, 42, 0.09);
+
+      --glass-inner-shadow:
+        inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.92),
+        inset -1.5px -2px 3px 0 rgba(15, 23, 42, 0.06),
+        inset 0 0 28px rgba(255, 255, 255, 0.18);
+      --recess-inner-shadow:
+        inset 2px 4px 10px rgba(15, 23, 42, 0.12),
+        inset -1px -2px 4px rgba(255, 255, 255, 0.78);
+      --shadow-liquid-card:
+        12px 18px 40px -14px rgba(15, 23, 42, 0.14),
+        2px 6px 14px -4px rgba(15, 23, 42, 0.07);
+      --shadow-liquid-float:
+        16px 24px 48px -16px rgba(15, 23, 42, 0.18),
+        4px 8px 18px -6px rgba(15, 23, 42, 0.08);
+
+      --orb-a: rgba(37, 99, 235, 0.20);
+      --orb-b: rgba(14, 165, 233, 0.18);
+      --orb-c: rgba(225, 29, 72, 0.13);
+
+      --text-main: #0f172a;
+      --text-sub: #334155;
+      --text-muted: #5b687c;
+      --blue-main: #2563eb;
+      --blue-soft: rgba(37, 99, 235, 0.14);
+      --emerald-main: #059669;
+      --emerald-soft: rgba(5, 150, 105, 0.14);
+      --rose-main: #e11d48;
+      --rose-soft: rgba(225, 29, 72, 0.14);
+      --amber-main: #d97706;
+      --amber-soft: rgba(217, 119, 6, 0.15);
+      --violet-main: #7c3aed;
+      --violet-soft: rgba(124, 58, 237, 0.14);
+
+      --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
     }
 
-    html[data-theme="dark"] {
-      --color-paper: #0d1017;
-      --color-paper-2: rgba(24, 28, 40, 0.62);
-      --color-paper-3: rgba(34, 40, 56, 0.78);
-      --glass-well: rgba(16, 20, 30, 0.56);
-      --glass-header: rgba(13, 16, 23, 0.72);
-      --glass-border: rgba(255, 255, 255, 0.13);
-      --glass-sheen: rgba(255, 255, 255, 0.16);
-
-      --color-ink: #eef2fa;
-      --color-ink-2: #c6d0e4;
-      --color-muted: #93a0b8;
-      --color-rule: rgba(138, 180, 248, 0.16);
-      --color-rule-2: rgba(138, 180, 248, 0.30);
-
-      --gemini-grad: linear-gradient(135deg, #4f8ef7 0%, #9b72cb 56%, #d96570 100%);
-      --gemini-grad-hover: linear-gradient(135deg, #6aa1ff 0%, #aa84d6 56%, #e37983 100%);
-
-      --color-accent: #8ab4f8;
-      --color-accent-hi: #a8c7fa;
-      --color-accent-ink: #ffffff;
-      --color-accent-bg: rgba(138, 180, 248, 0.16);
-      --color-focus: #8ab4f8;
-
-      --sig-a: #7ab3ff;
-      --sig-a-bg: rgba(122, 179, 255, 0.16);
-      --sig-b: #f6b756;
-      --sig-b-ink: #1a1408;
-      --sig-b-bg: rgba(246, 183, 86, 0.16);
-      --sig-c: #5ce0b8;
-      --sig-c-bg: rgba(92, 224, 184, 0.16);
-      --sig-reg: #b99cff;
-      --sig-reg-bg: rgba(185, 156, 255, 0.16);
-      --sig-warn: #f28492;
-      --sig-warn-ink: #1f0a0e;
-      --sig-warn-bg: rgba(242, 132, 146, 0.16);
-
-      --color-code-bg: rgba(10, 13, 20, 0.72);
-      --color-backdrop: rgba(4, 6, 12, 0.66);
-      --color-disabled-bg: rgba(30, 35, 48, 0.65);
-      --color-disabled-ink: #7d89a0;
-      --color-disabled-rule: rgba(148, 163, 184, 0.18);
-
-      --shadow-glass: 0 18px 44px -14px rgba(0, 0, 0, 0.55), inset 0 1px 0 var(--glass-sheen);
-      --shadow-btn: 0 4px 12px rgba(0, 0, 0, 0.25), inset 0 1px 0 var(--glass-sheen);
-      --shadow-btn-primary: 0 8px 24px -6px rgba(79, 142, 247, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28);
-
-      --bg-mesh:
-        radial-gradient(55% 45% at 14% 8%, rgba(66, 133, 244, 0.20) 0%, transparent 68%),
-        radial-gradient(48% 45% at 86% 12%, rgba(155, 114, 203, 0.18) 0%, transparent 68%),
-        radial-gradient(52% 45% at 75% 88%, rgba(217, 101, 112, 0.13) 0%, transparent 70%),
-        radial-gradient(45% 40% at 16% 84%, rgba(56, 189, 248, 0.12) 0%, transparent 68%);
-    }
-
-    ::selection {
-      background-color: var(--color-accent-bg);
-      color: var(--color-ink);
-    }
-
-    *, *::before, *::after {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    html, body {
-      overflow-x: clip;
-    }
-
-    body {
-      background-color: var(--color-paper);
-      background-image: var(--bg-mesh);
-      background-attachment: fixed;
-      -webkit-font-smoothing: antialiased;
-      color: var(--color-ink);
-      font-family: var(--font-sans);
-      line-height: 1.75;
-      font-size: 16px;
-      min-block-size: 100dvb;
-      transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
-    }
-
-    a:focus-visible,
-    button:focus-visible,
-    input:focus-visible,
-    [tabindex]:focus-visible {
-      outline: 2px solid var(--color-focus);
-      outline-offset: 2px;
-    }
-
-    header {
-      position: sticky;
-      inset-block-start: 0;
-      z-index: 50;
-      background-color: var(--glass-header);
-      backdrop-filter: var(--glass-blur);
-      -webkit-backdrop-filter: var(--glass-blur);
-      border-block-end: var(--rule-hair) solid var(--color-rule);
-    }
-
-    .nav-inner {
-      max-inline-size: 1200px;
-      margin-inline: auto;
-      padding-inline: 24px;
-      block-size: 64px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-    }
-
-    .brand-cluster {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      font-weight: 500;
-      font-size: 15px;
-      min-inline-size: 0;
-    }
-
-    .brand-sep {
-      inline-size: 1px;
-      block-size: 16px;
-      background-color: var(--color-rule-2);
-    }
-
-    .tag-badge {
-      display: inline-flex;
-      align-items: center;
-      padding-inline: 8px;
-      padding-block: 4px;
-      border-radius: var(--radius-pill);
-      font-family: var(--font-sans);
-      font-size: 13px;
-      font-weight: 500;
-      line-height: 1.1;
-      border: var(--rule-hair) solid var(--color-rule-2);
-      color: var(--color-ink-2);
-      background-color: var(--color-paper-2);
-    }
-
-    .tag-live {
-      background-color: var(--color-accent-bg);
-      color: var(--color-accent);
-      border-color: var(--color-accent);
-    }
-
-    .tag-a {
-      background-color: var(--sig-a-bg);
-      color: var(--sig-a);
-      border-color: var(--sig-a);
-    }
-
-    .tag-b {
-      background-color: var(--sig-b-bg);
-      color: var(--sig-b);
-      border-color: var(--sig-b);
-    }
-
-    nav {
-      display: flex;
-      gap: 4px;
-      overflow-x: auto;
-    }
-
-    nav a {
-      color: var(--color-muted);
-      text-decoration: none;
-      font-size: 14px;
-      font-weight: 400;
-      padding-inline: 12px;
-      padding-block: 8px;
-      border-radius: var(--radius-card);
-      transition: color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out);
-      white-space: nowrap;
-    }
-
-    nav a:hover {
-      color: var(--color-ink);
-      background-color: var(--color-paper-2);
-    }
-
-    nav a:active {
-      background-color: var(--color-paper-3);
-    }
-
-    nav a.act {
-      color: var(--color-accent);
-      background-color: var(--color-accent-bg);
-    }
-
-    .btn-theme-toggle {
-      background-color: var(--color-paper-2);
-      border: var(--rule-hair) solid var(--color-rule-2);
-      border-radius: var(--radius-pill);
-      padding-inline: 12px;
-      padding-block: 8px;
-      font-size: 13px;
-      font-family: var(--font-sans);
-      color: var(--color-ink);
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      white-space: nowrap;
-      transition: border-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out);
-    }
-
-    .btn-theme-toggle:hover {
-      border-color: var(--color-accent);
-      color: var(--color-accent);
-    }
-
-    .btn-theme-toggle:active {
-      background-color: var(--color-paper-3);
-    }
-
-    main {
-      max-inline-size: 1200px;
-      margin-inline: auto;
-      padding-inline: 24px;
-      padding-block-end: 80px;
-    }
-
-    .hero-section {
-      margin-block-start: 40px;
-      padding-block-end: 32px;
-      border-block-end: var(--rule-hair) solid var(--color-rule);
-    }
-
-    .meta-strip {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-block-end: 16px;
-    }
-
-    section {
-      margin-block-start: 48px;
-    }
-
-    h1 {
-      font-family: var(--font-display);
-      font-size: 36px;
-      font-weight: 700;
-      background: var(--gemini-grad);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-      letter-spacing: var(--tracking-display);
-      line-height: 1.2;
-      margin-block-end: 16px;
-      text-wrap: balance;
-      overflow-wrap: break-word;
-      min-inline-size: 0;
-    }
-
-    .hero-lead {
-      font-size: 17px;
-      color: var(--color-ink-2);
-      max-inline-size: 760px;
-      line-height: 1.7;
-    }
-
-    h2 {
-      font-family: var(--font-display);
-      font-size: 22px;
-      font-weight: 700;
-      letter-spacing: var(--tracking-display);
-      line-height: 1.25;
-      margin-block-end: 16px;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      text-wrap: balance;
-      overflow-wrap: break-word;
-      min-inline-size: 0;
-    }
-
-    .sec-index {
-      font-family: var(--font-mono);
-      font-size: 13px;
-      font-variant-numeric: tabular-nums;
-      padding-inline: 8px;
-      padding-block: 4px;
-      border: var(--rule-hair) solid var(--color-rule-2);
-      border-radius: var(--radius-card);
-      background-color: var(--color-paper-2);
-    }
-
-    .sec-intro {
-      color: var(--color-ink-2);
-      margin-block-end: 16px;
-    }
-
-    . {
-      position: relative;
-      background-color: var(--color-paper-2);
-      color: var(--color-ink);
-      border: 0;
-      border-radius: var(--radius-card);
-      box-shadow: var(--shadow-card);
-      padding: 24px;
-      margin-block: 20px;
-    }
-
-    .contain-panel {
-      content-visibility: auto;
-      contain-intrinsic-size: auto 640px;
-    }
-
-    .callout {
-      border: var(--rule-hair) solid var(--color-rule-2);
-      background-color: var(--color-paper-3);
-      border-radius: var(--radius-input);
-      padding: 16px 20px;
-      margin-block: 16px;
-      font-size: 15px;
-      color: var(--color-ink-2);
-    }
-
-    .callout-warn {
-      border-color: var(--sig-warn);
-      background-color: var(--sig-warn-bg);
-      color: var(--color-ink);
-    }
-
-    .callout-title {
-      font-weight: 600;
-      color: var(--color-ink);
-      margin-block-end: 8px;
-    }
-
-    code {
-      font-family: var(--font-mono);
-      background-color: var(--color-code-bg);
-      padding-inline: 8px;
-      padding-block: 2px;
-      border-radius: var(--radius-card);
-      font-size: 13px;
-      color: var(--color-accent);
-      border: var(--rule-hair) solid var(--color-rule);
-    }
-
-    pre {
-      font-family: var(--font-mono);
-      background-color: var(--color-code-bg);
-      border: var(--rule-hair) solid var(--color-rule);
-      border-radius: var(--radius-card);
-      padding: 16px;
-      overflow-x: auto;
-      font-size: 13px;
-      line-height: 1.75;
-      margin-block: 12px;
-      color: var(--color-ink);
-    }
-
-    pre code {
-      background: transparent;
-      border: 0;
-      padding: 0;
-      color: var(--color-ink);
-    }
-
-    .btn-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      align-items: center;
-      margin-block-end: 16px;
-    }
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      min-block-size: 42px;
-      background-color: var(--color-paper-2);
-      backdrop-filter: var(--glass-blur);
-      -webkit-backdrop-filter: var(--glass-blur);
-      border: 1px solid var(--glass-border);
-      border-radius: var(--radius-pill);
-      padding-inline: 18px;
-      padding-block: 8px;
-      font-size: 14.5px;
-      font-weight: 500;
-      color: var(--color-ink);
-      cursor: pointer;
-      box-shadow: var(--shadow-btn);
-      transition: transform var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out);
-      font-family: var(--font-sans);
-    }
-
-    .btn:hover:not(:disabled) {
-      border-color: var(--color-accent);
-      color: var(--color-accent);
-      background-color: var(--color-paper-3);
-      transform: translateY(-1px);
-    }
-
-    .btn:active:not(:disabled) {
-      transform: scale(0.98);
-    }
-
-    .btn-primary {
-      background-image: var(--gemini-grad);
-      background-color: var(--color-accent);
-      border: 1px solid transparent;
-      color: var(--color-accent-ink);
-      font-weight: 600;
-      box-shadow: var(--shadow-btn-primary);
-    }
-
-    .btn-primary:hover:not(:disabled) {
-      background-image: var(--gemini-grad-hover);
-      border-color: transparent;
-      color: var(--color-accent-ink);
-      transform: translateY(-1px);
-    }
-
-    .btn-primary:active:not(:disabled) {
-      transform: scale(0.98);
-    }
-
-    .btn:disabled {
-      background-color: var(--color-disabled-bg);
-      color: var(--color-disabled-ink);
-      border-color: var(--color-disabled-rule);
-      cursor: not-allowed;
-    }
-
-    .step-readout {
-      font-family: var(--font-mono);
-      font-size: 13px;
-      font-variant-numeric: tabular-nums;
-      color: var(--color-muted);
-      padding-inline: 12px;
-      padding-block: 4px;
-      border: var(--rule-hair) solid var(--color-rule);
-      border-radius: var(--radius-card);
-    }
-
-    .matrix-workspace {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 24px;
-      align-items: flex-start;
-      margin-block: 20px;
-    }
-
-    .matrix-box {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .matrix-op {
-      justify-content: center;
-      align-self: center;
-      font-size: 20px;
-      color: var(--color-muted);
-      padding-inline: 4px;
-    }
-
-    .matrix-title {
-      font-size: 13px;
-      font-weight: 500;
-      color: var(--color-muted);
-    }
-
-    .matrix-grid {
-      display: grid;
-      gap: 4px;
-      background-color: var(--color-paper);
-      padding: 8px;
-      border-radius: var(--radius-card);
-      border: var(--rule-hair) solid var(--color-rule);
-    }
-
-    .cell {
-      inline-size: 44px;
-      block-size: 36px;
-      background-color: var(--color-paper-2);
-      border: var(--rule-hair) solid var(--color-rule);
-      border-radius: var(--radius-card);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-family: var(--font-mono);
-      font-size: 13px;
-      font-variant-numeric: tabular-nums;
-      color: var(--color-ink-2);
-      transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
-      cursor: default;
-      user-select: none;
-    }
-
-    .cell.on-a {
-      background-color: var(--sig-a-bg);
-      border-color: var(--sig-a);
-      color: var(--sig-a);
-      font-weight: 700;
-    }
-
-    .cell.on-b {
-      background-color: var(--sig-b-bg);
-      border-color: var(--sig-b);
-      color: var(--sig-b);
-      font-weight: 700;
-    }
-
-    .cell.on-c {
-      background-color: var(--sig-c-bg);
-      border-color: var(--sig-c);
-      color: var(--sig-c);
-      font-weight: 700;
-    }
-
-    .cell.sel {
-      outline: 2px solid var(--color-accent);
-      outline-offset: 2px;
-    }
-
-    .stage-desc {
-      background-color: var(--glass-well);
-      border: var(--rule-hair) solid var(--color-rule);
-      border-radius: var(--radius-input);
-      padding: 16px 20px;
-      min-block-size: 64px;
-      margin-block-start: 16px;
-      font-size: 15px;
-      line-height: 1.7;
-      color: var(--color-ink-2);
-    }
-
-    .coord-inspector {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 20px;
-    }
-
-    @media (max-width: 768px) {
-      .coord-inspector {
-        grid-template-columns: 1fr;
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg-page: #05080f;
+        --bg-grid-line: rgba(148, 163, 184, 0.055);
+        --bg-watermark: rgba(148, 163, 184, 0.045);
+        --glass-surface: rgba(15, 23, 38, 0.60);
+        --glass-surface-elevated: rgba(24, 36, 58, 0.80);
+        --glass-surface-subtle: rgba(10, 16, 28, 0.48);
+        --glass-slab-heavy: rgba(12, 19, 32, 0.76);
+        --glass-recessed: rgba(4, 7, 14, 0.68);
+        --glass-rim-top: rgba(255, 255, 255, 0.30);
+        --glass-rim-left: rgba(255, 255, 255, 0.19);
+        --glass-rim-right: rgba(0, 0, 0, 0.50);
+        --glass-rim-bottom: rgba(0, 0, 0, 0.76);
+        --glass-border-subtle: rgba(255, 255, 255, 0.10);
+        --glass-inner-shadow:
+          inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.22),
+          inset -1.5px -2px 3px 0 rgba(0, 0, 0, 0.60),
+          inset 0 0 28px rgba(59, 130, 246, 0.09);
+        --recess-inner-shadow:
+          inset 2px 4px 12px rgba(0, 0, 0, 0.76),
+          inset -1px -1px 2px rgba(255, 255, 255, 0.08);
+        --shadow-liquid-card:
+          14px 20px 44px -14px rgba(0, 0, 0, 0.62),
+          2px 6px 16px -4px rgba(0, 0, 0, 0.40);
+        --shadow-liquid-float:
+          18px 26px 52px -16px rgba(0, 0, 0, 0.72),
+          4px 8px 20px -6px rgba(0, 0, 0, 0.48);
+        --orb-a: rgba(59, 130, 246, 0.22);
+        --orb-b: rgba(14, 165, 233, 0.17);
+        --orb-c: rgba(251, 113, 133, 0.14);
+        --text-main: #f8fafc;
+        --text-sub: #cbd5e1;
+        --text-muted: #94a3b8;
+        --blue-main: #60a5fa;
+        --blue-soft: rgba(96, 165, 250, 0.18);
+        --emerald-main: #34d399;
+        --emerald-soft: rgba(52, 211, 153, 0.17);
+        --rose-main: #fb7185;
+        --rose-soft: rgba(251, 113, 133, 0.17);
+        --amber-main: #fbbf24;
+        --amber-soft: rgba(251, 191, 36, 0.17);
+        --violet-main: #a78bfa;
+        --violet-soft: rgba(167, 139, 250, 0.18);
       }
     }
 
-    .coord-pane {
-      background-color: var(--glass-well);
-      border: var(--rule-hair) solid var(--color-rule);
-      border-radius: var(--radius-input);
-      padding: 16px;
+    [data-theme="dark"] {
+      --bg-page: #05080f;
+      --bg-grid-line: rgba(148, 163, 184, 0.055);
+      --bg-watermark: rgba(148, 163, 184, 0.045);
+      --glass-surface: rgba(15, 23, 38, 0.60);
+      --glass-surface-elevated: rgba(24, 36, 58, 0.80);
+      --glass-surface-subtle: rgba(10, 16, 28, 0.48);
+      --glass-slab-heavy: rgba(12, 19, 32, 0.76);
+      --glass-recessed: rgba(4, 7, 14, 0.68);
+      --glass-rim-top: rgba(255, 255, 255, 0.30);
+      --glass-rim-left: rgba(255, 255, 255, 0.19);
+      --glass-rim-right: rgba(0, 0, 0, 0.50);
+      --glass-rim-bottom: rgba(0, 0, 0, 0.76);
+      --glass-border-subtle: rgba(255, 255, 255, 0.10);
+      --glass-inner-shadow:
+        inset 1.5px 2px 2px 0 rgba(255, 255, 255, 0.22),
+        inset -1.5px -2px 3px 0 rgba(0, 0, 0, 0.60),
+        inset 0 0 28px rgba(59, 130, 246, 0.09);
+      --recess-inner-shadow:
+        inset 2px 4px 12px rgba(0, 0, 0, 0.76),
+        inset -1px -1px 2px rgba(255, 255, 255, 0.08);
+      --shadow-liquid-card:
+        14px 20px 44px -14px rgba(0, 0, 0, 0.62),
+        2px 6px 16px -4px rgba(0, 0, 0, 0.40);
+      --shadow-liquid-float:
+        18px 26px 52px -16px rgba(0, 0, 0, 0.72),
+        4px 8px 20px -6px rgba(0, 0, 0, 0.48);
+      --orb-a: rgba(59, 130, 246, 0.22);
+      --orb-b: rgba(14, 165, 233, 0.17);
+      --orb-c: rgba(251, 113, 133, 0.14);
+      --text-main: #f8fafc;
+      --text-sub: #cbd5e1;
+      --text-muted: #94a3b8;
+      --blue-main: #60a5fa;
+      --blue-soft: rgba(96, 165, 250, 0.18);
+      --emerald-main: #34d399;
+      --emerald-soft: rgba(52, 211, 153, 0.17);
+      --rose-main: #fb7185;
+      --rose-soft: rgba(251, 113, 133, 0.17);
+      --amber-main: #fbbf24;
+      --amber-soft: rgba(251, 191, 36, 0.17);
+      --violet-main: #a78bfa;
+      --violet-soft: rgba(167, 139, 250, 0.18);
     }
 
-    .pane-title {
-      font-weight: 600;
-      font-size: 15px;
-      color: var(--color-ink);
-      margin-block-end: 8px;
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; min-height: 100%; }
+    body { font-family: var(--font-sans); background: var(--bg-page); color: var(--text-main); line-height: 1.65; overflow-x: hidden; -webkit-font-smoothing: antialiased; }
+    code { font-family: var(--font-mono); font-size: 0.9em; padding: 1px 6px; border-radius: 6px; background: var(--glass-recessed); }
+
+    .depth-plane { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; background-image: linear-gradient(to right, var(--bg-grid-line) 1px, transparent 1px), linear-gradient(to bottom, var(--bg-grid-line) 1px, transparent 1px); background-size: 64px 64px; }
+    .depth-watermark { position: fixed; right: -2vw; bottom: -4vh; font-family: var(--font-mono); font-size: clamp(72px, 15vw, 188px); font-weight: 700; letter-spacing: -0.04em; color: var(--bg-watermark); white-space: nowrap; user-select: none; }
+    .ambient-orb { position: absolute; border-radius: 50%; filter: blur(55px); animation: orbBreath 14s ease-in-out infinite alternate; }
+    .ambient-orb.a { width: 42vw; height: 42vw; left: -10vw; top: -12vh; background: radial-gradient(circle, var(--orb-a), transparent 70%); }
+    .ambient-orb.b { width: 38vw; height: 38vw; right: -8vw; top: 18vh; background: radial-gradient(circle, var(--orb-b), transparent 70%); animation-delay: -5s; }
+    .ambient-orb.c { width: 34vw; height: 34vw; left: 28vw; bottom: -14vh; background: radial-gradient(circle, var(--orb-c), transparent 70%); animation-delay: -9s; }
+    .frosted-grain-overlay { position: fixed; inset: 0; opacity: 0.035; pointer-events: none; }
+    @keyframes orbBreath { 0% { transform: translate3d(0,0,0) scale(1); } 100% { transform: translate3d(20px,-16px,0) scale(1.07); } }
+
+    .app-shell { position: relative; z-index: 1; display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: 22px; max-width: 1440px; margin: 0 auto; padding: 20px; min-height: 100vh; }
+    .acrylic-slab { background: var(--glass-surface); backdrop-filter: blur(30px) saturate(180%); -webkit-backdrop-filter: blur(30px) saturate(180%); border-radius: 24px; border-top: 1.5px solid var(--glass-rim-top); border-left: 1.5px solid var(--glass-rim-left); border-right: 1.5px solid var(--glass-rim-right); border-bottom: 1.5px solid var(--glass-rim-bottom); box-shadow: var(--glass-inner-shadow), var(--shadow-liquid-card); }
+    .floating-sidebar { position: sticky; top: 20px; height: calc(100vh - 40px); display: flex; flex-direction: column; gap: 16px; padding: 20px 16px; border-radius: 28px; background: var(--glass-slab-heavy); backdrop-filter: blur(42px) saturate(190%); -webkit-backdrop-filter: blur(42px) saturate(190%); border-top: 1.5px solid var(--glass-rim-top); border-left: 1.5px solid var(--glass-rim-left); border-right: 1.5px solid var(--glass-rim-right); border-bottom: 1.5px solid var(--glass-rim-bottom); box-shadow: var(--glass-inner-shadow), var(--shadow-liquid-float); overflow-y: auto; }
+    .brand-block { padding: 4px 6px 12px; border-bottom: 1px solid var(--glass-border-subtle); }
+    .brand-tag { display: inline-block; font-family: var(--font-mono); font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--blue-soft); color: var(--blue-main); }
+    .brand-title { margin: 8px 0 2px; font-family: var(--font-display); font-size: 16px; font-weight: 700; line-height: 1.3; }
+    .brand-sub { margin: 0; font-size: 12px; color: var(--text-muted); }
+    .nav-group-label { font-size: 11px; font-weight: 600; color: var(--text-muted); padding: 0 8px; margin-bottom: 6px; }
+    .dock-nav { display: flex; flex-direction: column; gap: 6px; }
+    .dock-btn { width: 100%; text-align: left; border: 1px solid transparent; background: transparent; color: var(--text-sub); font-family: var(--font-sans); font-size: 13.5px; font-weight: 500; padding: 10px 12px; border-radius: 14px; cursor: pointer; transition: transform 0.22s var(--ease-spring), background 0.18s ease, color 0.18s ease; }
+    .dock-btn:hover { background: var(--glass-surface-subtle); color: var(--text-main); transform: translateY(-1.5px); }
+    .dock-btn.active { background: var(--glass-surface-elevated); color: var(--blue-main); font-weight: 600; border-top: 1px solid var(--glass-rim-top); border-left: 1px solid var(--glass-rim-left); border-right: 1px solid var(--glass-rim-right); border-bottom: 1px solid var(--glass-rim-bottom); box-shadow: var(--glass-inner-shadow); }
+    .sidebar-kpi { padding: 10px 12px; border-radius: 14px; background: var(--glass-recessed); box-shadow: var(--recess-inner-shadow); font-size: 12px; color: var(--text-sub); }
+    .sidebar-kpi strong { display: block; font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 14px; color: var(--text-main); }
+    .sidebar-footer { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--glass-border-subtle); display: flex; flex-direction: column; gap: 10px; }
+
+    .recessed-well { background: var(--glass-recessed); border-top: 1px solid var(--glass-rim-bottom); border-left: 1px solid var(--glass-rim-right); border-right: 1px solid var(--glass-rim-left); border-bottom: 1px solid var(--glass-rim-top); box-shadow: var(--recess-inner-shadow); border-radius: 14px; padding: 4px; display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+    .seg-btn { border: none; background: transparent; color: var(--text-sub); font-family: var(--font-sans); font-size: 12.5px; font-weight: 500; padding: 6px 12px; border-radius: 10px; cursor: pointer; transition: transform 0.2s var(--ease-spring), background 0.18s ease, color 0.18s ease; }
+    .seg-btn.active { background: var(--glass-surface-elevated); color: var(--text-main); font-weight: 600; box-shadow: var(--glass-inner-shadow); }
+    .seg-btn:active { transform: translateY(1.5px) scale(0.97); }
+
+    .workspace { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+    .view-header-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 18px 22px; }
+    .view-header-strip h1 { margin: 0; font-family: var(--font-display); font-size: clamp(20px, 2.3vw, 26px); font-weight: 700; letter-spacing: -0.02em; }
+    .view-subtitle { margin: 4px 0 0; font-size: 13.5px; color: var(--text-sub); }
+    .view-panel { display: none; flex-direction: column; gap: 18px; }
+    .view-panel.active { display: flex; }
+    .article-card, .engine-deck, .gauge-card { padding: 20px 22px; }
+    .section-title { margin: 0 0 12px; font-family: var(--font-display); font-size: 17px; font-weight: 700; }
+
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
+    .mini-card { padding: 14px 16px; border-radius: 16px; background: var(--glass-surface-elevated); border: 1px solid var(--glass-border-subtle); }
+    .mini-card h3 { margin: 0 0 6px; font-size: 14.5px; font-weight: 700; color: var(--blue-main); }
+    .mini-card p { margin: 0; font-size: 13px; color: var(--text-sub); }
+    .pill { display: inline-block; font-family: var(--font-mono); font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; margin-bottom: 6px; }
+    .pill.blue { background: var(--blue-soft); color: var(--blue-main); }
+    .pill.emerald { background: var(--emerald-soft); color: var(--emerald-main); }
+    .pill.rose { background: var(--rose-soft); color: var(--rose-main); }
+    .pill.amber { background: var(--amber-soft); color: var(--amber-main); }
+
+    .sim-action-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .tactile-btn { font-family: var(--font-sans); font-size: 13px; font-weight: 600; padding: 8px 14px; border-radius: 12px; cursor: pointer; color: var(--text-main); background: var(--glass-surface-elevated); border-top: 1.5px solid var(--glass-rim-top); border-left: 1.5px solid var(--glass-rim-left); border-right: 1.5px solid var(--glass-rim-right); border-bottom: 1.5px solid var(--glass-rim-bottom); box-shadow: var(--glass-inner-shadow); transition: transform 0.22s var(--ease-spring), box-shadow 0.16s ease; }
+    .tactile-btn:hover { transform: translateY(-2px) scale(1.03); }
+    .tactile-btn:active { transform: translateY(1.5px) scale(0.97); box-shadow: var(--recess-inner-shadow); }
+    .tactile-btn.primary { background: var(--blue-main); color: #ffffff; border-color: transparent; }
+    .step-badge { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 12.5px; font-weight: 600; padding: 6px 12px; border-radius: 10px; background: var(--blue-soft); color: var(--blue-main); }
+    .tabular { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+    .kpi-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .kpi-box { padding: 12px 14px; border-radius: 16px; background: var(--glass-surface-elevated); border: 1px solid var(--glass-border-subtle); }
+    .kpi-box .label { font-size: 12px; color: var(--text-muted); }
+    .kpi-box .val { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 18px; font-weight: 700; margin-top: 2px; }
+
+    .svg-stage-wrap { padding: 14px; border-radius: 18px; background: var(--glass-recessed); box-shadow: var(--recess-inner-shadow); overflow-x: auto; }
+    .svg-stage-wrap svg { display: block; width: 100%; height: auto; }
+    .narration-box { margin-top: 14px; padding: 14px 16px; border-radius: 16px; background: var(--glass-surface-elevated); border-left: 4px solid var(--blue-main); font-size: 14px; color: var(--text-main); }
+
+    .slider-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 16px; background: var(--glass-recessed); box-shadow: var(--recess-inner-shadow); margin-top: 14px; }
+    .slider-row input[type="range"] { flex: 1 1 200px; accent-color: var(--blue-main); }
+
+    table.data-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+    table.data-table th, table.data-table td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--glass-border-subtle); }
+    table.data-table th { color: var(--text-muted); font-weight: 600; }
+
+    details.glossary { margin-top: 12px; padding: 12px 16px; border-radius: 16px; background: var(--glass-recessed); box-shadow: var(--recess-inner-shadow); }
+    details.glossary summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+
+    @media (max-width: 980px) {
+      .app-shell { grid-template-columns: 1fr; padding: 12px; gap: 14px; }
+      .floating-sidebar { position: static; height: auto; border-radius: 20px; }
+      .dock-nav { flex-direction: row; flex-wrap: wrap; }
+      .dock-btn { width: auto; flex: 1 1 140px; text-align: center; }
     }
-
-    .pane-list {
-      list-style: none;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      font-size: 14px;
-      color: var(--color-ink-2);
-      margin-block-start: 12px;
-    }
-
-    .slider-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 12px;
-    }
-
-    .slider-readout {
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-      font-weight: 600;
-      color: var(--color-accent);
-      font-size: 20px;
-    }
-
-    .v-range {
-      inline-size: 100%;
-      margin-block: 16px;
-      accent-color: var(--color-accent);
-      cursor: pointer;
-    }
-
-    .metric-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 16px;
-      margin-block-start: 16px;
-    }
-
-    @media (max-width: 680px) {
-      .metric-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .metric-tile {
-      background-color: var(--glass-well);
-      padding: 16px;
-      border-radius: var(--radius-input);
-      border: var(--rule-hair) solid var(--color-rule);
-      text-align: left;
-    }
-
-    .metric-label {
-      font-size: 13px;
-      color: var(--color-muted);
-    }
-
-    .metric-value {
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-      font-size: 24px;
-      font-weight: 600;
-      margin-block: 8px;
-    }
-
-    .metric-value-ok { color: var(--color-accent); }
-    .metric-value-warn { color: var(--sig-warn); }
-    .metric-value-b { color: var(--sig-b); }
-
-    .metric-sub {
-      font-size: 12px;
-      color: var(--color-muted);
-    }
-
-    .qa-list {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .qa-btn {
-      justify-content: flex-start;
-      text-align: left;
-      border-radius: var(--radius-input);
-      padding: 12px 16px;
-      white-space: normal;
-      line-height: 1.5;
-    }
-
-    dialog.modal-sheet {
-      border: 1px solid var(--glass-border);
-      backdrop-filter: var(--glass-blur);
-      -webkit-backdrop-filter: var(--glass-blur);
-      box-shadow: var(--shadow-glass);
-      border-radius: var(--radius-card);
-      background-color: var(--color-paper-2);
-      color: var(--color-ink);
-      padding: 24px;
-      max-inline-size: 640px;
-      inline-size: 90%;
-      margin: auto;
-    }
-
-    dialog::backdrop {
-      background-color: var(--color-backdrop);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-    }
-
-    dialog .dialog-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      margin-block-end: 16px;
-      padding-block-end: 12px;
-      border-block-end: var(--rule-hair) solid var(--color-rule);
-    }
-
-    dialog .dialog-title {
-      font-size: 18px;
-      font-weight: 600;
-      color: var(--color-accent);
-    }
-
-    dialog .dialog-close {
-      background-color: transparent;
-      border: var(--rule-hair) solid var(--color-rule-2);
-      border-radius: var(--radius-card);
-      color: var(--color-ink-2);
-      font-size: 14px;
-      padding-inline: 12px;
-      padding-block: 4px;
-      cursor: pointer;
-    }
-
-    dialog .dialog-close:hover {
-      border-color: var(--color-accent);
-      color: var(--color-accent);
-    }
-
-    .dialog-content {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      color: var(--color-ink-2);
-      line-height: 1.7;
-    }
-
-    footer {
-      border-block-start: var(--rule-hair) solid var(--color-rule);
-      padding-block: 32px;
-      margin-block-start: 64px;
-      color: var(--color-muted);
-      font-size: 13px;
-    }
-
-    .footer-inner {
-      display: flex;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 12px;
-    }
-
     @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after {
-        transition-duration: 0.001ms !important;
-        animation-duration: 0.001ms !important;
-      }
+      *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
     }
   </style>
 </head>
 <body>
-
-<header>
-  <div class="nav-inner">
-    <div class="brand-cluster">
-      <span class="tag-badge tag-live">V0 基线</span>
-      <span class="brand-sep" aria-hidden="true"></span>
-      <span>GPU 算子架构实验室</span>
-    </div>
-    <nav id="topNav" aria-label="章节导航">
-      <a href="#s0">痛点与坐标</a>
-      <a href="#s1">点积步进</a>
-      <a href="#s2">重复访存灾难</a>
-      <a href="#s3">边界保护</a>
-      <a href="#s4">架构自检</a>
-    </nav>
-    <button class="btn-theme-toggle" id="themeToggle" type="button" title="切换 Gemini 浅色 / 深色液态玻璃主题">
-      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.5"/>
-        <path d="M8 2a6 6 0 0 1 0 12V2z" fill="currentColor"/>
-      </svg>
-      <span id="themeLabel">浅色</span>
-    </button>
+  <div class="depth-plane" aria-hidden="true">
+    <div class="ambient-orb a"></div>
+    <div class="ambient-orb b"></div>
+    <div class="ambient-orb c"></div>
+    <div class="depth-watermark">GEMM·V0</div>
+    <svg class="frosted-grain-overlay" viewBox="0 0 200 200" preserveAspectRatio="none">
+      <filter id="grainFilter"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" stitchTiles="stitch"/></filter>
+      <rect width="200" height="200" filter="url(#grainFilter)"/>
+    </svg>
   </div>
-</header>
 
-<main>
-  <section class="hero-section">
-    <h1>V0 朴素矩阵乘法：每人只算一个格子</h1>
-    <p class="hero-lead">
-      这是所有 GPU 矩阵乘法优化的起点：把计算任务分给成千上万个“小工人”（CUDA 线程），<strong>每人只负责算出结果矩阵 Y 里的 1 个格子</strong>。通过这个最简单的版本，我们先看懂“工人怎么找座位”、“电脑怎么把二维表格排成一排”，以及“为什么这样干会累死搬运工”。
-    </p>
-    <div class="meta-strip" style="margin-block-start: 20px; margin-block-end: 0;">
-      <span class="tag-badge tag-live">零基础起点</span>
-      <span class="tag-badge tag-a">1 个线程 = 1 个格子</span>
-      <span class="tag-badge tag-b">找出搬运浪费</span>
-    </div>
-  </section>
-
-  <!-- Section 0: 痛点与坐标映射 -->
-  <section id="s0">
-    <h2><span class="sec-index">01</span><span>排座位：这么多工人，谁算哪一格？</span></h2>
-    <p class="sec-intro">GPU 会同时派出成千上万个工人（线程），大家手里拿着一模一样的说明书。想要不乱套，每个工人必须先看自己的工牌号（第几组 <code>blockIdx</code>、组内第几号 <code>threadIdx</code>），算出自己负责第几行、第几列。</p>
-
-    <div class="v-panel">
-      <div class="coord-inspector">
-        <div class="coord-pane">
-          <div class="pane-title">第一步：用工牌号算出自己的行和列</div>
-          <pre><code>int r = blockIdx.y * blockDim.y + threadIdx.y;
-int c = blockIdx.x * blockDim.x + threadIdx.x;</code></pre>
-          <ul class="pane-list">
-            <li><code>r</code>（Row，行号）：你负责结果矩阵的第几行（竖着数，由 <code>y</code> 方向编号决定）。</li>
-            <li><code>c</code>（Col，列号）：你负责结果矩阵的第几列（横着数，由 <code>x</code> 方向编号决定）。</li>
-            <li><strong>千万别写反</strong>：如果把 <code>x</code> 当成行号、<code>y</code> 当成列号，算出来的表格就会整个斜着翻过去。</li>
-          </ul>
-        </div>
-
-        <div class="coord-pane">
-          <div class="pane-title">第二步：二维表格怎么排成一长排（行主序）</div>
-          <pre><code>size_t pos_A = r * K + k;
-size_t pos_B = k * N + c;
-size_t pos_Y = r * N + c;</code></pre>
-          <ul class="pane-list">
-            <li>显存其实是一条长长的一维队伍，没有“换行”的概念，只能<strong>第 0 行排完紧接着排第 1 行</strong>（行主序，Row-Major）。</li>
-            <li>想往下跳 1 行，就必须跳过一整行的宽度（比如跳过 <code>K</code> 个或 <code>N</code> 个数）。</li>
-          </ul>
+  <div class="app-shell">
+    <aside class="floating-sidebar" aria-label="V0 导航">
+      <div class="brand-block">
+        <span class="brand-tag">GEMM · V0 BASELINE</span>
+        <div class="brand-title">V0 朴素矩阵乘法</div>
+        <p class="brand-sub">一人一格 · 坐标映射与显存重复读</p>
+      </div>
+      <div>
+        <div class="nav-group-label">学习视图</div>
+        <nav class="dock-nav">
+          <button class="dock-btn active" id="nav-concept" onclick="switchView('concept')">1. 原理与参数透视</button>
+          <button class="dock-btn" id="nav-sim" onclick="switchView('sim')">2. 交互仿真实验室</button>
+          <button class="dock-btn" id="nav-eval" onclick="switchView('eval')">3. 对比与避坑指南</button>
+        </nav>
+      </div>
+      <div class="sidebar-kpi">
+        RTX 5080 Laptop 实测 (256³)
+        <strong>0.031392 ms</strong>
+        <span>REG: 37 / SHARED: 0 B</span>
+      </div>
+      <div class="sidebar-footer">
+        <div class="nav-group-label">界面主题</div>
+        <div class="recessed-well" role="group" aria-label="切换明暗主题">
+          <button class="seg-btn" id="theme-light" onclick="setTheme('light')">浅色</button>
+          <button class="seg-btn active" id="theme-auto" onclick="setTheme('auto')">自动</button>
+          <button class="seg-btn" id="theme-dark" onclick="setTheme('dark')">深色</button>
         </div>
       </div>
-    </div>
-  </section>
+    </aside>
 
-  <!-- Section 1: 点积步进仿真 -->
-  <section id="s1">
-    <h2><span class="sec-index">02</span><span>手把手演示：工人是怎么算出一个格子的？</span></h2>
-    <p class="sec-intro">拿一个小学生就能手算的小表格举例：<code>A(2行3列) × B(3行2列) = Y(2行2列)</code>。点击右侧 Y 的任意格子，然后点“下一步”，看对应工人如何用手里的小计算器（私有寄存器 <code>sum</code>）一步步累加。</p>
-
-    <div class="v-panel contain-panel">
-      <div class="btn-row">
-        <button class="btn" id="btnPrev" type="button">上一步 (k-1)</button>
-        <button class="btn btn-primary" id="btnNext" type="button">下一步 (k+1)</button>
-        <button class="btn" id="btnReset" type="button">重置点积</button>
-        <span class="step-readout" id="stepLabel">k = 0</span>
-      </div>
-
-      <div class="matrix-workspace" id="gemmDemo"></div>
-      <div class="stage-desc" id="dotDesc" aria-live="polite"></div>
-    </div>
-  </section>
-
-  <!-- Section 2: 重复访存灾难 -->
-  <section id="s2">
-    <h2><span class="sec-index">03</span><span>大问题来了：同一份材料被反复搬了几百遍！</span></h2>
-    <p class="sec-intro">想象一个 256 个同学的班级要抄同一页黑板：因为大家互相不说话，每个人都自己跑去办公室把整页重抄一遍！拖动滑块，看看这种“各自单干”会多搬多少倍数据。</p>
-
-    <div class="v-panel">
-      <div class="slider-header">
-        <span>表格边长 (M = N = K)</span>
-        <span class="slider-readout" id="matrixDimVal">256</span>
-      </div>
-      <input class="v-range" type="range" id="dimSlider" min="16" max="1024" step="16" value="256" aria-label="矩阵规模滑块">
-
-      <div class="metric-grid">
-        <div class="metric-tile">
-          <div class="metric-label">原料原本的大小</div>
-          <div class="metric-value metric-value-ok" id="rawSizeVal">512.0 KB</div>
-          <div class="metric-sub">表格 A 和 B 实际一共才这么大</div>
+    <main class="workspace">
+      <header class="view-header-strip acrylic-slab">
+        <div>
+          <h1>V0 朴素矩阵乘法：二维网格坐标与重复搬运账本</h1>
+          <p class="view-subtitle">每个 CUDA 线程独占 1 个输出格 (r, c)，沿 K 轴串行做 fmaf 点积——绝对正确的基准，也把浪费暴露得明明白白。</p>
         </div>
-        <div class="metric-tile">
-          <div class="metric-label">实际一共搬运了多少</div>
-          <div class="metric-value metric-value-warn" id="busLoadVal">134.2 MB</div>
-          <div class="metric-sub">因为各自单干，总共去仓库拿了 2×M×N×K 次</div>
+        <div class="recessed-well subtab-segmented-control" role="tablist">
+          <button class="seg-btn active" id="tab-concept" onclick="switchView('concept')">原理透视</button>
+          <button class="seg-btn" id="tab-sim" onclick="switchView('sim')">仿真实验室</button>
+          <button class="seg-btn" id="tab-eval" onclick="switchView('eval')">对比避坑</button>
         </div>
-        <div class="metric-tile">
-          <div class="metric-label">同一份数被重复搬了多少遍</div>
-          <div class="metric-value metric-value-b" id="redundantRatio">256.0×</div>
-          <div class="metric-sub">明明只用读 1 遍，结果硬生生重读了 N 遍</div>
+      </header>
+
+      <!-- VIEW 1 -->
+      <section class="view-panel active" id="view-concept">
+        <article class="article-card acrylic-slab">
+          <h2 class="section-title">12 岁大白话类比：全班合填大乘法表</h2>
+          <p>想象全班按 <code>16 排 × 16 列</code> 坐进教室，每位同学（单个 CUDA 线程）只认领自己面前那 <strong>1 个输出格 (r, c)</strong>。算这一格时，同学独自跑去教室后墙的大仓库（全局显存 HBM）把第 <code>r</code> 行的所有 A 和第 <code>c</code> 列的所有 B 抄在自己的草稿纸（私有寄存器 <code>sum</code>）上，逐项相乘再加起来，写回成品表 <code>Y</code>。</p>
+          <p><strong>类比边界：</strong>全班没人共用草稿纸——同一排 16 位同学把同一行 A 反复抄 16 遍！另外草稿纸是 32 位单精度浮点（FP32），换顺序累加会有微小舍入误差，所以验收要看容差。</p>
+        </article>
+
+        <article class="article-card acrylic-slab">
+          <h2 class="section-title">参数三要素透视看板（绝不空降神秘数字）</h2>
+          <div class="grid-3">
+            <div class="mini-card">
+              <span class="pill blue">blockDim = (16, 16)</span>
+              <h3>物理含义 & 选数理由</h3>
+              <p>每线程块 <code>16×16 = 256</code> 线程（8 个 32 线程小队），不是 16+16。二维布局直接对应矩阵行列，且无缝衔接 V1 的 16×16 共享片。</p>
+            </div>
+            <div class="mini-card">
+              <span class="pill emerald">A[2,3] × B[3,2]</span>
+              <h3>为何故意用长方形？</h3>
+              <p>如果把 <code>B[k*N+c]</code> 错写成转置下标 <code>B[c*K+k]</code>，2×2 方阵可能碰巧蒙混，2×3 × 3×2 立刻算错，3 步就能手算验真 <code>[[4,5],[10,11]]</code>。</p>
+            </div>
+            <div class="mini-card">
+              <span class="pill rose">256³ → 3,355 万次读</span>
+              <h3>真实大模型尺度映射</h3>
+              <p>256×256×256 时 A、B 各仅 65,536 个数，V0 却发出 <strong>33,554,432 次</strong>全局显存读；放到大模型 4096³ 就是 <strong>1,374 亿次</strong>重复读！</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="article-card acrylic-slab">
+          <h2 class="section-title">核心公式四问拆解与硬件归属</h2>
+          <table class="data-table">
+            <thead><tr><th>源码核心行</th><th>硬件执行主体</th><th>操作数据与用途</th><th>写反/省略会怎样？</th></tr></thead>
+            <tbody>
+              <tr><td><code>r = blockIdx.y*16 + threadIdx.y</code><br><code>c = blockIdx.x*16 + threadIdx.x</code></td><td>每个 CUDA 线程</td><td>将二维线程号唯一映射到输出格 <code>(r, c)</code></td><td>若把 x/y 对调，同排线程跨行读 B 失去硬件合并访存</td></tr>
+              <tr><td><code>if (r >= M || c >= N) return;</code></td><td>边缘越界尾线程</td><td>保护超出矩阵实际高宽的尾部线程不写非法内存</td><td>V0 无块屏障所以可早退；<strong>V1 起早退会触发死锁！</strong></td></tr>
+              <tr><td><code>sum = fmaf(A[r*K+k], B[k*N+c], sum)</code></td><td>单个有效线程</td><td>私有寄存器 <code>sum</code> 沿 K 轴单次舍入累加</td><td>漏写 <code>size_t(r)</code> 在超大矩阵下会触发 32 位整数溢出</td></tr>
+            </tbody>
+          </table>
+        </article>
+      </section>
+
+      <!-- VIEW 2 -->
+      <section class="view-panel" id="view-sim">
+        <div class="engine-deck acrylic-slab">
+          <div class="sim-action-bar">
+            <div class="btn-group">
+              <button class="tactile-btn primary" id="btn-play" onclick="togglePlay()">▶ 自动推演</button>
+              <button class="tactile-btn" id="btn-step" onclick="stepForward()">+ 单步</button>
+              <button class="tactile-btn" id="btn-reset" onclick="resetSim()">↺ 重置</button>
+            </div>
+            <div class="btn-group">
+              <div class="recessed-well" role="group" aria-label="推演速度">
+                <button class="seg-btn" id="spd-05" onclick="setSpeed(0.5)">0.5x</button>
+                <button class="seg-btn active" id="spd-10" onclick="setSpeed(1)">1x</button>
+                <button class="seg-btn" id="spd-20" onclick="setSpeed(2)">2x</button>
+              </div>
+              <span class="step-badge" id="step-badge">步骤 0 / 4</span>
+            </div>
+          </div>
+
+          <div class="kpi-strip">
+            <div class="kpi-box"><div class="label">当前选中线程 (y, x)</div><div class="val" id="kpi-tid">(0, 0) → Y[0,0]</div></div>
+            <div class="kpi-box"><div class="label">私有寄存器 sum</div><div class="val" id="kpi-sum">0.0</div></div>
+            <div class="kpi-box"><div class="label">当前步 K 偏移</div><div class="val" id="kpi-k">待开始</div></div>
+            <div class="kpi-box"><div class="label">全局显存读累计(本演示4有效线程)</div><div class="val" id="kpi-reads">0 次</div></div>
+          </div>
+
+          <div class="svg-stage-wrap">
+            <svg id="sim-svg" viewBox="0 0 880 340" role="img" aria-label="V0 朴素矩阵乘法二维网格与点积演示图"></svg>
+          </div>
+          <div class="narration-box" id="narration-box">点击右侧 4×4 线程块中任意格子（蓝色为有效输出，红色为越界尾线程），或点“+ 单步”看单个线程如何沿 K 轴逐项累加！</div>
+
+          <div class="slider-row">
+            <strong style="font-size:13px;">显存重复读放大镜：方阵维度 N = <span class="tabular" id="scale-n">256</span></strong>
+            <input type="range" id="scale-slider" min="2" max="1024" step="2" value="256" oninput="updateScale(this.value)">
+            <span class="tabular" style="font-size:13px;color:var(--rose-main);font-weight:700;" id="scale-reads">逻辑全局读 33,554,432 次（每数被重读 256 遍！）</span>
+          </div>
         </div>
-      </div>
-    </div>
-  </section>
+      </section>
 
-  <!-- Section 3: 边界保护 -->
-  <section id="s3">
-    <h2><span class="sec-index">04</span><span>站好队别越界：为什么必须检查 <code>r &lt; M &amp;&amp; c &lt; N</code>？</span></h2>
-    <div class="v-panel">
-      <div class="callout callout-warn">
-        <div class="callout-title">多余的工人千万别乱写本子</div>
-        <p>GPU 派工人是按整盒整盒（比如 <code>16×16 = 256</code> 人一盒）派出去的。如果结果表格只有 <code>17×17</code> 格，就必须派 4 盒（共 <code>32×32</code> 人），多出来的工人站在表格外边。如果不加 <code>if (r &lt; M &amp;&amp; c &lt; N)</code> 把他们拦住，他们就会把得数写到别人家的内存格子上，直接把程序搞崩溃！</p>
-      </div>
-    </div>
-  </section>
+      <!-- VIEW 3 -->
+      <section class="view-panel" id="view-eval">
+        <article class="gauge-card acrylic-slab">
+          <h2 class="section-title">真实历史实测证据（RTX 5080 Laptop · sm_120）</h2>
+          <div class="grid-3">
+            <div class="mini-card">
+              <span class="pill emerald">正确性 27 项全通</span>
+              <h3 class="tabular">9.0944342e-06</h3>
+              <p>与 64 位双精度 CPU 参考相比最大绝对误差，处于 FP32 正常单次舍入容差内。</p>
+            </div>
+            <div class="mini-card">
+              <span class="pill blue">[256,256,256] 中位耗时</span>
+              <h3 class="tabular">0.031392 ms</h3>
+              <p>5 轮×10 次采样中位数。256 尺寸总数据仅 512 KB，大量重复读被现代显卡 L2 缓存兜底，放至 4096 才会急剧崩坏。</p>
+            </div>
+            <div class="mini-card">
+              <span class="pill amber">编译资源与诚实边界</span>
+              <h3 class="tabular">REG: 37 · SHM: 0 B</h3>
+              <p>原实验在 WSL/WDDM 下动态内存/竞争/屏障检查初始化失败，不能由数值通过倒推其通过。</p>
+            </div>
+          </div>
+        </article>
 
-  <!-- Section 4: 架构自检 -->
-  <section id="s4">
-    <h2><span class="sec-index">05</span><span>小测验：检验你真的读懂了吗</span></h2>
-    <div class="v-panel">
-      <div class="qa-list">
-        <button class="btn qa-btn" id="btnQa1" type="button">
-          Q1：为什么说 V0 朴素写法“算力闲着发慌，搬运工却累断腿”？
-        </button>
-        <button class="btn qa-btn" id="btnQa2" type="button">
-          Q2：为什么工人不直接把每一步小计写回结果表格 <code>Y[pos]</code>，而是先记在自己手里的 <code>sum</code>？
-        </button>
-      </div>
-    </div>
-  </section>
+        <article class="article-card acrylic-slab">
+          <h2 class="section-title">反面故障推演：改错哪一行会立刻翻车？</h2>
+          <div class="recessed-well" style="margin-bottom:12px;">
+            <button class="seg-btn active" id="bug-0" onclick="selectBug(0)">事故 1：B 下标写成转置</button>
+            <button class="seg-btn" id="bug-1" onclick="selectBug(1)">事故 2：把 Y 当成 C0 反复传</button>
+            <button class="seg-btn" id="bug-2" onclick="selectBug(2)">事故 3：把早退习惯带到 V1</button>
+          </div>
+          <div class="mini-card" id="bug-detail"></div>
 
-  <dialog class="modal-sheet" id="qaModal">
-    <div class="dialog-header">
-      <div class="dialog-title" id="qaModalTitle">深度解析</div>
-      <button class="dialog-close" id="qaModalClose" type="button" aria-label="关闭弹窗">关闭</button>
-    </div>
-    <div class="dialog-content" id="qaModalBody"></div>
-  </dialog>
+          <details class="glossary">
+            <summary>展开本单元术语速查表（零基础兜底）</summary>
+            <p style="font-size:13px;margin:8px 0 0;color:var(--text-sub);">
+              <strong>HBM（高带宽显存）</strong>：片外大仓库，容量大但往返需数百周期。<br>
+              <strong>fmaf（Fused Multiply-Add）</strong>：融合乘加，一条指令完成 a×b+c 且只舍入一次。<br>
+              <strong>行主序（Row-Major）</strong>：矩阵一行紧挨着一行存，A[r,k] 偏移为 r*K+k。<br>
+              <strong>RAII</strong>：资源获取即初始化，Buffer 析构时自动释放设备显存。
+            </p>
+          </details>
+        </article>
+      </section>
+    </main>
+  </div>
 
-  <footer>
-    <div class="footer-inner">
-      <span>MLSys Learning Lab (GPU Kernel Optimization Series V0)</span>
-      <span>Gemini 液态玻璃风格</span>
-    </div>
-  </footer>
-</main>
-
-<script>
-"use strict";
-
-/* ---------- 主题管理 (Gemini Light / Dark) ---------- */
-(function initTheme() {
-  const toggleBtn = document.getElementById("themeToggle");
-  const label = document.getElementById("themeLabel");
-
-  function getPreferredTheme() {
-    const saved = localStorage.getItem("gemm-gemini-glass-theme");
-    return saved === "dark" ? "dark" : "light";
-  }
-
-  function applyTheme(theme) {
-    document.documentElement.setAttribute("data-theme", theme);
-    localStorage.setItem("gemm-gemini-glass-theme", theme);
-    if (label) label.textContent = theme === "dark" ? "深色" : "浅色";
-  }
-
-  applyTheme(getPreferredTheme());
-
-  if (toggleBtn) {
-    toggleBtn.addEventListener("click", () => {
-      const cur = document.documentElement.getAttribute("data-theme") || "light";
-      applyTheme(cur === "light" ? "dark" : "light");
-    });
-  }
-})();
-
-/* ---------- §1 点积步进器交互 ---------- */
-(function initDotProduct() {
-  const A = [[1, 2, 3], [4, 5, 6]];
-  const B = [[1, 0], [0, 1], [1, 1]];
-  const Y = [[4, 5], [10, 11]];
-  const K = 3;
-
-  const wrap = document.getElementById("gemmDemo");
-  wrap.innerHTML = `
-    <div class="matrix-box">
-      <div class="matrix-title">矩阵 A (2×3)</div>
-      <div class="matrix-grid" id="mA" style="grid-template-columns: repeat(3, 44px);"></div>
-    </div>
-    <div class="matrix-box matrix-op">×</div>
-    <div class="matrix-box">
-      <div class="matrix-title">矩阵 B (3×2)</div>
-      <div class="matrix-grid" id="mB" style="grid-template-columns: repeat(2, 44px);"></div>
-    </div>
-    <div class="matrix-box matrix-op">=</div>
-    <div class="matrix-box">
-      <div class="matrix-title">输出 Y (2×2)（点击选中线程）</div>
-      <div class="matrix-grid" id="mY" style="grid-template-columns: repeat(2, 44px);"></div>
-    </div>
-  `;
-
-  function createCells(box, rows, cols, getVal) {
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const d = document.createElement("div");
-        d.className = "cell";
-        d.dataset.r = r;
-        d.dataset.c = c;
-        d.textContent = getVal(r, c);
-        box.appendChild(d);
+  <script>
+    const A_MAT = [[1, 2, 3], [4, 5, 6]];
+    const B_MAT = [[1, 0], [0, 1], [1, 1]];
+    const Y_MAT = [[4, 5], [10, 11]];
+    const BUGS = [
+      {
+        title: '把 B[k*N+c] 错写成 B[c*K+k]（误当转置布局）',
+        body: '用 2×2 方阵测试可能碰巧对称看不出，但在本仓库固定小例 A[2,3]×B[3,2] 中，线程 (0,0) 本应读 B 列 [1,0,1]，错写后会读出 [1,0,0]，算得 1 而非 4，立刻暴露布局错位！'
+      },
+      {
+        title: '把输出数组 Y 本身当成初值 C0 重复基准测试',
+        body: '当 beta != 0 且连续采样 10 轮时，每轮都会把上一轮刚算出的 Y 再乘 beta 累加进去，结果滚雪球漂移，彻底破坏实验可复现性。本仓库严格隔离只读 C0 与独立输出 Y。'
+      },
+      {
+        title: '以为“越界直接 return”在所有版本都安全',
+        body: 'V0 没有任何 __syncthreads() 块屏障，所以越界线程早退合法；但从 V1 引入共享内存起，早退线程会让同块其余线程在屏障前永久死锁，且可能漏搬有效输出依赖的共享数据！'
       }
-    }
-  }
+    ];
 
-  const boxA = wrap.querySelector("#mA");
-  const boxB = wrap.querySelector("#mB");
-  const boxY = wrap.querySelector("#mY");
+    const state = { view: 'concept', step: 0, maxStep: 4, playing: false, speed: 1, timer: null, themeMode: 'auto', selR: 0, selC: 0, bugIdx: 0 };
 
-  createCells(boxA, 2, 3, (r, c) => A[r][c]);
-  createCells(boxB, 3, 2, (r, c) => B[r][c]);
-  createCells(boxY, 2, 2, (r, c) => Y[r][c]);
-
-  let selR = 0, selC = 0, stepK = 0;
-  const dotDesc = document.getElementById("dotDesc");
-  const stepLabel = document.getElementById("stepLabel");
-
-  function getCell(box, r, c) {
-    return box.querySelector(`.cell[data-r="${r}"][data-c="${c}"]`);
-  }
-
-  function update() {
-    wrap.querySelectorAll(".cell").forEach(c => { c.className = "cell"; });
-    getCell(boxY, selR, selC).classList.add("sel", "on-c");
-
-    let sumAcc = 0;
-    for (let k = 0; k <= stepK; k++) {
-      sumAcc += A[selR][k] * B[k][selC];
+    function getTokens() {
+      const s = getComputedStyle(document.documentElement);
+      return {
+        text: s.getPropertyValue('--text-main').trim() || '#0f172a',
+        sub: s.getPropertyValue('--text-sub').trim() || '#334155',
+        muted: s.getPropertyValue('--text-muted').trim() || '#5b687c',
+        blue: s.getPropertyValue('--blue-main').trim() || '#2563eb',
+        blueSoft: s.getPropertyValue('--blue-soft').trim() || 'rgba(37,99,235,0.14)',
+        emerald: s.getPropertyValue('--emerald-main').trim() || '#059669',
+        emeraldSoft: s.getPropertyValue('--emerald-soft').trim() || 'rgba(5,150,105,0.14)',
+        rose: s.getPropertyValue('--rose-main').trim() || '#e11d48',
+        roseSoft: s.getPropertyValue('--rose-soft').trim() || 'rgba(225,29,72,0.14)',
+        amber: s.getPropertyValue('--amber-main').trim() || '#d97706',
+        amberSoft: s.getPropertyValue('--amber-soft').trim() || 'rgba(217,119,6,0.15)',
+        border: s.getPropertyValue('--glass-border-subtle').trim() || 'rgba(15,23,42,0.12)',
+        surface: s.getPropertyValue('--glass-surface-elevated').trim() || 'rgba(255,255,255,0.82)'
+      };
     }
 
-    const curA = A[selR][stepK];
-    const curB = B[stepK][selC];
-    getCell(boxA, selR, stepK).classList.add("on-a");
-    getCell(boxB, stepK, selC).classList.add("on-b");
-
-    stepLabel.textContent = `k = ${stepK} / ${K - 1}`;
-    dotDesc.innerHTML = `
-      <strong>当前观察：线程(${selR}, ${selC}) 正在计算 Y[${selR}][${selC}]</strong><br>
-      微指令：<code>sum = fmaf(A[${selR}*3 + ${stepK}], B[${stepK}*2 + ${selC}], sum);</code><br>
-      本步乘加：${curA} × ${curB} = ${curA * curB} 累加进私有寄存器 <code>sum</code><br>
-      寄存器现值：<strong>sum = ${sumAcc}</strong> ${stepK === K - 1 ? "（已完成全部 K 项累加，准备写回显存）" : "（待继续累加）"}
-    `;
-
-    document.getElementById("btnPrev").disabled = stepK === 0;
-    document.getElementById("btnNext").disabled = stepK === K - 1;
-  }
-
-  boxY.querySelectorAll(".cell").forEach(c => {
-    c.style.cursor = "pointer";
-    c.tabIndex = 0;
-    const select = () => {
-      selR = +c.dataset.r;
-      selC = +c.dataset.c;
-      stepK = 0;
-      update();
-    };
-    c.addEventListener("click", select);
-    c.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(); } });
-  });
-
-  document.getElementById("btnPrev").addEventListener("click", () => {
-    if (stepK > 0) { stepK--; update(); }
-  });
-  document.getElementById("btnNext").addEventListener("click", () => {
-    if (stepK < K - 1) { stepK++; update(); }
-  });
-  document.getElementById("btnReset").addEventListener("click", () => {
-    stepK = 0;
-    update();
-  });
-
-  update();
-})();
-
-/* ---------- §2 规模与重复搬运计算器 ---------- */
-(function initDimCalculator() {
-  const slider = document.getElementById("dimSlider");
-  const dimVal = document.getElementById("matrixDimVal");
-  const rawSizeVal = document.getElementById("rawSizeVal");
-  const busLoadVal = document.getElementById("busLoadVal");
-  const redundantRatio = document.getElementById("redundantRatio");
-
-  function calc() {
-    const n = +slider.value;
-    dimVal.textContent = n;
-    const rawBytes = 2 * n * n * 4;
-    const busBytes = 2 * n * n * n * 4;
-    const ratio = n;
-
-    rawSizeVal.textContent = (rawBytes / 1024).toFixed(1) + " KB";
-    if (busBytes >= 1024 * 1024 * 1024) {
-      busLoadVal.textContent = (busBytes / (1024 * 1024 * 1024)).toFixed(2) + " GB";
-    } else {
-      busLoadVal.textContent = (busBytes / (1024 * 1024)).toFixed(1) + " MB";
+    function switchView(v) {
+      state.view = v;
+      ['concept', 'sim', 'eval'].forEach(function (k) {
+        document.getElementById('view-' + k).classList.toggle('active', k === v);
+        document.getElementById('nav-' + k).classList.toggle('active', k === v);
+        document.getElementById('tab-' + k).classList.toggle('active', k === v);
+      });
+      renderSvg();
     }
-    redundantRatio.textContent = ratio.toFixed(1) + "×";
-  }
 
-  slider.addEventListener("input", calc);
-  calc();
-})();
-
-/* ---------- §4 答疑原生弹窗 ---------- */
-(function initQaModal() {
-  const modal = document.getElementById("qaModal");
-  const modalTitle = document.getElementById("qaModalTitle");
-  const modalBody = document.getElementById("qaModalBody");
-  const closeBtn = document.getElementById("qaModalClose");
-
-  const qaData = {
-    qa1: {
-      title: "Q1：朴素 GEMM 的算术强度是多少？处于 Roofline 的什么位置？",
-      body: `
-        <p><strong>算术强度仅为 0.25 FLOP/Byte：</strong></p>
-        <p>每个输出元素 C[r][c] 耗费 2K 次浮点计算，但每一步 k 都需要从全局显存读取 1 个 float A 和 1 个 float B（共 8 字节）。算术强度为 2K / (8K) = 0.25 FLOP/Byte。</p>
-        <p>现代 GPU（如 V100/A100）的 Roofline 拐点约为 17.4 FLOP/Byte。0.25 意味着 GPU 处于极深度的<strong>访存受限（Memory Bound）</strong>状态，计算单元绝大部分时间都在等待显存数据返回。</p>
-      `
-    },
-    qa2: {
-      title: "Q2：为什么不能直接把 float 累加放在全局显存 Y[pos] 里？",
-      body: `
-        <p><strong>显存延迟是寄存器的上百倍：</strong></p>
-        <p>每个线程的私有局部变量 <code>float sum = 0.0f;</code> 驻留在片上<strong>寄存器（Registers）</strong>中，访问只需 1 个时钟周期。若直接在全局显存上每次累加读写，每步循环都会产生 400～800 周期的高延迟往返，算子性能会再暴跌百倍。</p>
-      `
+    function setTheme(mode) {
+      state.themeMode = mode;
+      try {
+        if (mode === 'auto') {
+          localStorage.removeItem('cuda-lab-theme');
+          document.documentElement.removeAttribute('data-theme');
+        } else {
+          localStorage.setItem('cuda-lab-theme', mode);
+          document.documentElement.setAttribute('data-theme', mode);
+        }
+      } catch (e) {}
+      ['light', 'auto', 'dark'].forEach(function (m) {
+        document.getElementById('theme-' + m).classList.toggle('active', m === mode);
+      });
+      renderSvg();
     }
-  };
 
-  function openModal(k) {
-    const d = qaData[k];
-    modalTitle.textContent = d.title;
-    modalBody.innerHTML = d.body;
-    modal.showModal();
-  }
+    function setSpeed(spd) {
+      state.speed = spd;
+      document.getElementById('spd-05').classList.toggle('active', spd === 0.5);
+      document.getElementById('spd-10').classList.toggle('active', spd === 1);
+      document.getElementById('spd-20').classList.toggle('active', spd === 2);
+      if (state.playing) { stopTimer(); startTimer(); }
+    }
 
-  document.getElementById("btnQa1").addEventListener("click", () => openModal("qa1"));
-  document.getElementById("btnQa2").addEventListener("click", () => openModal("qa2"));
-  closeBtn.addEventListener("click", () => modal.close());
-  modal.addEventListener("click", e => { if (e.target === modal) modal.close(); });
-})();
-</script>
+    function stopTimer() {
+      if (state.timer !== null) { clearInterval(state.timer); state.timer = null; }
+    }
+
+    function startTimer() {
+      stopTimer();
+      state.timer = setInterval(function () {
+        if (state.step >= state.maxStep) {
+          state.playing = false; stopTimer();
+          document.getElementById('btn-play').textContent = '▶ 自动推演';
+          return;
+        }
+        stepForward();
+      }, Math.max(300, Math.round(1300 / state.speed)));
+    }
+
+    function togglePlay() {
+      state.playing = !state.playing;
+      document.getElementById('btn-play').textContent = state.playing ? '⏸ 暂停' : '▶ 自动推演';
+      if (state.playing) {
+        if (state.step >= state.maxStep) state.step = 0;
+        renderAll(); startTimer();
+      } else { stopTimer(); }
+    }
+
+    function stepForward() {
+      state.step = Math.min(state.maxStep, state.step + 1);
+      renderAll();
+    }
+
+    function resetSim() {
+      state.playing = false; stopTimer();
+      document.getElementById('btn-play').textContent = '▶ 自动推演';
+      state.step = 0;
+      renderAll();
+    }
+
+    function selectCell(r, c) {
+      state.selR = r;
+      state.selC = c;
+      if (r >= 2 || c >= 2) { state.step = 1; }
+      renderAll();
+    }
+
+    function updateScale(val) {
+      var n = parseInt(val, 10) || 256;
+      var reads = 2 * n * n * n;
+      document.getElementById('scale-n').textContent = String(n);
+      document.getElementById('scale-reads').textContent = '逻辑全局读 ' + reads.toLocaleString('en-US') + ' 次（每个元素被重复索要 ' + n + ' 遍！）';
+    }
+
+    function selectBug(idx) {
+      state.bugIdx = idx;
+      [0, 1, 2].forEach(function (i) {
+        document.getElementById('bug-' + i).classList.toggle('active', i === idx);
+      });
+      var b = BUGS[idx];
+      document.getElementById('bug-detail').innerHTML = '<h3>' + b.title + '</h3><p>' + b.body + '</p>';
+    }
+
+    function renderSvg() {
+      var svg = document.getElementById('sim-svg');
+      var t = getTokens();
+      var r = state.selR, c = state.selC, st = state.step;
+      var valid = (r < 2 && c < 2);
+      var kActive = (valid && st >= 1 && st <= 3) ? (st - 1) : -1;
+      var out = [];
+
+      // Section labels
+      out.push('<text x="120" y="24" text-anchor="middle" fill="' + t.text + '" font-size="13.5" font-weight="700">全局显存 A [2×3] (行主序)</text>');
+      out.push('<text x="355" y="24" text-anchor="middle" fill="' + t.text + '" font-size="13.5" font-weight="700">全局显存 B [3×2] (行主序)</text>');
+      out.push('<text x="680" y="24" text-anchor="middle" fill="' + t.text + '" font-size="13.5" font-weight="700">2D 线程块演示切片 (4×4，点任意格切换)</text>');
+
+      // Matrix A (2x3)
+      for (var ar = 0; ar < 2; ar++) {
+        for (var ak = 0; ak < 3; ak++) {
+          var x = 36 + ak * 58, y = 52 + ar * 58;
+          var inRow = valid && ar === r;
+          var isCur = inRow && ak === kActive;
+          var fill = isCur ? t.blue : (inRow ? t.blueSoft : t.surface);
+          var txt = isCur ? '#ffffff' : t.text;
+          var stroke = isCur ? t.blue : (inRow ? t.blue : t.border);
+          out.push('<rect x="' + x + '" y="' + y + '" width="50" height="50" rx="11" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + (isCur ? 2.5 : 1.5) + '"/>');
+          out.push('<text x="' + (x + 25) + '" y="' + (y + 26) + '" text-anchor="middle" fill="' + txt + '" font-size="16" font-weight="700">' + A_MAT[ar][ak] + '</text>');
+          out.push('<text x="' + (x + 25) + '" y="' + (y + 42) + '" text-anchor="middle" fill="' + (isCur ? '#ffffff' : t.muted) + '" font-size="10">off=' + (ar * 3 + ak) + '</text>');
+        }
+      }
+
+      // Multiply sign
+      out.push('<text x="242" y="116" text-anchor="middle" fill="' + t.muted + '" font-size="22" font-weight="700">×</text>');
+
+      // Matrix B (3x2)
+      for (var bk = 0; bk < 3; bk++) {
+        for (var bc = 0; bc < 2; bc++) {
+          var bx = 294 + bc * 62, by = 46 + bk * 56;
+          var inCol = valid && bc === c;
+          var isCurB = inCol && bk === kActive;
+          var bFill = isCurB ? t.emerald : (inCol ? t.emeraldSoft : t.surface);
+          var bTxt = isCurB ? '#ffffff' : t.text;
+          var bStroke = isCurB ? t.emerald : (inCol ? t.emerald : t.border);
+          out.push('<rect x="' + bx + '" y="' + by + '" width="52" height="48" rx="11" fill="' + bFill + '" stroke="' + bStroke + '" stroke-width="' + (isCurB ? 2.5 : 1.5) + '"/>');
+          out.push('<text x="' + (bx + 26) + '" y="' + (by + 25) + '" text-anchor="middle" fill="' + bTxt + '" font-size="16" font-weight="700">' + B_MAT[bk][bc] + '</text>');
+          out.push('<text x="' + (bx + 26) + '" y="' + (by + 40) + '" text-anchor="middle" fill="' + (isCurB ? '#ffffff' : t.muted) + '" font-size="10">off=' + (bk * 2 + bc) + '</text>');
+        }
+      }
+
+      // Private register box
+      out.push('<rect x="36" y="232" width="386" height="84" rx="16" fill="' + t.surface + '" stroke="' + (valid ? t.blue : t.rose) + '" stroke-width="1.5"/>');
+      if (!valid) {
+        out.push('<text x="229" y="266" text-anchor="middle" fill="' + t.rose + '" font-size="14" font-weight="700">越界尾线程 (r=' + r + ', c=' + c + ') 命中 return 早退保护！</text>');
+        out.push('<text x="229" y="292" text-anchor="middle" fill="' + t.sub + '" font-size="12.5">不读 HBM、不写 Y（因为 V0 无块屏障，可安全提前结束）</text>');
+      } else {
+        var acc = 0;
+        var expr = 'sum = 0';
+        for (var kk = 0; kk < Math.min(3, st); kk++) {
+          acc += A_MAT[r][kk] * B_MAT[kk][c];
+          expr += ' + ' + A_MAT[r][kk] + '×' + B_MAT[kk][c];
+        }
+        out.push('<text x="52" y="260" fill="' + t.blue + '" font-size="12.5" font-weight="700">线程 (y=' + r + ', x=' + c + ') 私有寄存器 sum（独占，零锁）</text>');
+        out.push('<text x="52" y="286" fill="' + t.text + '" font-size="14" font-family="monospace" font-weight="700">' + expr + ' = ' + acc + (st === 4 ? '  → 写回 Y[' + r + ',' + c + ']' : '') + '</text>');
+        out.push('<text x="52" y="306" fill="' + t.muted + '" font-size="11.5">注意：同行另一线程也会把 A 第 ' + r + ' 行原封不动再从显存读一遍！</text>');
+      }
+
+      // 4x4 Thread Grid (2x2 valid + 2 border rows/cols)
+      for (var gr = 0; gr < 4; gr++) {
+        for (var gc = 0; gc < 4; gc++) {
+          var gx = 526 + gc * 76, gy = 46 + gr * 66;
+          var isVal = gr < 2 && gc < 2;
+          var isSel = gr === r && gc === c;
+          var gFill = isSel ? (isVal ? t.blue : t.rose) : (isVal ? t.blueSoft : t.roseSoft);
+          var gStroke = isSel ? t.text : (isVal ? t.blue : t.rose);
+          var gTxt = isSel ? '#ffffff' : (isVal ? t.text : t.rose);
+          out.push('<g style="cursor:pointer" onclick="selectCell(' + gr + ',' + gc + ')">');
+          out.push('<rect x="' + gx + '" y="' + gy + '" width="68" height="58" rx="12" fill="' + gFill + '" stroke="' + gStroke + '" stroke-width="' + (isSel ? 2.5 : 1.2) + '"/>');
+          out.push('<text x="' + (gx + 34) + '" y="' + (gy + 22) + '" text-anchor="middle" fill="' + gTxt + '" font-size="12" font-weight="700">(' + gr + ',' + gc + ')</text>');
+          var subLbl = isVal ? (st === 4 && isSel ? 'Y=' + Y_MAT[gr][gc] : '有效格') : '早退';
+          out.push('<text x="' + (gx + 34) + '" y="' + (gy + 42) + '" text-anchor="middle" fill="' + (isSel ? '#ffffff' : t.sub) + '" font-size="11">' + subLbl + '</text>');
+          out.push('</g>');
+        }
+      }
+      out.push('<text x="678" y="325" text-anchor="middle" fill="' + t.muted + '" font-size="11.5">蓝色 = 有效输出 (r&lt;2, c&lt;2) · 红色 = 越界尾线程 (r≥2 或 c≥2)</text>');
+
+      svg.innerHTML = out.join('');
+    }
+
+    function renderAll() {
+      var r = state.selR, c = state.selC, st = state.step;
+      var valid = (r < 2 && c < 2);
+      document.getElementById('step-badge').textContent = '步骤 ' + st + ' / ' + state.maxStep;
+      document.getElementById('kpi-tid').textContent = '(' + r + ', ' + c + ')' + (valid ? ' → Y[' + r + ',' + c + ']' : ' → 越界早退');
+      if (!valid) {
+        document.getElementById('kpi-sum').textContent = '跳过';
+        document.getElementById('kpi-k').textContent = 'return';
+        document.getElementById('kpi-reads').textContent = '0 次 (本线程)';
+        document.getElementById('narration-box').innerHTML = '<strong>【越界早退保护】</strong>单个 CUDA 线程 <code>(y=' + r + ', x=' + c + ')</code> 算出 <code>r=' + r + ', c=' + c + '</code> 超出 <code>M=2, N=2</code>，直接 <code>return</code> 结束！因为 V0 没有 <code>__syncthreads()</code> 块屏障，早退完全安全。';
+      } else {
+        var acc = 0;
+        for (var kk = 0; kk < Math.min(3, st); kk++) acc += A_MAT[r][kk] * B_MAT[kk][c];
+        document.getElementById('kpi-sum').textContent = acc.toFixed(1);
+        document.getElementById('kpi-k').textContent = st === 0 ? '待开始' : (st <= 3 ? 'k = ' + (st - 1) : '写回 Y');
+        document.getElementById('kpi-reads').textContent = (Math.min(3, st) * 2 * 4) + ' 次 (4 线程合计)';
+        var msgs = [
+          '<strong>【步骤 0 · 初始化】</strong>单个 CUDA 线程 <code>(y=' + r + ', x=' + c + ')</code> 认领唯一输出 <code>Y[' + r + ',' + c + ']</code>，在私有寄存器里把 <code>sum</code> 清零。',
+          '<strong>【步骤 1 · k=0】</strong>该线程从全局显存读 <code>A[' + r + ',0]=' + A_MAT[r][0] + '</code> 与 <code>B[0,' + c + ']=' + B_MAT[0][c] + '</code>，执行 <code>fmaf</code> 后 <code>sum=' + acc + '</code>。注意：同排邻居也在重复读同一份 A！',
+          '<strong>【步骤 2 · k=1】</strong>继续从全局显存读 <code>A[' + r + ',1]=' + A_MAT[r][1] + '</code> 与 <code>B[1,' + c + ']=' + B_MAT[1][c] + '</code>，<code>sum</code> 更新为 <code>' + acc + '</code>。',
+          '<strong>【步骤 3 · k=2】</strong>读最后一项 <code>A[' + r + ',2]=' + A_MAT[r][2] + '</code> 与 <code>B[2,' + c + ']=' + B_MAT[2][c] + '</code>，点积完成 <code>sum=' + acc + '</code>。全块 4 个有效线程共发了 24 次全局读！',
+          '<strong>【步骤 4 · 缩放写回】</strong>该线程把 <code>alpha*sum + (beta==0 ? 0 : beta*C0)</code> = <strong>' + Y_MAT[r][c] + '</strong> 写入独立输出 <code>Y[' + r + ',' + c + ']</code>。'
+        ];
+        document.getElementById('narration-box').innerHTML = msgs[st];
+      }
+      renderSvg();
+    }
+
+    (function init() {
+      var saved = null;
+      try { saved = localStorage.getItem('cuda-lab-theme'); } catch (e) {}
+      var mode = (saved === 'light' || saved === 'dark') ? saved : 'auto';
+      setTheme(mode);
+      var mq = window.matchMedia('(prefers-color-scheme: dark)');
+      if (mq && mq.addEventListener) {
+        mq.addEventListener('change', function () { renderSvg(); });
+      }
+      selectBug(0);
+      updateScale(256);
+      renderAll();
+    })();
+  </script>
 </body>
 </html>
